@@ -1,0 +1,140 @@
+import type { ImagePlaceholder } from './placeholder-images';
+import { PlaceHolderImages } from './placeholder-images';
+
+const getImage = (id: string): ImagePlaceholder =>
+  PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
+
+export type User = {
+  id: string;
+  name: string;
+  username: string;
+  avatar: ImagePlaceholder;
+  bio: string;
+};
+
+export type Post = {
+  id: string;
+  author: User;
+  content: string;
+  image?: ImagePlaceholder;
+  video?: string;
+  likes: number;
+  comments: number;
+  shares: number;
+  createdAt: string;
+};
+
+export type Message = {
+  id: string;
+  sender: User;
+  content: string;
+  timestamp: string;
+};
+
+export type Conversation = {
+  id: string;
+  participant: User;
+  messages: Message[];
+};
+
+export const mockUsers: User[] = [
+  {
+    id: 'user-1',
+    name: 'Alex Doe',
+    username: 'alexdoe',
+    avatar: getImage('profile1'),
+    bio: 'Photographer & wanderer. Capturing moments from around the world.',
+  },
+  {
+    id: 'user-2',
+    name: 'Jane Smith',
+    username: 'janesmith',
+    avatar: getImage('profile2'),
+    bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
+  },
+  {
+    id: 'user-3',
+    name: 'Chris Lee',
+    username: 'chrislee',
+    avatar: getImage('profile3'),
+    bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
+  },
+  {
+    id: 'user-4',
+    name: 'Mia Wong',
+    username: 'miawong',
+    avatar: getImage('profile4'),
+    bio: 'Artist and designer. Creating visual stories.',
+  },
+  {
+    id: 'user-5',
+    name: 'Leo Garcia',
+    username: 'leogarcia',
+    avatar: getImage('profile5'),
+    bio: 'Musician and sound engineer. Living life in stereo.',
+  },
+];
+
+export const mockPosts: Post[] = [
+  {
+    id: 'post-1',
+    author: mockUsers[1],
+    content: 'Just shipped a new feature for our app! It feels great to see hard work pay off. #coding #developerlife',
+    likes: 128,
+    comments: 12,
+    shares: 8,
+    createdAt: '2h ago',
+  },
+  {
+    id: 'post-2',
+    author: mockUsers[0],
+    content: 'Chasing sunsets in Santorini. This place is magical! ✨',
+    image: getImage('post1'),
+    likes: 543,
+    comments: 45,
+    shares: 23,
+    createdAt: '1d ago',
+  },
+  {
+    id: 'post-3',
+    author: mockUsers[2],
+    content: 'Perfected my sourdough recipe this weekend. The crust, the crumb... *chef\'s kiss* 🤌',
+    image: getImage('post2'),
+    likes: 210,
+    comments: 31,
+    shares: 15,
+    createdAt: '3d ago',
+  },
+    {
+    id: 'post-4',
+    author: mockUsers[3],
+    content: 'Found some amazing brutalist architecture on my walk today. So much inspiration.',
+    image: getImage('post3'),
+    likes: 302,
+    comments: 22,
+    shares: 11,
+    createdAt: '4d ago',
+  },
+];
+
+const messagesUser2: Message[] = [
+    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: '10:00 AM' },
+    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: '10:01 AM' },
+    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: '10:01 AM' },
+];
+
+const messagesUser3: Message[] = [
+    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: 'Yesterday' },
+    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: 'Yesterday' },
+];
+
+const messagesUser4: Message[] = [
+    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: '2 days ago' },
+];
+
+export const mockConversations: Conversation[] = [
+    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2 },
+    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3 },
+    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4 },
+    { id: 'convo-4', participant: mockUsers[4], messages: [] },
+];

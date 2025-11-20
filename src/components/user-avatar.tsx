@@ -1,0 +1,23 @@
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { User } from "@/lib/data";
+import { cn } from "@/lib/utils";
+
+type UserAvatarProps = {
+  user: User;
+  className?: string;
+};
+
+export function UserAvatar({ user, className }: UserAvatarProps) {
+  const initial = user.name.charAt(0);
+  
+  return (
+    <Avatar className={cn("h-10 w-10", className)}>
+      <AvatarImage 
+        src={user.avatar.imageUrl}
+        alt={user.name}
+        data-ai-hint={user.avatar.imageHint}
+      />
+      <AvatarFallback>{initial}</AvatarFallback>
+    </Avatar>
+  );
+}

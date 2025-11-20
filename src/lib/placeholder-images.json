@@ -1,3 +1,52 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "profile1",
+      "description": "Portrait of Alex Doe",
+      "imageUrl": "https://images.unsplash.com/photo-1568602471122-7832951cc4c5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxtYW4lMjBwb3J0cmFpdHxlbnwwfHx8fDE3NjM1OTUxOTd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "man portrait"
+    },
+    {
+      "id": "profile2",
+      "description": "Portrait of Jane Smith",
+      "imageUrl": "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHx3b21hbiUyMHBvcnRyYWl0fGVufDB8fHx8MTc2MzY1NzY3NHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "woman portrait"
+    },
+    {
+      "id": "profile3",
+      "description": "Portrait of Chris Lee",
+      "imageUrl": "https://images.unsplash.com/photo-1656338997878-279d71d48f6e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxtYW4lMjBzbWlsaW5nfGVufDB8fHx8MTc2MzU4MDgwMXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "man smiling"
+    },
+    {
+      "id": "profile4",
+      "description": "Portrait of Mia Wong",
+      "imageUrl": "https://images.unsplash.com/photo-1625957454212-6831a9bf582a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHx3b21hbiUyMGFydGlzdHxlbnwwfHx8fDE3NjM2NjE2MDV8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "woman artist"
+    },
+    {
+      "id": "profile5",
+      "description": "Portrait of Leo Garcia",
+      "imageUrl": "https://images.unsplash.com/photo-1653490182290-137ec054d068?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxtYW4lMjBtdXNpY3xlbnwwfHx8fDE3NjM2NzI2OTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "man music"
+    },
+    {
+      "id": "post1",
+      "description": "Sunset in Santorini",
+      "imageUrl": "https://images.unsplash.com/photo-1658780986409-a406f44bfc8d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c2FudG9yaW5pJTIwc3Vuc2V0fGVufDB8fHx8MTc2MzY3MjY5Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "santorini sunset"
+    },
+    {
+      "id": "post2",
+      "description": "Sourdough bread",
+      "imageUrl": "https://images.unsplash.com/photo-1517141544637-42b300cb4ee9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxzb3VyZG91Z2glMjBicmVhZHxlbnwwfHx8fDE3NjM2NjE5NzB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "sourdough bread"
+    },
+    {
+      "id": "post3",
+      "description": "Brutalist architecture building",
+      "imageUrl": "https://images.unsplash.com/photo-1595658511703-2cad160de181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxicnV0YWxpc3QlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzYzNTgyMDA2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "brutalist architecture"
+    }
+  ]
 }
