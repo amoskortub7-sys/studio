@@ -22,9 +22,9 @@ const mobileNavItems = [
     { href: '/', icon: Home },
     { href: '/profile', icon: Users },
     { href: '/messages', icon: MessageCircle, notificationCount: 1 },
-    { href: '/profile/page.tsx', icon: Store }, // Using profile as placeholder for Marketplace
-    { href: '/profile/page.tsx', icon: Bell, notificationCount: 5 }, // Using profile as placeholder for Notifications
-    { href: '/profile/page.tsx', icon: BarChart3 }, // Using profile as placeholder for Analytics
+    { href: '/profile', icon: Store }, // Using profile as placeholder for Marketplace
+    { href: '/profile', icon: Bell, notificationCount: 5 }, // Using profile as placeholder for Notifications
+    { href: '/profile', icon: BarChart3 }, // Using profile as placeholder for Analytics
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -75,8 +75,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav className="fixed top-14 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
           <div className="flex items-center justify-around p-2 h-14">
-            {mobileNavItems.map((item) => (
-              <MobileNavItem key={item.href} {...item} />
+            {mobileNavItems.map((item, index) => (
+              <MobileNavItem key={item.href + index} {...item} />
             ))}
           </div>
         </nav>
@@ -103,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
-             <Dialog>
+             <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
                 <DialogTrigger asChild>
                     <Button className="w-full mt-4">Create Post</Button>
                 </DialogTrigger>
@@ -112,7 +112,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <DialogTitle>Create Post</DialogTitle>
                     </DialogHeader>
                      <div className="pt-4">
-                        <CreatePostForm user={mockUsers[0]} />
+                        <CreatePostForm 
+                            user={mockUsers[0]} 
+                            onPostCreated={() => setIsCreatePostOpen(false)}
+                          />
                      </div>
                 </DialogContent>
             </Dialog>
