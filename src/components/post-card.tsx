@@ -1,51 +1,62 @@
 import Image from 'next/image';
-import { Heart, MessageCircle, Share2 } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, MoreHorizontal } from 'lucide-react';
 import type { Post } from '@/lib/data';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
-import { cn } from '@/lib/utils';
 
 export function PostCard({ post }: { post: Post }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-4 p-4">
-        <UserAvatar user={post.author} />
-        <div>
+    <Card className="rounded-none border-x-0 border-b border-t-0 shadow-none sm:rounded-lg sm:border">
+      <CardHeader className="flex-row items-center gap-3 p-3">
+        <UserAvatar user={post.author} className="h-9 w-9" />
+        <div className="flex-1">
           <p className="font-semibold">{post.author.name}</p>
-          <p className="text-sm text-muted-foreground">@{post.author.username} &middot; {post.createdAt}</p>
+          <p className="text-xs text-muted-foreground">@{post.author.username}</p>
         </div>
+        <Button variant="ghost" size="icon" className="h-8 w-8">
+            <MoreHorizontal className="h-5 w-5" />
+        </Button>
       </CardHeader>
-      <CardContent className="space-y-4 px-4 pb-2">
-        <p className="whitespace-pre-wrap">{post.content}</p>
-        {post.image && (
-          <div className="relative aspect-[3/2] w-full overflow-hidden rounded-lg border">
-            <Image
-              src={post.image.imageUrl}
-              alt={post.image.description}
-              fill
-              className="object-cover"
-              data-ai-hint={post.image.imageHint}
-            />
-          </div>
-        )}
-      </CardContent>
-      <CardFooter className="px-4 pb-4">
-        <div className="flex w-full items-center justify-between text-muted-foreground">
-          <ActionButton icon={Heart} count={post.likes} />
-          <ActionButton icon={MessageCircle} count={post.comments} />
-          <ActionButton icon={Share2} count={post.shares} />
+      
+      {post.image && (
+        <div className="relative aspect-[4/5] w-full overflow-hidden border-y">
+          <Image
+            src={post.image.imageUrl}
+            alt={post.image.description}
+            fill
+            className="object-cover"
+            data-ai-hint={post.image.imageHint}
+          />
         </div>
-      </CardFooter>
+      )}
+
+      <CardContent className="p-3">
+         <div className="flex items-center justify-between text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <ActionButton icon={Heart} />
+            <ActionButton icon={MessageCircle} />
+          </div>
+          <ActionButton icon={Bookmark} />
+        </div>
+        <div className="mt-2 space-y-1 text-sm">
+            <p className="font-semibold">{post.likes.toLocaleString()} likes</p>
+            <p>
+                <span className="mr-2 font-semibold">{post.author.username}</span>
+                {post.content}
+            </p>
+            <p className="text-xs text-muted-foreground">View all {post.comments.toLocaleString()} comments</p>
+            <p className="text-xs uppercase text-muted-foreground">{post.createdAt}</p>
+        </div>
+      </CardContent>
     </Card>
   );
 }
 
-function ActionButton({ icon: Icon, count }: { icon: React.ElementType; count: number }) {
+function ActionButton({ icon: Icon }: { icon: React.ElementType }) {
   return (
-    <Button variant="ghost" size="sm" className="flex items-center gap-2 text-muted-foreground">
-      <Icon className="h-5 w-5" />
-      <span className="text-sm">{count}</span>
+    <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground">
+      <Icon className="h-6 w-6" />
     </Button>
   );
 }
