@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import {
   ImageIcon,
   Video,
@@ -15,6 +16,9 @@ import {
   CalendarClock,
   Save,
   ChevronDown,
+  Gift,
+  FileText,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,6 +33,8 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
   const [content, setContent] = React.useState('');
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
+  const [imagePreview, setImagePreview] = React.useState<string | null>(null);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -46,18 +52,36 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
       setIsSafe(null);
     }
   }, [content]);
+  
+  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const triggerImageUpload = () => {
+    imageInputRef.current?.click();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (!content.trim() && !imagePreview) return;
     toast({
       title: 'Post created!',
       description: 'Your new post is now live.',
     });
     setContent('');
+    setImagePreview(null);
     setIsSafe(null);
     onPostCreated?.();
   };
+  
+  const disablePostButton = (!content.trim() && !imagePreview) || isChecking || !isSafe;
 
   return (
     <Card className="border-0 shadow-none">
@@ -77,40 +101,48 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
               />
             </div>
           </div>
-          <div className="flex items-center text-xs text-muted-foreground">
-              <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
-                {content.length} / 280
-              </span>
-            </div>
 
-          <Card className="border-2 border-dashed">
-            <CardContent className="p-4 flex flex-wrap items-center justify-center gap-2">
-                 <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <ImageIcon className="h-6 w-6 text-green-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <Video className="h-6 w-6 text-red-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <Users className="h-6 w-6 text-blue-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <MapPin className="h-6 w-6 text-orange-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <BarChart3 className="h-6 w-6 text-purple-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <Smile className="h-6 w-6 text-yellow-500" />
-                  </Button>
-                  <Button variant="ghost" size="icon" type="button" className="h-12 w-12">
-                    <CalendarClock className="h-6 w-6 text-indigo-500" />
-                  </Button>
-            </CardContent>
-          </Card>
+          {imagePreview && (
+            <div className="relative">
+              <Image
+                src={imagePreview}
+                alt="Image preview"
+                width={500}
+                height={300}
+                className="rounded-lg object-cover w-full aspect-video"
+              />
+              <Button 
+                variant="destructive" 
+                size="icon" 
+                className="absolute top-2 right-2 h-6 w-6 rounded-full"
+                onClick={() => setImagePreview(null)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1">
+          <Separator />
+
+          <div className="flex items-center">
+             <div className="flex items-center gap-1 text-primary -ml-2">
+              <input 
+                type="file" 
+                ref={imageInputRef} 
+                onChange={handleImageSelect}
+                accept="image/*" 
+                className="hidden" 
+              />
+              <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
+              <IconButton icon={Users} tooltip="Tag people" />
+              <IconButton icon={Smile} tooltip="Feeling/activity" />
+              <IconButton icon={MapPin} tooltip="Check in" />
+              <IconButton icon={Gift} tooltip="GIF" />
+              <IconButton icon={BarChart3} tooltip="Poll" />
+              <IconButton icon={CalendarClock} tooltip="Schedule" />
+              <IconButton icon={FileText} tooltip="Save as Draft" />
+             </div>
+             <div className="flex items-center gap-4 ml-auto">
                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 {isChecking && <Loader2 className="h-4 w-4 animate-spin" />}
                 {isSafe && <ShieldCheck className="h-4 w-4 text-green-500" />}
@@ -118,10 +150,12 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
                   {isChecking ? 'Checking...' : isSafe ? 'Content OK' : ''}
                 </span>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" type="button"><Save className="h-4 w-4 mr-2"/> Save Draft</Button>
-              <Button type="submit" disabled={!content.trim() || isChecking || !isSafe}>
+              <div className="flex items-center text-xs text-muted-foreground">
+                <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
+                  {content.length} / 280
+                </span>
+              </div>
+              <Button type="submit" disabled={disablePostButton}>
                 Post <Send className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -130,4 +164,12 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
       </CardContent>
     </Card>
   );
+}
+
+function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, tooltip: string} & React.ComponentProps<typeof Button>) {
+  return (
+    <Button variant="ghost" size="icon" type="button" aria-label={tooltip} {...props}>
+      <Icon className="h-5 w-5" />
+    </Button>
+  )
 }
