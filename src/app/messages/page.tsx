@@ -151,12 +151,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         <div className="ml-auto flex items-center gap-2">
           <Link href="/call?type=video" passHref>
             <Button variant="ghost" size="icon" asChild>
-              <a><Video className="h-5 w-5 text-muted-foreground" /></a>
+              <Video className="h-5 w-5 text-muted-foreground" />
             </Button>
           </Link>
           <Link href="/call?type=audio" passHref>
             <Button variant="ghost" size="icon" asChild>
-              <a><Phone className="h-5 w-5 text-muted-foreground" /></a>
+              <Phone className="h-5 w-5 text-muted-foreground" />
             </Button>
           </Link>
         </div>
