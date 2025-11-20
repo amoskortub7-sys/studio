@@ -18,6 +18,7 @@ import { UserAvatar } from './user-avatar';
 import { mockUsers } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,6 +51,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
   const currentUser = mockUsers[0];
 
+  const CreatePostButton = (
+    <Button variant="ghost" size="icon" className="rounded-full">
+      <Plus className="h-6 w-6" />
+    </Button>
+  );
+
+  const createPostDialog = (
+    <>
+      {isMobile ? (
+        <Sheet open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
+          <SheetTrigger asChild>
+            {CreatePostButton}
+          </SheetTrigger>
+          <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl">
+              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet />
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 w-full">Create Post</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Post</DialogTitle>
+            </DialogHeader>
+            <div className="pt-4">
+              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+
   if (isMobile) {
     if (!showNav) {
       return <main>{children}</main>;
@@ -62,21 +98,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
             </Link>
             <div className="flex items-center gap-1">
-              <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full">
+               <Sheet open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
+                <SheetTrigger asChild>
+                   <Button variant="ghost" size="icon" className="rounded-full">
                     <Plus className="h-6 w-6" />
                   </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
-                  <DialogHeader>
-                    <DialogTitle>Create Post</DialogTitle>
-                  </DialogHeader>
-                  <div className="pt-4">
-                    <CreatePostForm user={mockUsers[0]} onPostCreated={() => setIsCreatePostOpen(false)} />
-                  </div>
-                </DialogContent>
-              </Dialog>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
+                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet/>
+                </SheetContent>
+              </Sheet>
               <Button variant="ghost" size="icon" className="rounded-full">
                 <Search className="h-6 w-6" />
               </Button>
@@ -147,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
-            <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
+             <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
               <DialogTrigger asChild>
                 <Button className="mt-4 w-full">Create Post</Button>
               </DialogTrigger>
@@ -156,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <DialogTitle>Create Post</DialogTitle>
                 </DialogHeader>
                 <div className="pt-4">
-                  <CreatePostForm user={mockUsers[0]} onPostCreated={() => setIsCreatePostOpen(false)} />
+                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} />
                 </div>
               </DialogContent>
             </Dialog>
