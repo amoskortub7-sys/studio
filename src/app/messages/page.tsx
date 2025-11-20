@@ -127,6 +127,7 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
     const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const currentUser = mockUsers[0];
+    const scrollAreaRef = React.useRef<HTMLDivElement>(null);
 
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
@@ -141,6 +142,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         setMessages([...messages, message]);
         setNewMessage('');
     }
+
+    React.useEffect(() => {
+        if (scrollAreaRef.current) {
+            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
+        }
+    }, [messages]);
 
   return (
     <div className="flex h-screen flex-col">
@@ -165,15 +172,8 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
           </Link>
         </div>
       </header>
-      <ScrollArea className="flex-1" style={{backgroundImage: 'url(/chat-bg.png)', backgroundSize: 'contain'}}>
-        <div className="p-4 sm:p-6 space-y-2">
-          {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20">
-                <UserAvatar user={conversation.participant} className="w-24 h-24 mb-4" />
-                <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
-                <p>with {conversation.participant.name}</p>
-            </div>
-          )}
+      <ScrollArea ref={scrollAreaRef} className="flex-1" style={{backgroundImage: 'url(/chat-bg.png)', backgroundSize: 'contain'}}>
+        <div className="p-4 sm:p-6 flex flex-col-reverse space-y-4 space-y-reverse min-h-full">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -195,6 +195,13 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
               </div>
             </div>
           ))}
+           {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
+                <UserAvatar user={conversation.participant} className="w-24 h-24 mb-4" />
+                <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
+                <p>with {conversation.participant.name}</p>
+            </div>
+          )}
         </div>
       </ScrollArea>
       <footer className="border-t p-2 sm:p-4 bg-secondary/50">
