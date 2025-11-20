@@ -12,6 +12,19 @@ export type User = {
   bio: string;
 };
 
+export type StoryPage = {
+  id: string;
+  image: ImagePlaceholder;
+  duration: number; // in seconds
+};
+
+export type Story = {
+  id: string;
+  user: User;
+  pages: StoryPage[];
+  createdAt: string;
+}
+
 export type Post = {
   id: string;
   author: User;
@@ -72,6 +85,36 @@ export const mockUsers: User[] = [
     username: 'leogarcia',
     avatar: getImage('profile5'),
     bio: 'Musician and sound engineer. Living life in stereo.',
+  },
+];
+
+export const mockStories: Story[] = [
+  {
+    id: 'story-2',
+    user: mockUsers[1],
+    createdAt: '2h ago',
+    pages: [
+      { id: 'page-2-1', image: getImage('story2-1'), duration: 10 },
+      { id: 'page-2-2', image: getImage('story2-2'), duration: 8 },
+    ],
+  },
+  {
+    id: 'story-3',
+    user: mockUsers[2],
+    createdAt: '5h ago',
+    pages: [
+      { id: 'page-3-1', image: getImage('story3-1'), duration: 12 },
+    ],
+  },
+    {
+    id: 'story-4',
+    user: mockUsers[3],
+    createdAt: '8h ago',
+    pages: [
+      { id: 'page-4-1', image: getImage('story4-1'), duration: 10 },
+      { id: 'page-4-2', image: getImage('story4-2'), duration: 10 },
+      { id: 'page-4-3', image: getImage('story4-3'), duration: 10 },
+    ],
   },
 ];
 

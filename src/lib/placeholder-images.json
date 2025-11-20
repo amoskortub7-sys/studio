@@ -47,6 +47,42 @@
       "description": "Brutalist architecture building",
       "imageUrl": "https://images.unsplash.com/photo-1595658511703-2cad160de181?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxicnV0YWxpc3QlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzYzNTgyMDA2fDA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "brutalist architecture"
+    },
+    {
+      "id": "story2-1",
+      "description": "Woman working on a laptop in a bright office",
+      "imageUrl": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx3b21hbiUyMHdvcmtpbmclMjBvbiUyMGxhcHRvcHxlbnwwfHx8fDE3NjQxNzAxMDB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "woman working"
+    },
+    {
+      "id": "story2-2",
+      "description": "Close-up of code on a computer screen",
+      "imageUrl": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb2RlfGVufDB8fHx8MTc2NDE3MDE2OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "code screen"
+    },
+    {
+      "id": "story3-1",
+      "description": "A delicious-looking homemade pizza on a wooden board",
+      "imageUrl": "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxwaXp6YXxlbnwwfHx8fDE3NjQxNzAyMjZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "homemade pizza"
+    },
+    {
+      "id": "story4-1",
+      "description": "An artist's messy but creative workspace with paints and brushes",
+      "imageUrl": "https://images.unsplash.com/photo-1513364776144-60967b0f800f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhcnRpc3QlMjB3b3Jrc3BhY2V8ZW58MHx8fHwxNzY0MTcwMjc5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "artist workspace"
+    },
+    {
+      "id": "story4-2",
+      "description": "A vibrant and abstract painting with bold colors and textures",
+      "imageUrl": "https://images.unsplash.com/photo-1536924940846-227afb31e2a5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMHBhaW50aW5nfGVufDB8fHx8MTc2NDE3MDMyNnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "abstract painting"
+    },
+    {
+      "id": "story4-3",
+      "description": "A person sketching in a notebook with a pencil",
+      "imageUrl": "https://images.unsplash.com/photo-1554167382-3e39b55f1f9c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxzYWx0YmFlfGVufDB8fHx8MTc2NDE3MDM1OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "person sketching"
     }
   ]
 }
