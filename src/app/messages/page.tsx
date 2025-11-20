@@ -172,7 +172,7 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
           </Link>
         </div>
       </header>
-      <ScrollArea ref={scrollAreaRef} className="flex-1" style={{backgroundImage: 'url(/chat-bg.png)', backgroundSize: 'contain'}}>
+      <ScrollArea ref={scrollAreaRef} className="flex-1">
         <div className="p-4 sm:p-6 flex flex-col-reverse space-y-4 space-y-reverse min-h-full">
           {messages.map((msg) => (
             <div
