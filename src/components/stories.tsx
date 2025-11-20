@@ -1,10 +1,13 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { PlusCircle } from 'lucide-react';
 import { mockStories, mockUsers } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 export function Stories() {
   const currentUser = mockUsers[0];
@@ -12,31 +15,51 @@ export function Stories() {
   return (
     <section>
         <ScrollArea className="w-full whitespace-nowrap">
-            <div className="flex gap-4 p-2">
+            <div className="flex gap-2 p-2">
                 {/* Add your own story */}
                 <Link href="/stories/create">
-                    <div className="flex w-20 flex-col items-center gap-1">
-                        <div className="relative">
-                            <UserAvatar user={currentUser} className="h-16 w-16" />
-                            <div className="absolute bottom-0 right-0 rounded-full bg-primary text-primary-foreground">
-                                <PlusCircle className="h-5 w-5" />
+                   <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
+                        <Image
+                            src={currentUser.avatar.imageUrl}
+                            alt="Your story"
+                            fill
+                            className="object-cover transition-transform group-hover:scale-105"
+                            data-ai-hint={currentUser.avatar.imageHint}
+                        />
+                        <div className="absolute inset-0 bg-black/20"></div>
+                        <CardContent className="absolute bottom-0 flex h-full flex-col justify-end p-2 text-white">
+                             <div className="flex-grow flex items-center justify-center">
+                                <div className="rounded-full bg-primary text-primary-foreground p-1">
+                                    <PlusCircle className="h-6 w-6" />
+                                </div>
                             </div>
-                        </div>
-                        <p className="w-full truncate text-center text-xs">Your Story</p>
-                    </div>
+                            <p className="w-full truncate text-center text-xs font-semibold">Create Story</p>
+                        </CardContent>
+                    </Card>
                 </Link>
 
                 {/* Other users' stories */}
                 {mockStories.map((story) => (
                     <Link key={story.id} href={`/stories/${story.user.username}`}>
-                        <div className="flex w-20 flex-col items-center gap-1">
-                            <div className="rounded-full bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 p-0.5">
-                                <div className="rounded-full bg-background p-0.5">
-                                    <UserAvatar user={story.user} className="h-16 w-16" />
+                        <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
+                            <Image
+                                src={story.pages[0].image.imageUrl}
+                                alt={`Story by ${story.user.name}`}
+                                fill
+                                className="object-cover transition-transform group-hover:scale-105"
+                                data-ai-hint={story.pages[0].image.imageHint}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                            <CardContent className="absolute inset-0 flex flex-col p-2 text-white">
+                                <UserAvatar
+                                    user={story.user}
+                                    className="h-9 w-9 border-2 border-primary"
+                                />
+                                <div className="mt-auto">
+                                  <p className="w-full truncate text-xs font-semibold">{story.user.name}</p>
                                 </div>
-                            </div>
-                            <p className="w-full truncate text-center text-xs">{story.user.username}</p>
-                        </div>
+                            </CardContent>
+                        </Card>
                     </Link>
                 ))}
             </div>
