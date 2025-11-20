@@ -19,6 +19,9 @@ import {
   Gift,
   FileText,
   X,
+  Globe,
+  Users2,
+  Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,6 +31,18 @@ import { UserAvatar } from './user-avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Separator } from './ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const audienceOptions = [
+  { value: 'public', label: 'Public', icon: Globe },
+  { value: 'followers', label: 'Followers', icon: Users2 },
+  { value: 'private', label: 'Only me', icon: Lock },
+];
 
 export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCreated?: () => void }) {
   const [content, setContent] = React.useState('');
@@ -36,23 +51,8 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [audience, setAudience] = React.useState(audienceOptions[0]);
 
-  React.useEffect(() => {
-    if (content.length > 3) {
-      setIsChecking(true);
-      setIsSafe(null);
-      const timer = setTimeout(() => {
-        // Mock AI check
-        setIsChecking(false);
-        setIsSafe(true);
-      }, 1500);
-      return () => clearTimeout(timer);
-    } else {
-      setIsChecking(false);
-      setIsSafe(null);
-    }
-  }, [content]);
-  
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -63,7 +63,7 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
       reader.readAsDataURL(file);
     }
   };
-  
+
   const triggerImageUpload = () => {
     imageInputRef.current?.click();
   };
@@ -73,7 +73,7 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
     if (!content.trim() && !imagePreview) return;
     toast({
       title: 'Post created!',
-      description: 'Your new post is now live.',
+      description: `Your post is now live for: ${audience.label}`,
     });
     setContent('');
     setImagePreview(null);
@@ -81,7 +81,7 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
     onPostCreated?.();
   };
   
-  const disablePostButton = (!content.trim() && !imagePreview) || isChecking || !isSafe;
+  const disablePostButton = (!content.trim() && !imagePreview) || isChecking;
 
   return (
     <Card className="border-0 shadow-none">
@@ -90,9 +90,23 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
           <div className="flex items-start gap-4">
             <UserAvatar user={user} className="h-12 w-12" />
             <div className="flex-1">
-              <Button variant="outline" size="sm" className="rounded-full h-8 mb-2">
-                Public <ChevronDown className="h-4 w-4 ml-2" />
-              </Button>
+               <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 mb-2 rounded-full">
+                    {React.createElement(audience.icon, { className: "h-4 w-4 mr-2"})}
+                    {audience.label}
+                    <ChevronDown className="h-4 w-4 ml-2" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56">
+                  {audienceOptions.map((option) => (
+                    <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
+                      <option.icon className="mr-2 h-4 w-4" />
+                      <span>{option.label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Textarea
                 placeholder="What's on your mind?"
                 className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-base"
@@ -103,7 +117,7 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
           </div>
 
           {imagePreview && (
-            <div className="relative">
+            <div className="relative ml-16">
               <Image
                 src={imagePreview}
                 alt="Image preview"
@@ -140,23 +154,15 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
               <IconButton icon={Gift} tooltip="GIF" />
               <IconButton icon={BarChart3} tooltip="Poll" />
               <IconButton icon={CalendarClock} tooltip="Schedule" />
-              <IconButton icon={FileText} tooltip="Save as Draft" />
              </div>
-             <div className="flex items-center gap-4 ml-auto">
-               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {isChecking && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isSafe && <ShieldCheck className="h-4 w-4 text-green-500" />}
-                <span className={cn(isSafe && 'text-green-500')}>
-                  {isChecking ? 'Checking...' : isSafe ? 'Content OK' : ''}
-                </span>
-              </div>
+             <div className="flex items-center gap-2 ml-auto">
               <div className="flex items-center text-xs text-muted-foreground">
                 <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                   {content.length} / 280
                 </span>
               </div>
               <Button type="submit" disabled={disablePostButton}>
-                Post <Send className="ml-2 h-4 w-4" />
+                Post
               </Button>
             </div>
           </div>
