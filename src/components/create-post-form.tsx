@@ -68,6 +68,15 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
     imageInputRef.current?.click();
   };
 
+  const handleSaveDraft = () => {
+    if (!content.trim() && !imagePreview) return;
+    toast({
+      title: 'Draft saved!',
+      description: 'Your post has been saved as a draft.',
+    });
+    onPostCreated?.();
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() && !imagePreview) return;
@@ -161,6 +170,9 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
                   {content.length} / 280
                 </span>
               </div>
+              <Button variant="ghost" size="icon" onClick={handleSaveDraft} type="button">
+                <FileText className="h-5 w-5" />
+              </Button>
               <Button type="submit" disabled={disablePostButton}>
                 Post
               </Button>
