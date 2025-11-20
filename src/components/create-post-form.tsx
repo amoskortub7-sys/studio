@@ -77,6 +77,15 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
     onPostCreated?.();
   };
 
+  const handleSchedulePost = () => {
+    if (!content.trim() && !imagePreview) return;
+    toast({
+      title: 'Post scheduled!',
+      description: 'Your post will be published at the selected time.',
+    });
+    onPostCreated?.();
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() && !imagePreview) return;
@@ -162,7 +171,7 @@ export function CreatePostForm({ user, onPostCreated }: { user: User; onPostCrea
               <IconButton icon={MapPin} tooltip="Check in" />
               <IconButton icon={Gift} tooltip="GIF" />
               <IconButton icon={BarChart3} tooltip="Poll" />
-              <IconButton icon={CalendarClock} tooltip="Schedule" />
+              <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
              </div>
              <div className="flex items-center gap-2 ml-auto">
               <div className="flex items-center text-xs text-muted-foreground">
