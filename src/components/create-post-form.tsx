@@ -44,6 +44,7 @@ import { Input } from '@/components/ui/input';
 import { mockUsers } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -62,6 +63,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const [taggedUsers, setTaggedUsers] = React.useState<User[]>([]);
   const [location, setLocation] = React.useState<string>('');
+  const [feeling, setFeeling] = React.useState<{ emoji: string; label: string } | null>(null);
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -116,11 +118,12 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     setImagePreview(null);
     setTaggedUsers([]);
     setLocation('');
+    setFeeling(null);
     setIsSafe(null);
     onPostCreated?.();
   };
   
-  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location) || isChecking;
+  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling) || isChecking;
 
   if (isSheet) {
     return (
@@ -137,7 +140,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                         <div className="flex items-start gap-4">
                             <UserAvatar user={user} className="h-12 w-12" />
                             <div className="flex-1">
-                                <p className="font-semibold">{user.name}</p>
+                                <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button variant="outline" size="sm" className="h-7 rounded-full text-xs -ml-1">
@@ -182,7 +185,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                                 </Button>
                             </div>
                         )}
-                        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} />
                         <div className="flex items-center text-xs text-muted-foreground">
                             <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                                 {content.length} / 280
@@ -203,7 +205,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
                     <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
                     <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
-                    <IconButton icon={Smile} tooltip="Feeling/activity" />
+                    <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
                     <IconButton icon={Gift} tooltip="GIF" />
                     <IconButton icon={BarChart3} tooltip="Poll" />
                     <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
@@ -265,7 +267,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     </Button>
                   </div>
                 )}
-                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} />
+                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} />
               </ScrollArea>
             </div>
           </div>
@@ -284,7 +286,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
-              <IconButton icon={Smile} tooltip="Feeling/activity" />
+              <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <IconButton icon={Gift} tooltip="GIF" />
               <IconButton icon={BarChart3} tooltip="Poll" />
               <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
@@ -309,11 +311,17 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   );
 }
 
-function PostMetadata({ a_taggedUsers, a_location }: { a_taggedUsers: User[], a_location: string }) {
-  if (a_taggedUsers.length === 0 && !a_location) return null;
+function PostMetadata({ a_taggedUsers, a_location, a_feeling, isInline }: { a_taggedUsers: User[], a_location: string, a_feeling: {emoji: string, label: string} | null, isInline?: boolean }) {
+  const hasData = a_taggedUsers.length > 0 || !!a_location || !!a_feeling;
+  if (!hasData && !isInline) return null;
 
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-2">
+  const content = (
+    <>
+      {a_feeling && (
+        <span className="flex items-center gap-1">
+          — is feeling {a_feeling.emoji} {a_feeling.label}
+        </span>
+      )}
       {a_taggedUsers.length > 0 && (
         <span className="flex items-center gap-1">
           with <Badge variant="secondary">{a_taggedUsers[0].name}</Badge>
@@ -325,6 +333,16 @@ function PostMetadata({ a_taggedUsers, a_location }: { a_taggedUsers: User[], a_
           at <Badge variant="secondary">{a_location}</Badge>
         </span>
       )}
+    </>
+  );
+
+  if (isInline) {
+    return <span className="text-sm font-normal text-muted-foreground">{content}</span>
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-2">
+      {content}
     </div>
   );
 }
@@ -409,6 +427,54 @@ function AddLocationButton({ children, a_location, setLocation }: { children: Re
          <DialogClose asChild>
             <Button onClick={handleSave}>Set Location</Button>
         </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const feelings = [
+    { emoji: '😊', label: 'happy' },
+    { emoji: '❤️', label: 'loved' },
+    { emoji: '😢', label: 'sad' },
+    { emoji: '😠', label: 'angry' },
+    { emoji: '🤔', label: 'thinking' },
+    { emoji: '🥳', label: 'celebrating' },
+    { emoji: '😴', label: 'tired' },
+    { emoji: '🙏', label: 'blessed' },
+];
+
+function AddFeelingButton({ children, a_feeling, setFeeling }: { children: React.ReactNode; a_feeling: { emoji: string; label: string } | null; setFeeling: (feeling: { emoji: string; label: string } | null) => void; }) {
+  const handleSelectFeeling = (feeling: { emoji: string; label: string }) => {
+    setFeeling(feeling);
+  };
+  
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>How are you feeling?</DialogTitle>
+        </DialogHeader>
+        <Tabs defaultValue="feelings">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="feelings">Feelings</TabsTrigger>
+            <TabsTrigger value="activities" disabled>Activities</TabsTrigger>
+          </TabsList>
+          <TabsContent value="feelings">
+            <ScrollArea className="h-64">
+                <div className="grid grid-cols-2 gap-2 p-1">
+                    {feelings.map(feeling => (
+                        <DialogClose key={feeling.label} asChild>
+                            <Button variant="outline" className="justify-start gap-2" onClick={() => handleSelectFeeling(feeling)}>
+                                <span className="text-xl">{feeling.emoji}</span>
+                                <span>{feeling.label}</span>
+                            </Button>
+                        </DialogClose>
+                    ))}
+                </div>
+            </ScrollArea>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   )
