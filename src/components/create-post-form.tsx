@@ -10,7 +10,7 @@ import { UserAvatar } from './user-avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-export function CreatePostForm({ user }: { user: User }) {
+export function CreatePostForm({ user, onPostCreated }: { user: User, onPostCreated?: () => void }) {
   const [content, setContent] = React.useState('');
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
@@ -41,11 +41,12 @@ export function CreatePostForm({ user }: { user: User }) {
     });
     setContent('');
     setIsSafe(null);
+    onPostCreated?.();
   };
 
   return (
-    <Card>
-      <CardContent className="p-4">
+    <Card className="border-0 shadow-none">
+      <CardContent className="p-0">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex items-start gap-4">
             <UserAvatar user={user} className="h-12 w-12" />

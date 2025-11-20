@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
 import { mockUsers } from '@/lib/data';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { CreatePostForm } from './create-post-form';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -30,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const noNavOnPages = ['/call', '/stories'];
   const showNav = !noNavOnPages.some(p => pathname.startsWith(p));
+  const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
 
 
   if (isMobile) {
@@ -42,9 +45,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between p-2 h-14">
                 <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
                 <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
-                        <Plus className="h-6 w-6" />
-                    </Button>
+                    <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
+                      <DialogTrigger asChild>
+                         <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
+                            <Plus className="h-6 w-6" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-[425px]">
+                        <DialogHeader>
+                          <DialogTitle>Create Post</DialogTitle>
+                        </DialogHeader>
+                        <div className="pt-4">
+                          <CreatePostForm 
+                            user={mockUsers[0]} 
+                            onPostCreated={() => setIsCreatePostOpen(false)}
+                          />
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                     <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
                         <Search className="h-6 w-6" />
                     </Button>
@@ -85,6 +103,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
+             <Dialog>
+                <DialogTrigger asChild>
+                    <Button className="w-full mt-4">Create Post</Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Create Post</DialogTitle>
+                    </DialogHeader>
+                     <div className="pt-4">
+                        <CreatePostForm user={mockUsers[0]} />
+                     </div>
+                </DialogContent>
+            </Dialog>
           </nav>
           <div className="mt-auto">
              <UserAvatar user={mockUsers[0]} />
