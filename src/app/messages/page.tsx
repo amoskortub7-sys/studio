@@ -20,6 +20,8 @@ export default function MessagesPage() {
   const isMobile = useIsMobile();
   const selectedConversationId = searchParams.get('conversationId');
 
+  const isChatView = isMobile && selectedConversationId;
+
   const selectedConvo = React.useMemo(() => {
     return mockConversations.find(c => c.id === selectedConversationId);
   }, [selectedConversationId]);
@@ -42,10 +44,12 @@ export default function MessagesPage() {
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
-      <ConversationList 
-        onSelectConvo={handleSelectConvo}
-        selectedConvoId={selectedConvo?.id}
-      />
+      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", isChatView ? "hidden" : "block")}>
+        <ConversationList 
+          onSelectConvo={handleSelectConvo}
+          selectedConvoId={selectedConvo?.id}
+        />
+      </div>
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo ? (
@@ -150,12 +154,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         <p className="font-semibold">{conversation.participant.name}</p>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/call?type=video" passHref>
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon">
               <Video className="h-5 w-5 text-muted-foreground" />
             </Button>
           </Link>
           <Link href="/call?type=audio" passHref>
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon">
               <Phone className="h-5 w-5 text-muted-foreground" />
             </Button>
           </Link>
@@ -163,6 +167,13 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
       </header>
       <ScrollArea className="flex-1" style={{backgroundImage: 'url(/chat-bg.png)', backgroundSize: 'contain'}}>
         <div className="p-4 sm:p-6 space-y-2">
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20">
+                <UserAvatar user={conversation.participant} className="w-24 h-24 mb-4" />
+                <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
+                <p>with {conversation.participant.name}</p>
+            </div>
+          )}
           {messages.map((msg) => (
             <div
               key={msg.id}
