@@ -25,12 +25,19 @@ export type Story = {
   createdAt: string;
 }
 
+export type Poll = {
+  question: string;
+  options: { text: string; votes: number }[];
+  totalVotes: number;
+}
+
 export type Post = {
   id: string;
   author: User;
   content: string;
   image?: ImagePlaceholder;
   video?: string;
+  poll?: Poll;
   likes: number;
   comments: number;
   shares: number;
@@ -127,6 +134,16 @@ export const mockPosts: Post[] = [
     comments: 12,
     shares: 8,
     createdAt: '2h ago',
+    poll: {
+      question: 'Which VS Code theme is the best?',
+      options: [
+        { text: 'Dark+ (default)', votes: 78 },
+        { text: 'One Dark Pro', votes: 123 },
+        { text: 'Synthwave \'84', votes: 95 },
+        { text: 'Other (comment below)', votes: 31 },
+      ],
+      totalVotes: 327
+    }
   },
   {
     id: 'post-2',

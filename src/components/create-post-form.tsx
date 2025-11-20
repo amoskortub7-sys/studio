@@ -4,15 +4,10 @@ import * as React from 'react';
 import Image from 'next/image';
 import {
   ImageIcon,
-  Video,
   Send,
-  Loader2,
-  ShieldCheck,
-  MapPin,
   Users,
   BarChart3,
   Smile,
-  Settings2,
   CalendarClock,
   Save,
   ChevronDown,
@@ -22,11 +17,12 @@ import {
   Users2,
   Lock,
   Search as SearchIcon,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import type { User } from '@/lib/data';
+import type { Poll, User } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -48,6 +44,7 @@ import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Label } from './ui/label';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -68,6 +65,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [location, setLocation] = React.useState<string>('');
   const [feeling, setFeeling] = React.useState<{ emoji: string; label: string } | null>(null);
   const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
+  const [poll, setPoll] = React.useState<Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null>(null);
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -91,6 +89,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     setLocation('');
     setFeeling(null);
     setScheduledAt(null);
+    setPoll(null);
     setIsSafe(null);
   }
 
@@ -131,7 +130,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     onPostCreated?.();
   };
   
-  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling) || isChecking;
+  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   if (isSheet) {
@@ -194,6 +193,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                                 </Button>
                             </div>
                         )}
+                        {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
                         <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
                         <div className="flex items-center text-xs text-muted-foreground">
                             <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
@@ -216,8 +216,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
                     <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
                     <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-                    <IconButton icon={BarChart3} tooltip="Poll" />
-                     <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
+                    <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
+                    <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
                     <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
                 </div>
             </footer>
@@ -276,7 +276,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     </Button>
                   </div>
                 )}
-                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
+                {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
+                <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
               </ScrollArea>
             </div>
           </div>
@@ -296,7 +297,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <IconButton icon={BarChart3} tooltip="Poll" />
+              <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
              </div>
              <div className="flex items-center gap-2 ml-auto">
@@ -550,6 +551,98 @@ function SchedulePostButton({ children, setScheduledAt }: { children: React.Reac
         </DialogClose>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function CreatePollButton({ children, setPoll }: { children: React.ReactNode; setPoll: (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => void; }) {
+  const [question, setQuestion] = React.useState('');
+  const [options, setOptions] = React.useState(['', '']);
+
+  const handleOptionChange = (index: number, value: string) => {
+    const newOptions = [...options];
+    newOptions[index] = value;
+    setOptions(newOptions);
+  };
+
+  const addOption = () => {
+    if (options.length < 5) { // Limit to 5 options
+      setOptions([...options, '']);
+    }
+  };
+
+  const removeOption = (index: number) => {
+    if (options.length > 2) {
+      const newOptions = options.filter((_, i) => i !== index);
+      setOptions(newOptions);
+    }
+  };
+  
+  const handleSave = () => {
+    if (question.trim() && options.every(o => o.trim())) {
+      setPoll({ question, options });
+    }
+  }
+
+  const canSave = question.trim() && options.every(o => o.trim());
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create Poll</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <Textarea 
+            placeholder="Poll question..." 
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <div className="flex flex-col gap-2">
+            <Label>Options</Label>
+            {options.map((option, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <Input 
+                  placeholder={`Option ${index + 1}`}
+                  value={option}
+                  onChange={(e) => handleOptionChange(index, e.target.value)}
+                />
+                <Button variant="ghost" size="icon" onClick={() => removeOption(index)} disabled={options.length <= 2}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <Button variant="outline" onClick={addOption} disabled={options.length >= 5}>
+            <Plus className="h-4 w-4 mr-2" /> Add Option
+          </Button>
+        </div>
+        <DialogClose asChild>
+          <Button onClick={handleSave} disabled={!canSave}>Create Poll</Button>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PostPoll({ poll, onRemove }: { poll: { question: string; options: string[] }; onRemove: () => void; }) {
+  return (
+    <div className="relative mt-4 rounded-lg border p-4">
+      <h3 className="font-semibold">{poll.question}</h3>
+      <div className="mt-2 flex flex-col gap-2">
+        {poll.options.map((option, index) => (
+          <div key={index} className="rounded-md border p-2 text-sm">{option}</div>
+        ))}
+      </div>
+      <Button
+        variant="destructive"
+        size="icon"
+        className="absolute top-2 right-2 h-6 w-6 rounded-full"
+        onClick={onRemove}
+      >
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
   )
 }
 
