@@ -22,6 +22,7 @@ import {
   Globe,
   Users2,
   Lock,
+  Search as SearchIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -38,6 +39,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { mockUsers } from '@/lib/data';
+import { Checkbox } from './ui/checkbox';
+import { Badge } from './ui/badge';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -53,6 +59,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [audience, setAudience] = React.useState(audienceOptions[0]);
+
+  const [taggedUsers, setTaggedUsers] = React.useState<User[]>([]);
+  const [location, setLocation] = React.useState<string>('');
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -89,18 +98,29 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && !imagePreview) return;
+    if (!content.trim() && !imagePreview && !taggedUsers.length && !location) return;
+
+    let description = `Your post is now live for: ${audience.label}`;
+    if (taggedUsers.length > 0) {
+      description += ` with ${taggedUsers.length} people tagged`;
+    }
+    if (location) {
+      description += ` at ${location}`;
+    }
+
     toast({
       title: 'Post created!',
-      description: `Your post is now live for: ${audience.label}`,
+      description,
     });
     setContent('');
     setImagePreview(null);
+    setTaggedUsers([]);
+    setLocation('');
     setIsSafe(null);
     onPostCreated?.();
   };
   
-  const disablePostButton = (!content.trim() && !imagePreview) || isChecking;
+  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location) || isChecking;
 
   if (isSheet) {
     return (
@@ -162,6 +182,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                                 </Button>
                             </div>
                         )}
+                        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} />
                         <div className="flex items-center text-xs text-muted-foreground">
                             <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                                 {content.length} / 280
@@ -180,8 +201,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 />
                  <div className="grid grid-cols-5 gap-2 text-primary">
                     <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
-                    <IconButton icon={Users} tooltip="Tag people" />
-                    <IconButton icon={MapPin} tooltip="Check in" />
+                    <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
+                    <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
                     <IconButton icon={Smile} tooltip="Feeling/activity" />
                     <IconButton icon={Gift} tooltip="GIF" />
                     <IconButton icon={BarChart3} tooltip="Poll" />
@@ -244,6 +265,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     </Button>
                   </div>
                 )}
+                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} />
               </ScrollArea>
             </div>
           </div>
@@ -260,9 +282,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 className="hidden" 
               />
               <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
-              <IconButton icon={Users} tooltip="Tag people" />
+              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
+              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <IconButton icon={Smile} tooltip="Feeling/activity" />
-              <IconButton icon={MapPin} tooltip="Check in" />
               <IconButton icon={Gift} tooltip="GIF" />
               <IconButton icon={BarChart3} tooltip="Poll" />
               <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
@@ -286,6 +308,112 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     </Card>
   );
 }
+
+function PostMetadata({ a_taggedUsers, a_location }: { a_taggedUsers: User[], a_location: string }) {
+  if (a_taggedUsers.length === 0 && !a_location) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-2">
+      {a_taggedUsers.length > 0 && (
+        <span className="flex items-center gap-1">
+          with <Badge variant="secondary">{a_taggedUsers[0].name}</Badge>
+          {a_taggedUsers.length > 1 && <Badge variant="secondary">and {a_taggedUsers.length - 1} others</Badge>}
+        </span>
+      )}
+      {a_location && (
+        <span className="flex items-center gap-1">
+          at <Badge variant="secondary">{a_location}</Badge>
+        </span>
+      )}
+    </div>
+  );
+}
+
+
+function TagPeopleButton({ children, a_taggedUsers, setTaggedUsers }: { children: React.ReactNode, a_taggedUsers: User[], setTaggedUsers: (users: User[]) => void }) {
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [selectedUsers, setSelectedUsers] = React.useState<User[]>(a_taggedUsers);
+
+  React.useEffect(() => {
+    setSelectedUsers(a_taggedUsers);
+  }, [a_taggedUsers]);
+  
+  const filteredUsers = mockUsers.filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleSelectUser = (user: User) => {
+    setSelectedUsers(prev => 
+      prev.some(u => u.id === user.id) 
+        ? prev.filter(u => u.id !== user.id)
+        : [...prev, user]
+    );
+  };
+  
+  const handleSave = () => {
+    setTaggedUsers(selectedUsers);
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Tag People</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+            <div className="relative">
+                <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search people..." className="pl-9" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            </div>
+            <ScrollArea className="h-64">
+                <div className="flex flex-col gap-2 p-1">
+                    {filteredUsers.map(user => (
+                        <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" >
+                            <Checkbox 
+                                id={`user-${user.id}`} 
+                                checked={selectedUsers.some(u => u.id === user.id)}
+                                onCheckedChange={() => handleSelectUser(user)}
+                            />
+                            <label htmlFor={`user-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                <UserAvatar user={user} />
+                                <span className="font-medium">{user.name}</span>
+                            </label>
+                        </div>
+                    ))}
+                </div>
+            </ScrollArea>
+        </div>
+        <DialogClose asChild>
+            <Button onClick={handleSave}>Done</Button>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AddLocationButton({ children, a_location, setLocation }: { children: React.ReactNode, a_location: string, setLocation: (location: string) => void }) {
+    const [currentLocation, setCurrentLocation] = React.useState(a_location);
+
+    const handleSave = () => {
+        setLocation(currentLocation);
+    }
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add Location</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+            <Input placeholder="Where are you?" value={currentLocation} onChange={(e) => setCurrentLocation(e.target.value)} />
+        </div>
+         <DialogClose asChild>
+            <Button onClick={handleSave}>Set Location</Button>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 
 function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, tooltip: string} & React.ComponentProps<typeof Button>) {
   return (
