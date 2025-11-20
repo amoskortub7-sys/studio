@@ -16,7 +16,6 @@ import {
   CalendarClock,
   Save,
   ChevronDown,
-  Gift,
   FileText,
   X,
   Globe,
@@ -201,12 +200,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     accept="image/*"
                     className="hidden"
                 />
-                 <div className="grid grid-cols-5 gap-2 text-primary">
+                 <div className="grid grid-cols-4 gap-2 text-primary">
                     <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
                     <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
                     <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
                     <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-                    <IconButton icon={Gift} tooltip="GIF" />
                     <IconButton icon={BarChart3} tooltip="Poll" />
                     <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
                     <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
@@ -287,7 +285,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <IconButton icon={Gift} tooltip="GIF" />
               <IconButton icon={BarChart3} tooltip="Poll" />
               <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
              </div>
