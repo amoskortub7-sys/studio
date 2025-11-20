@@ -44,6 +44,10 @@ import { mockUsers } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Calendar } from './ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { format } from 'date-fns';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -63,6 +67,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [taggedUsers, setTaggedUsers] = React.useState<User[]>([]);
   const [location, setLocation] = React.useState<string>('');
   const [feeling, setFeeling] = React.useState<{ emoji: string; label: string } | null>(null);
+  const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -88,20 +93,18 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     onPostCreated?.();
   };
 
-  const handleSchedulePost = () => {
-    if (!content.trim() && !imagePreview) return;
-    toast({
-      title: 'Post scheduled!',
-      description: 'Your post will be published at the selected time.',
-    });
-    onPostCreated?.();
-  }
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() && !imagePreview && !taggedUsers.length && !location) return;
 
+    let title = 'Post created!';
     let description = `Your post is now live for: ${audience.label}`;
+
+    if (scheduledAt) {
+      title = 'Post scheduled!';
+      description = `Your post will be published on ${format(scheduledAt, 'PPP')} at ${format(scheduledAt, 'p')}.`;
+    }
+    
     if (taggedUsers.length > 0) {
       description += ` with ${taggedUsers.length} people tagged`;
     }
@@ -110,7 +113,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     }
 
     toast({
-      title: 'Post created!',
+      title: title,
       description,
     });
     setContent('');
@@ -118,11 +121,13 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     setTaggedUsers([]);
     setLocation('');
     setFeeling(null);
+    setScheduledAt(null);
     setIsSafe(null);
     onPostCreated?.();
   };
   
   const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling) || isChecking;
+  const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   if (isSheet) {
     return (
@@ -130,7 +135,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
             <header className="flex items-center justify-between p-4 border-b">
                 <h2 className="text-xl font-bold">Create Post</h2>
                 <Button onClick={handleSubmit} disabled={disablePostButton} size="lg">
-                    Post
+                    {postButtonText}
                 </Button>
             </header>
             <ScrollArea className="flex-1">
@@ -184,6 +189,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                                 </Button>
                             </div>
                         )}
+                        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
                         <div className="flex items-center text-xs text-muted-foreground">
                             <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                                 {content.length} / 280
@@ -206,7 +212,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
                     <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
                     <IconButton icon={BarChart3} tooltip="Poll" />
-                    <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
+                     <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
                     <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
                 </div>
             </footer>
@@ -265,7 +271,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     </Button>
                   </div>
                 )}
-                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} />
+                 <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
               </ScrollArea>
             </div>
           </div>
@@ -286,7 +292,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <IconButton icon={BarChart3} tooltip="Poll" />
-              <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
+              <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
              </div>
              <div className="flex items-center gap-2 ml-auto">
               <div className="flex items-center text-xs text-muted-foreground">
@@ -298,7 +304,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 <FileText className="h-5 w-5" />
               </Button>
               <Button type="submit" disabled={disablePostButton}>
-                Post
+                {postButtonText}
               </Button>
             </div>
           </div>
@@ -308,9 +314,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   );
 }
 
-function PostMetadata({ a_taggedUsers, a_location, a_feeling, isInline }: { a_taggedUsers: User[], a_location: string, a_feeling: {emoji: string, label: string} | null, isInline?: boolean }) {
-  const hasData = a_taggedUsers.length > 0 || !!a_location || !!a_feeling;
-  if (!hasData && !isInline) return null;
+function PostMetadata({ a_taggedUsers, a_location, a_feeling, a_scheduledAt, isInline }: { a_taggedUsers: User[], a_location: string, a_feeling: {emoji: string, label: string} | null, a_scheduledAt?: Date | null, isInline?: boolean }) {
+  const hasData = a_taggedUsers.length > 0 || !!a_location || !!a_feeling || !!a_scheduledAt;
+  if (!hasData) return null;
 
   const content = (
     <>
@@ -328,6 +334,11 @@ function PostMetadata({ a_taggedUsers, a_location, a_feeling, isInline }: { a_ta
       {a_location && (
         <span className="flex items-center gap-1">
           at <Badge variant="secondary">{a_location}</Badge>
+        </span>
+      )}
+       {a_scheduledAt && (
+        <span className="flex items-center gap-1">
+          · scheduled for <Badge variant="secondary">{format(a_scheduledAt, 'PPp')}</Badge>
         </span>
       )}
     </>
@@ -472,6 +483,66 @@ function AddFeelingButton({ children, a_feeling, setFeeling }: { children: React
             </ScrollArea>
           </TabsContent>
         </Tabs>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SchedulePostButton({ children, setScheduledAt }: { children: React.ReactNode; setScheduledAt: (date: Date | null) => void; }) {
+  const [date, setDate] = React.useState<Date | undefined>(new Date());
+  const [hour, setHour] = React.useState(new Date().getHours());
+  const [minute, setMinute] = React.useState(new Date().getMinutes());
+
+  const handleSave = () => {
+    if (date) {
+      const newDate = new Date(date);
+      newDate.setHours(hour);
+      newDate.setMinutes(minute);
+      setScheduledAt(newDate);
+    }
+  };
+  
+  const hours = Array.from({ length: 24 }, (_, i) => i);
+  const minutes = Array.from({ length: 60 }, (_, i) => i);
+
+  return (
+     <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Schedule Post</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4">
+          <Calendar
+            mode="single"
+            selected={date}
+            onSelect={setDate}
+            className="rounded-md border"
+          />
+          <div className="flex w-full items-center gap-2">
+            <p className="text-sm font-medium">Time:</p>
+             <Select value={hour.toString()} onValueChange={(val) => setHour(parseInt(val))}>
+              <SelectTrigger className="w-[80px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {hours.map(h => <SelectItem key={h} value={h.toString()}>{h.toString().padStart(2, '0')}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <span>:</span>
+             <Select value={minute.toString()} onValueChange={(val) => setMinute(parseInt(val))}>
+              <SelectTrigger className="w-[80px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                 {minutes.map(m => <SelectItem key={m} value={m.toString()}>{m.toString().padStart(2, '0')}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+         <DialogClose asChild>
+            <Button onClick={handleSave}>Confirm</Button>
+        </DialogClose>
       </DialogContent>
     </Dialog>
   )
