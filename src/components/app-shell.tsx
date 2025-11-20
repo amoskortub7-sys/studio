@@ -7,14 +7,9 @@ import {
   Home,
   User,
   MessageCircle,
-  Bell,
   Plus,
   Search,
   Menu,
-  Users,
-  Store,
-  BarChart3,
-  ChevronDown,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -28,6 +23,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
 const desktopNavItems = [
@@ -36,23 +32,11 @@ const desktopNavItems = [
   { href: '/profile', label: 'Profile', icon: User },
 ];
 
-const mobileDropdownNavItems = [
-  {
-    label: 'Home',
-    href: '/',
-    icon: Home,
-  },
-  {
-    label: 'Messages',
-    href: '/messages',
-    icon: MessageCircle,
-  },
-  {
-    label: 'Profile',
-    href: '/profile',
-    icon: User,
-  },
+const mobileNavItems = [
+  { href: '/', label: 'Home', icon: Home },
+  { href: '/messages', label: 'Messages', icon: MessageCircle },
 ];
+
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -60,6 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const noNavOnPages = ['/call', '/stories'];
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p));
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
+  const currentUser = mockUsers[0];
 
   if (isMobile) {
     if (!showNav) {
@@ -69,11 +54,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div>
         <header className="fixed top-0 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
           <div className="flex h-14 items-center justify-between p-2">
-            <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
+            <Link href="/">
+              <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
+            </Link>
             <div className="flex items-center gap-1">
               <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
+                  <Button variant="ghost" size="icon" className="rounded-full">
                     <Plus className="h-6 w-6" />
                   </Button>
                 </DialogTrigger>
@@ -86,10 +73,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </DialogContent>
               </Dialog>
-              <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
+              <Button variant="ghost" size="icon" className="rounded-full">
                 <Search className="h-6 w-6" />
               </Button>
-              <Button variant="ghost" size="icon" className="rounded-full bg-muted hover:bg-muted/80">
+               <Button variant="ghost" size="icon" className="rounded-full">
                 <Menu className="h-6 w-6" />
               </Button>
             </div>
@@ -97,10 +84,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <nav className="fixed top-14 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
-          <div className="flex h-14 items-center justify-around p-2">
-            {mobileDropdownNavItems.map((item) => (
-              <MobileDropdownNavItem key={item.href} {...item} />
-            ))}
+          <div className="grid h-14 grid-cols-3 items-center p-2">
+            {mobileNavItems.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                 <Link href={item.href} key={item.href}>
+                    <Button
+                      variant="ghost"
+                      className={cn(
+                        'flex-1 gap-1 w-full',
+                        isActive ? 'text-primary' : 'text-muted-foreground'
+                      )}
+                    >
+                      <item.icon className="h-6 w-6" />
+                    </Button>
+                </Link>
+              )
+            })}
+             <div className="flex justify-center">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button>
+                       <UserAvatar user={currentUser} className="h-8 w-8"/>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile">Profile</Link>
+                    </DropdownMenuItem>
+                     <DropdownMenuItem>Settings</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem>Log out</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
           </div>
         </nav>
 
@@ -152,32 +169,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function MobileDropdownNavItem({ href, icon: Icon, label }: (typeof mobileDropdownNavItems)[0]) {
-  const pathname = usePathname();
-  const isActive = pathname === href;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className={cn('flex-1 gap-1', isActive ? 'text-primary' : 'text-muted-foreground')}
-        >
-          <Icon className="h-6 w-6" />
-          <span>{label}</span>
-          <ChevronDown className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuItem asChild>
-          <Link href={href}>{label} Page</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem>Sub-item 1</DropdownMenuItem>
-        <DropdownMenuItem>Sub-item 2</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 function DesktopNavItem({ href, label, icon: Icon }: (typeof desktopNavItems)[0]) {
   const pathname = usePathname();
