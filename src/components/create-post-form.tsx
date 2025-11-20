@@ -217,34 +217,36 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Textarea
-                placeholder="What's on your mind?"
-                className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-base"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-              />
+              <ScrollArea className="max-h-60 pr-4">
+                <Textarea
+                  placeholder="What's on your mind?"
+                  className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-base min-h-[100px]"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                />
+
+                {imagePreview && (
+                  <div className="relative mt-4">
+                    <Image
+                      src={imagePreview}
+                      alt="Image preview"
+                      width={500}
+                      height={300}
+                      className="rounded-lg object-cover w-full aspect-video"
+                    />
+                    <Button 
+                      variant="destructive" 
+                      size="icon" 
+                      className="absolute top-2 right-2 h-6 w-6 rounded-full"
+                      onClick={() => setImagePreview(null)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </ScrollArea>
             </div>
           </div>
-
-          {imagePreview && (
-            <div className="relative ml-16">
-              <Image
-                src={imagePreview}
-                alt="Image preview"
-                width={500}
-                height={300}
-                className="rounded-lg object-cover w-full aspect-video"
-              />
-              <Button 
-                variant="destructive" 
-                size="icon" 
-                className="absolute top-2 right-2 h-6 w-6 rounded-full"
-                onClick={() => setImagePreview(null)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
           
           <Separator />
 
