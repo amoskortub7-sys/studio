@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Phone, Send, Video, Search, MessageSquarePlus } from 'lucide-react';
 import { mockConversations, mockUsers } from '@/lib/data';
 import type { Conversation, Message } from '@/lib/data';
@@ -14,18 +15,35 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 
 export default function MessagesPage() {
-  const [selectedConvo, setSelectedConvo] = React.useState<Conversation>(mockConversations[0]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const isMobile = useIsMobile();
+  const selectedConversationId = searchParams.get('conversationId');
 
-  // On mobile, if a convo is selected, only show the chat view.
+  const selectedConvo = React.useMemo(() => {
+    return mockConversations.find(c => c.id === selectedConversationId);
+  }, [selectedConversationId]);
+
+  const handleSelectConvo = (convo: Conversation) => {
+    if (isMobile) {
+      router.push(`/messages?conversationId=${convo.id}`);
+    } else {
+      router.replace(`/messages?conversationId=${convo.id}`);
+    }
+  };
+  
+  const handleBack = () => {
+    router.push('/messages');
+  };
+
   if (isMobile && selectedConvo) {
-    return <ChatView conversation={selectedConvo} onBack={() => setSelectedConvo(undefined)} />;
+    return <ChatView conversation={selectedConvo} onBack={handleBack} />;
   }
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
       <ConversationList 
-        onSelectConvo={(convo) => setSelectedConvo(convo)}
+        onSelectConvo={handleSelectConvo}
         selectedConvoId={selectedConvo?.id}
       />
 
@@ -121,7 +139,7 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
     }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-screen flex-col">
       <header className="flex items-center gap-3 border-b p-4 bg-card">
         {onBack && (
             <Button variant="ghost" size="icon" onClick={onBack}>

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Home,
   User,
@@ -41,8 +41,12 @@ const mobileNavItems = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
   const noNavOnPages = ['/call', '/stories'];
-  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p));
+  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
+
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
   const currentUser = mockUsers[0];
 
