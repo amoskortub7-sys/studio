@@ -162,7 +162,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                                 </Button>
                             </div>
                         )}
-
+                        <div className="flex items-center text-xs text-muted-foreground">
+                            <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
+                                {content.length} / 280
+                            </span>
+                        </div>
                     </form>
                 </div>
             </ScrollArea>
@@ -174,12 +178,15 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     accept="image/*"
                     className="hidden"
                 />
-                 <div className="flex items-center justify-around text-primary">
+                 <div className="grid grid-cols-5 gap-2 text-primary">
                     <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
                     <IconButton icon={Users} tooltip="Tag people" />
                     <IconButton icon={MapPin} tooltip="Check in" />
                     <IconButton icon={Smile} tooltip="Feeling/activity" />
                     <IconButton icon={Gift} tooltip="GIF" />
+                    <IconButton icon={BarChart3} tooltip="Poll" />
+                    <IconButton icon={CalendarClock} tooltip="Schedule" onClick={handleSchedulePost} />
+                    <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
                 </div>
             </footer>
         </div>
