@@ -55,6 +55,10 @@ export default {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+        'chat-outgoing': {
+          DEFAULT: 'hsl(var(--chat-outgoing))',
+          foreground: 'hsl(var(--chat-outgoing-foreground))',
+        },
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',

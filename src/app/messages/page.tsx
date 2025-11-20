@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Phone, Send, Video } from 'lucide-react';
+import { Phone, Send, Video, Search, MessageSquarePlus } from 'lucide-react';
 import { mockConversations, mockUsers } from '@/lib/data';
 import type { Conversation, Message } from '@/lib/data';
 import { Button } from '@/components/ui/button';
@@ -10,38 +10,30 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
-import { Card, CardContent } from '@/components/ui/card';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Badge } from '@/components/ui/badge';
 
 export default function MessagesPage() {
   const [selectedConvo, setSelectedConvo] = React.useState<Conversation>(mockConversations[0]);
+  const isMobile = useIsMobile();
+
+  // On mobile, if a convo is selected, only show the chat view.
+  if (isMobile && selectedConvo) {
+    return <ChatView conversation={selectedConvo} onBack={() => setSelectedConvo(undefined)} />;
+  }
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
-      <div className="w-full shrink-0 border-b md:w-80 md:border-b-0 md:border-r">
-        <div className="flex h-full flex-col">
-          <header className="border-b p-4">
-            <h2 className="font-headline text-2xl font-bold">Messages</h2>
-          </header>
-          <ScrollArea className="flex-1">
-            <div className="p-2">
-              {mockConversations.map((convo) => (
-                <ConversationItem
-                  key={convo.id}
-                  convo={convo}
-                  isSelected={selectedConvo?.id === convo.id}
-                  onClick={() => setSelectedConvo(convo)}
-                />
-              ))}
-            </div>
-          </ScrollArea>
-        </div>
-      </div>
+      <ConversationList 
+        onSelectConvo={(convo) => setSelectedConvo(convo)}
+        selectedConvoId={selectedConvo?.id}
+      />
 
-      <div className="flex flex-1 flex-col">
+      <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo ? (
           <ChatView conversation={selectedConvo} />
         ) : (
-          <div className="flex h-full items-center justify-center">
+          <div className="flex h-full items-center justify-center bg-secondary/30">
             <p className="text-muted-foreground">Select a conversation to start chatting</p>
           </div>
         )}
@@ -50,8 +42,44 @@ export default function MessagesPage() {
   );
 }
 
+function ConversationList({ onSelectConvo, selectedConvoId }: { onSelectConvo: (convo: Conversation) => void; selectedConvoId?: string; }) {
+  return (
+    <div className="w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r">
+      <div className="flex h-full flex-col">
+        <header className="border-b p-4">
+            <div className="flex items-center justify-between">
+                <h2 className="font-headline text-2xl font-bold">Chats</h2>
+                 <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon">
+                        <Search className="h-5 w-5 text-muted-foreground"/>
+                    </Button>
+                    <Button variant="ghost" size="icon">
+                        <MessageSquarePlus className="h-5 w-5 text-muted-foreground"/>
+                    </Button>
+                </div>
+            </div>
+        </header>
+        <ScrollArea className="flex-1">
+          <div className="p-2">
+            {mockConversations.map((convo) => (
+              <ConversationItem
+                key={convo.id}
+                convo={convo}
+                isSelected={selectedConvoId === convo.id}
+                onClick={() => onSelectConvo(convo)}
+              />
+            ))}
+          </div>
+        </ScrollArea>
+      </div>
+    </div>
+  );
+}
+
 function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation, isSelected: boolean, onClick: () => void }) {
   const lastMessage = convo.messages[convo.messages.length - 1];
+  const unreadCount = convo.id === 'convo-2' ? 2 : 0; // Mock unread count
+
   return (
     <button
       onClick={onClick}
@@ -62,14 +90,18 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
     >
       <UserAvatar user={convo.participant} />
       <div className="flex-1 overflow-hidden">
-        <p className="font-semibold">{convo.participant.name}</p>
+        <p className="font-semibold truncate">{convo.participant.name}</p>
         <p className="truncate text-sm text-muted-foreground">{lastMessage?.content || 'No messages yet'}</p>
+      </div>
+      <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
+        <span>{lastMessage?.timestamp.split(' ')[0]}</span>
+        {unreadCount > 0 && <Badge variant="secondary" className="bg-green-500 text-white">{unreadCount}</Badge>}
       </div>
     </button>
   );
 }
 
-function ChatView({ conversation }: { conversation: Conversation }) {
+function ChatView({ conversation, onBack }: { conversation: Conversation; onBack?: () => void; }) {
     const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const currentUser = mockUsers[0];
@@ -90,24 +122,29 @@ function ChatView({ conversation }: { conversation: Conversation }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b p-4">
+      <header className="flex items-center gap-3 border-b p-4 bg-card">
+        {onBack && (
+            <Button variant="ghost" size="icon" onClick={onBack}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </Button>
+        )}
         <UserAvatar user={conversation.participant} />
         <p className="font-semibold">{conversation.participant.name}</p>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/call?type=audio" passHref>
-            <Button variant="ghost" size="icon" asChild>
-              <a><Phone className="h-5 w-5 text-muted-foreground" /></a>
-            </Button>
-          </Link>
           <Link href="/call?type=video" passHref>
             <Button variant="ghost" size="icon" asChild>
               <a><Video className="h-5 w-5 text-muted-foreground" /></a>
             </Button>
           </Link>
+          <Link href="/call?type=audio" passHref>
+            <Button variant="ghost" size="icon" asChild>
+              <a><Phone className="h-5 w-5 text-muted-foreground" /></a>
+            </Button>
+          </Link>
         </div>
       </header>
-      <ScrollArea className="flex-1 bg-secondary/30">
-        <div className="p-4 sm:p-6 space-y-4">
+      <ScrollArea className="flex-1" style={{backgroundImage: 'url(/chat-bg.png)', backgroundSize: 'contain'}}>
+        <div className="p-4 sm:p-6 space-y-2">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -116,31 +153,30 @@ function ChatView({ conversation }: { conversation: Conversation }) {
                 msg.sender.id === currentUser.id ? 'justify-end' : 'justify-start'
               )}
             >
-              {msg.sender.id !== currentUser.id && <UserAvatar user={msg.sender} className="h-8 w-8" />}
               <div
                 className={cn(
-                  'max-w-xs rounded-2xl px-4 py-2 sm:max-w-md',
+                  'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm',
                   msg.sender.id === currentUser.id
-                    ? 'rounded-br-none bg-primary text-primary-foreground'
-                    : 'rounded-bl-none bg-card'
+                    ? 'bg-chat-outgoing text-chat-outgoing-foreground'
+                    : 'bg-card'
                 )}
               >
                 <p>{msg.content}</p>
+                <p className="text-right text-xs text-muted-foreground/70 mt-1">{msg.timestamp}</p>
               </div>
-              {msg.sender.id === currentUser.id && <UserAvatar user={msg.sender} className="h-8 w-8" />}
             </div>
           ))}
         </div>
       </ScrollArea>
-      <footer className="border-t p-4">
-        <form onSubmit={handleSendMessage} className="relative">
+      <footer className="border-t p-2 sm:p-4 bg-secondary/50">
+        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
           <Input 
             placeholder="Type a message..." 
-            className="pr-12"
+            className="flex-1 rounded-full bg-card"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
           />
-          <Button type="submit" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8">
+          <Button type="submit" size="icon" className="rounded-full shrink-0">
             <Send className="h-4 w-4" />
           </Button>
         </form>
