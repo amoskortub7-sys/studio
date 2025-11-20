@@ -84,12 +84,23 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     imageInputRef.current?.click();
   };
 
+  const clearForm = () => {
+    setContent('');
+    setImagePreview(null);
+    setTaggedUsers([]);
+    setLocation('');
+    setFeeling(null);
+    setScheduledAt(null);
+    setIsSafe(null);
+  }
+
   const handleSaveDraft = () => {
     if (!content.trim() && !imagePreview) return;
     toast({
       title: 'Draft saved!',
       description: 'Your post has been saved as a draft.',
     });
+    clearForm();
     onPostCreated?.();
   };
 
@@ -116,13 +127,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
       title: title,
       description,
     });
-    setContent('');
-    setImagePreview(null);
-    setTaggedUsers([]);
-    setLocation('');
-    setFeeling(null);
-    setScheduledAt(null);
-    setIsSafe(null);
+    clearForm();
     onPostCreated?.();
   };
   
