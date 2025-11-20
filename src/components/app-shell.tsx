@@ -16,7 +16,7 @@ const desktopNavItems = [
   { href: '/profile', label: 'Profile', icon: User },
 ];
 
-const mobileBottomNavItems = [
+const mobileNavItems = [
     { href: '/', icon: Home },
     { href: '/profile', icon: Users },
     { href: '/messages', icon: MessageCircle, notificationCount: 1 },
@@ -55,15 +55,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
         </header>
 
-        <main className="pt-14 pb-20">{children}</main>
-
-        <footer className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
-          <nav className="flex items-center justify-around p-2 h-14">
-            {mobileBottomNavItems.map((item) => (
-              <MobileBottomNavItem key={item.href} {...item} />
+        <nav className="fixed top-14 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
+          <div className="flex items-center justify-around p-2 h-14">
+            {mobileNavItems.map((item) => (
+              <MobileNavItem key={item.href} {...item} />
             ))}
-          </nav>
-        </footer>
+          </div>
+        </nav>
+
+        <main className="pt-28 pb-4">{children}</main>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function MobileBottomNavItem({ href, icon: Icon, notificationCount }: (typeof mobileBottomNavItems)[0]) {
+function MobileNavItem({ href, icon: Icon, notificationCount }: (typeof mobileNavItems)[0]) {
   const pathname = usePathname();
   const isActive = pathname === href;
 
@@ -106,7 +106,7 @@ function MobileBottomNavItem({ href, icon: Icon, notificationCount }: (typeof mo
     <Link href={href} className="relative flex-1">
       <div className="flex flex-col items-center justify-center gap-1 py-1">
         <Icon className={cn('h-7 w-7', isActive ? 'text-primary' : 'text-muted-foreground')} />
-        {isActive && <div className="h-1 w-10 rounded-full bg-primary" />}
+        {isActive && <div className="absolute -bottom-2 h-1 w-full rounded-full bg-primary" />}
         {notificationCount && notificationCount > 0 && (
           <div className="absolute top-0 right-1/2 translate-x-3/4 sm:translate-x-1/2">
             <div className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
