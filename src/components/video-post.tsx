@@ -166,9 +166,14 @@ export function VideoPost({ post }: { post: Post }) {
 
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-6">
-                <LikesDialog post={post} likeCount={likeCount}>
-                    <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
-                </LikesDialog>
+                <div className="flex flex-col items-center">
+                    <Button variant="ghost" className="h-auto p-0" onClick={handleLike}>
+                        <Heart className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
+                    </Button>
+                    <LikesDialog post={post} likeCount={likeCount}>
+                        <span className="text-sm font-bold drop-shadow-md cursor-pointer">{formatNumber(likeCount)}</span>
+                    </LikesDialog>
+                </div>
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label={formatNumber(post.comments.length)} />
