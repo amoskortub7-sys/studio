@@ -134,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         
-        {currentSong && <MiniPlayer />}
+        {currentSong && <MiniPlayer variant="top" />}
 
         <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
           <div className="grid h-16 grid-cols-5 items-center p-2">
@@ -176,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
 
-        <main className="pt-14 pb-20">{children}</main>
+        <main className={cn("pt-14 pb-20", currentSong && "pt-32")}>{children}</main>
       </div>
     );
   }
@@ -229,8 +229,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main className="flex-1">
-        {children}
-        {currentSong && <MiniPlayer />}
+        {currentSong && <MiniPlayer variant="top" />}
+        <div className={cn(currentSong && "pt-24")}>
+            {children}
+        </div>
       </main>
     </div>
   );

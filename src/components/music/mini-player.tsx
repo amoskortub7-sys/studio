@@ -17,7 +17,11 @@ import { motion, useAnimation } from 'framer-motion';
 
 const DRAG_THRESHOLD = 50;
 
-export function MiniPlayer() {
+interface MiniPlayerProps {
+    variant?: 'top' | 'bottom';
+}
+
+export function MiniPlayer({ variant = 'bottom' }: MiniPlayerProps) {
   const {
     currentSong,
     isPlaying,
@@ -53,11 +57,17 @@ export function MiniPlayer() {
     }
   };
 
+  const isTopVariant = variant === 'top';
+
   return (
     <motion.div
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t cursor-grab active:cursor-grabbing",
-        isMobile ? "h-20" : "bottom-0 left-64 h-24" // Adjust for desktop sidebar
+        "fixed left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-b cursor-grab active:cursor-grabbing",
+        isTopVariant 
+          ? "top-14 border-b" // Position under the header
+          : "bottom-0 border-t", // Default bottom position
+        isMobile ? "h-20" : "h-24", // Standard height
+        !isMobile && !isTopVariant && "left-64" // Desktop sidebar adjustment for bottom variant
       )}
       drag="y"
       dragConstraints={{ top: 0, bottom: 0 }}
