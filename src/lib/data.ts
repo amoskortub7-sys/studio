@@ -3,7 +3,7 @@
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 
-const getImage = (id: string): ImagePlaceholder =>
+export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
 
 export type User = {
@@ -130,6 +130,7 @@ export type Message = {
   id: string;
   sender: User;
   content: string;
+  image?: ImagePlaceholder;
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];

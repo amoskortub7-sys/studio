@@ -23,8 +23,10 @@ import {
     ShieldX,
     Reply,
     ArrowDown,
+    Paperclip,
+    Image as ImageIcon,
 } from 'lucide-react';
-import { mockConversations, mockUsers } from '@/lib/data';
+import { mockConversations, mockUsers, getImage } from '@/lib/data';
 import type { Conversation, Message, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,6 +47,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import Image from 'next/image';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
 export default function MessagesPage() {
@@ -53,7 +57,6 @@ export default function MessagesPage() {
   const isMobile = useIsMobile();
   const selectedConversationId = searchParams.get('conversationId');
 
-  const isChatView = isMobile && selectedConversationId;
   const [conversations, setConversations] = React.useState(mockConversations);
 
   const selectedConvo = React.useMemo(() => {
@@ -217,14 +220,20 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation }: 
             isSelected ? 'bg-secondary' : 'hover:bg-accent'
           )}
         >
-          <UserAvatar user={convo.participant} />
+          <UserAvatar user={convo.participant} isOnline={convo.participant.isOnline} />
           <div className="flex-1 overflow-hidden">
             <p className="font-semibold truncate flex items-center gap-2">
                 {convo.participant.name}
                 {convo.isMuted && <BellOff className="h-4 w-4 text-muted-foreground"/>}
             </p>
             <p className={cn("text-sm truncate", convo.unreadCount > 0 ? "font-bold text-foreground" : "text-muted-foreground")}>
-                {truncateMessage(lastMessage?.content)}
+                 {lastMessage?.image ? (
+                    <span className="flex items-center gap-1"><ImageIcon className="h-4 w-4"/> Image</span>
+                ) : lastMessage?.content ? (
+                    truncateMessage(lastMessage.content)
+                ) : (
+                    'No messages yet'
+                )}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
@@ -318,6 +327,19 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
       );
     };
 
+    const handleSendImage = () => {
+        const message: Message = {
+            id: `msg-${Date.now()}`,
+            sender: currentUser,
+            content: '',
+            image: getImage('post1'),
+            timestamp: new Date(),
+            status: 'sent',
+            reactions: [],
+        };
+        setMessages([...messages, message]);
+    }
+
     React.useEffect(() => {
         if (scrollAreaRef.current) {
             scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight });
@@ -365,7 +387,8 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
         const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (msg.timestamp.getTime() - nextMessage.timestamp.getTime() > 60000);
 
         const bubbleClasses = cn(
-            'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm relative group',
+            'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
+             !msg.image && 'px-3 py-2',
             isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
             isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
             isOwn ? (isLastInGroup ? 'rounded-br-sm' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-sm' : 'rounded-bl-sm'),
@@ -374,7 +397,7 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
         
         const showAvatar = isLastInGroup && !isOwn;
         
-        const contentWithHighlight = chatSearchQuery && isSearching ? 
+        const contentWithHighlight = chatSearchQuery && isSearching && msg.content ? 
             msg.content.split(new RegExp(`(${chatSearchQuery})`, 'gi')).map((part, i) => 
                 part.toLowerCase() === chatSearchQuery.toLowerCase() ? 
                 <mark key={i} className="bg-yellow-300/50 rounded-sm" ref={el => el && searchResultsRef.current.push(el)}>{part}</mark> : part
@@ -390,7 +413,17 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
                         </div>
                     )}
                     <div className={bubbleClasses}>
-                        <p>{contentWithHighlight}</p>
+                        {msg.image ? (
+                            <Image 
+                                src={msg.image.imageUrl} 
+                                alt="Sent image" 
+                                width={300} 
+                                height={300}
+                                className="rounded-lg object-cover w-full max-w-[300px]"
+                            />
+                        ) : (
+                            <p>{contentWithHighlight}</p>
+                        )}
                          <AnimatePresence>
                             <motion.div 
                                 initial={{ opacity: 0, scale: 0.5, y: 10 }}
@@ -530,6 +563,20 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
             </div>
         )}
         <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                        <Paperclip className="h-5 w-5 text-muted-foreground" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-1">
+                    <div className="flex flex-col">
+                        <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
+                            <ImageIcon className="h-4 w-4" /> Photo or Video
+                        </Button>
+                    </div>
+                </PopoverContent>
+            </Popover>
           <Input 
             placeholder="Type a message..." 
             className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
