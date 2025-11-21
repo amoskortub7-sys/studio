@@ -147,8 +147,6 @@ export default function CreateVideoPage() {
               {d}s
             </button>
           ))}
-          <button className="text-gray-400">PHOTO</button>
-          <button className="text-gray-400">TEXT</button>
         </div>
 
         <div className="w-full flex items-center justify-center gap-8">
