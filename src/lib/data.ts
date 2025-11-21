@@ -36,6 +36,7 @@ export type Poll = {
 export type Post = {
   id: string;
   author: User;
+  coAuthors?: User[];
   content: string;
   image?: ImagePlaceholder;
   video?: string;
@@ -161,6 +162,7 @@ export const mockPosts: Post[] = [
   {
     id: 'post-2',
     author: mockUsers[0],
+    coAuthors: [mockUsers[3]],
     content: 'Chasing sunsets in Santorini. This place is magical! ✨',
     image: getImage('post1'),
     likes: 543,

@@ -22,7 +22,14 @@ export function PostCard({ post }: { post: Post }) {
       <CardHeader className="flex-row items-center gap-3 p-4">
         <UserAvatar user={post.author} className="h-10 w-10" />
         <div className="flex-1">
-          <p className={cn("font-semibold", hasBackground && "text-white/90")}>{post.author.name}</p>
+          <p className={cn("font-semibold", hasBackground && "text-white/90")}>
+            {post.author.name}
+            {post.coAuthors && post.coAuthors.length > 0 && (
+                <span className="ml-1 font-normal text-muted-foreground">
+                    with {post.coAuthors.map(author => author.name).join(', ')}
+                </span>
+            )}
+          </p>
           <p className={cn("text-xs text-muted-foreground", hasBackground && "text-white/70")}>{post.createdAt}</p>
         </div>
         <Button variant="ghost" size="icon" className={cn("h-9 w-9", hasBackground && "text-white/90 hover:bg-white/20 hover:text-white")}>
@@ -105,12 +112,7 @@ function PollDisplay({ poll }: { poll: Poll }) {
   }
 
   const handleOptionChange = (value: string) => {
-    if (voted) {
-      // Allow changing vote
-      setSelectedOption(value);
-    } else {
-      setSelectedOption(value);
-    }
+    setSelectedOption(value);
   };
 
   return (
