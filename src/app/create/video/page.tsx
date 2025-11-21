@@ -10,7 +10,9 @@ import {
     Sparkles, 
     Camera, 
     Check,
-    RotateCcw
+    RotateCcw,
+    Flash,
+    FlashOff
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -26,6 +28,7 @@ export default function CreateVideoPage() {
   const [duration, setDuration] = React.useState(15);
   const [elapsedTime, setElapsedTime] = React.useState(0);
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
+  const [isFlashOn, setIsFlashOn] = React.useState(false);
 
   React.useEffect(() => {
     // Stop any existing stream when component unmounts
@@ -121,6 +124,45 @@ export default function CreateVideoPage() {
     setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
   }
 
+  const handleToggleFlash = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+            try {
+                const capabilities = videoTrack.getCapabilities();
+                if (capabilities.torch) {
+                    videoTrack.applyConstraints({
+                        advanced: [{ torch: !isFlashOn }]
+                    }).then(() => {
+                        setIsFlashOn(!isFlashOn);
+                    }).catch(e => {
+                        console.error('Failed to toggle flash:', e);
+                        toast({
+                            variant: 'destructive',
+                            title: 'Flash Error',
+                            description: 'Could not toggle the flash.'
+                        });
+                    });
+                } else {
+                     toast({
+                        variant: 'destructive',
+                        title: 'Flash Unavailable',
+                        description: 'Flash is not available on this device.'
+                    });
+                }
+            } catch (error) {
+                console.error("Error toggling flash:", error)
+                 toast({
+                    variant: 'destructive',
+                    title: 'Flash Error',
+                    description: 'An error occurred while trying to use the flash.'
+                });
+            }
+        }
+    }
+  };
+
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col">
@@ -159,6 +201,7 @@ export default function CreateVideoPage() {
       {/* Right Sidebar Controls */}
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
             <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} />
+            <IconButton icon={isFlashOn ? Flash : FlashOff} label="Flash" onClick={handleToggleFlash} />
             <IconButton icon={Sparkles} label="Effects" />
        </aside>
 
@@ -206,4 +249,3 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
     </button>
   )
 }
-
