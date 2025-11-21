@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   ImageIcon,
   Send,
@@ -18,7 +19,7 @@ import {
   Lock,
   Search as SearchIcon,
   Plus,
-  MapPin,
+  Video,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -213,9 +214,12 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     className="hidden"
                 />
                  <div className="grid grid-cols-4 gap-2 text-primary">
-                    <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
+                    <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
+                    <Link href="/create/video" passHref>
+                      <IconButton icon={Video} tooltip="Video" />
+                    </Link>
                     <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
-                    <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
+                    <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
                     <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
                     <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
                     <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
@@ -294,9 +298,12 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 accept="image/*" 
                 className="hidden" 
               />
-              <IconButton icon={ImageIcon} tooltip="Photo/Video" onClick={triggerImageUpload} />
+              <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
+               <Link href="/create/video" passHref>
+                <IconButton icon={Video} tooltip="Video" />
+              </Link>
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
-              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
+              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
