@@ -1,4 +1,5 @@
 
+
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 
@@ -12,6 +13,7 @@ export type User = {
   avatar: ImagePlaceholder;
   coverPhoto: ImagePlaceholder;
   bio: string;
+  role: 'user' | 'artist';
   pronouns?: string;
   work?: string;
   education?: string;
@@ -130,6 +132,25 @@ export type Conversation = {
   messages: Message[];
 };
 
+type NewAlbumFeedItem = {
+  id: string;
+  type: 'new-album';
+  user: User;
+  album: Album;
+  timestamp: string;
+};
+
+type NewPlaylistFeedItem = {
+  id: string;
+  type: 'new-playlist';
+  user: User;
+  playlist: Playlist;
+  timestamp: string;
+};
+
+export type MusicFeedItem = NewAlbumFeedItem | NewPlaylistFeedItem;
+
+
 export const mockUsers: User[] = [
   {
     id: 'user-1',
@@ -138,6 +159,7 @@ export const mockUsers: User[] = [
     avatar: getImage('profile1'),
     coverPhoto: getImage('cover1'),
     bio: 'Photographer & wanderer. Capturing moments from around the world.',
+    role: 'artist',
     pronouns: 'he/him',
     work: 'Freelance Photographer',
     education: 'University of Arts',
@@ -158,6 +180,7 @@ export const mockUsers: User[] = [
     avatar: getImage('profile2'),
     coverPhoto: getImage('cover2'),
     bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
+    role: 'artist',
     pronouns: 'she/her',
     work: 'Software Engineer at Genkit',
     education: 'MIT',
@@ -174,6 +197,7 @@ export const mockUsers: User[] = [
     avatar: getImage('profile3'),
     coverPhoto: getImage('cover3'),
     bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
+    role: 'artist',
     pronouns: 'he/him',
     work: 'Owner at "The Foodie\'s Corner"',
     education: 'The Culinary Institute of America',
@@ -193,6 +217,7 @@ export const mockUsers: User[] = [
     avatar: getImage('profile4'),
     coverPhoto: getImage('cover4'),
     bio: 'Artist and designer. Creating visual stories.',
+    role: 'artist',
     pronouns: 'they/them',
     work: 'Graphic Designer at Studio Ghibli',
     education: 'Rhode Island School of Design',
@@ -208,6 +233,7 @@ export const mockUsers: User[] = [
     avatar: getImage('profile5'),
     coverPhoto: getImage('cover5'),
     bio: 'Musician and sound engineer. Living life in stereo.',
+    role: 'artist',
     pronouns: 'he/him',
     work: 'Audio Engineer at Abbey Road Studios',
     education: 'Berklee College of Music',
@@ -284,6 +310,44 @@ export const mockPlaylists: Playlist[] = [
         createdBy: 'VIMore',
         songs: allMockSongs.slice(30, 45).sort(() => 0.5 - Math.random())
     },
+];
+
+export const mockMusicFeed: MusicFeedItem[] = [
+  {
+    id: 'feed-1',
+    type: 'new-album',
+    user: mockUsers[0],
+    album: mockAlbums[0],
+    timestamp: '2 hours ago',
+  },
+  {
+    id: 'feed-2',
+    type: 'new-playlist',
+    user: mockUsers[2],
+    playlist: mockPlaylists[1],
+    timestamp: '8 hours ago',
+  },
+  {
+    id: 'feed-3',
+    type: 'new-album',
+    user: mockUsers[1],
+    album: mockAlbums[1],
+    timestamp: '1 day ago',
+  },
+  {
+    id: 'feed-4',
+    type: 'new-playlist',
+    user: mockUsers[3],
+    playlist: mockPlaylists[2],
+    timestamp: '2 days ago',
+  },
+    {
+    id: 'feed-5',
+    type: 'new-album',
+    user: mockUsers[3],
+    album: mockAlbums[3],
+    timestamp: '3 days ago',
+  },
 ];
 
 
