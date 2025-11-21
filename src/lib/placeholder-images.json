@@ -101,6 +101,36 @@
       "description": "Logo for Next.js framework",
       "imageUrl": "https://images.unsplash.com/photo-1633356122544-f134324a6cee?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxuZXh0anN8ZW58MHx8fHwxNzY0MTgxNjU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "nextjs logo"
+    },
+    {
+      "id": "cover1",
+      "description": "Cover photo for Alex Doe",
+      "imageUrl": "https://images.unsplash.com/photo-1493246507139-91e8fad9978e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtb3VudGFpbiUyMGxhbmRzY2FwZXxlbnwwfHx8fDE3NjQxODUzOTB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "mountain landscape"
+    },
+    {
+      "id": "cover2",
+      "description": "Cover photo for Jane Smith",
+      "imageUrl": "https://images.unsplash.com/photo-1550745165-9bc0b252726a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxyZXRybyUyMHRlY2h8ZW58MHx8fHwxNzY0MTg1NDIyfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "retro tech"
+    },
+    {
+      "id": "cover3",
+      "description": "Cover photo for Chris Lee",
+      "imageUrl": "https://images.unsplash.com/photo-1484723091739-30a097e8f929?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxmb29kfGVufDB8fHx8fDE3NjQxODU0NTV8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "food"
+    },
+    {
+      "id": "cover4",
+      "description": "Cover photo for Mia Wong",
+      "imageUrl": "https://images.unsplash.com/photo-1547826039-bfc35e0f1ea8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhcnQlMjBzdHVkaW98ZW58MHx8fHwxNzY0MTg1NDg0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "art studio"
+    },
+    {
+      "id": "cover5",
+      "description": "Cover photo for Leo Garcia",
+      "imageUrl": "https://images.unsplash.com/photo-1511379938547-c1f69419868d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtdXNpYyUyMHZpYmVzfGVufDB8fHx8fDE3NjQxODU1MTN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "music vibes"
     }
   ]
 }

@@ -10,7 +10,13 @@ export type User = {
   name: string;
   username: string;
   avatar: ImagePlaceholder;
+  coverPhoto: ImagePlaceholder;
   bio: string;
+  pronouns?: string;
+  work?: string;
+  education?: string;
+  homeTown?: string;
+  relationshipStatus?: string;
 };
 
 export type StoryPage = {
@@ -82,35 +88,65 @@ export const mockUsers: User[] = [
     name: 'Alex Doe',
     username: 'alexdoe',
     avatar: getImage('profile1'),
+    coverPhoto: getImage('cover1'),
     bio: 'Photographer & wanderer. Capturing moments from around the world.',
+    pronouns: 'he/him',
+    work: 'Freelance Photographer',
+    education: 'University of Arts',
+    homeTown: 'San Francisco, CA',
+    relationshipStatus: 'In a relationship',
   },
   {
     id: 'user-2',
     name: 'Jane Smith',
     username: 'janesmith',
     avatar: getImage('profile2'),
+    coverPhoto: getImage('cover2'),
     bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
+    pronouns: 'she/her',
+    work: 'Software Engineer at Genkit',
+    education: 'MIT',
+    homeTown: 'Boston, MA',
+    relationshipStatus: 'Single',
   },
   {
     id: 'user-3',
     name: 'Chris Lee',
     username: 'chrislee',
     avatar: getImage('profile3'),
+    coverPhoto: getImage('cover3'),
     bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
+    pronouns: 'he/him',
+    work: 'Owner at "The Foodie\'s Corner"',
+    education: 'The Culinary Institute of America',
+    homeTown: 'New York, NY',
+    relationshipStatus: 'Married',
   },
   {
     id: 'user-4',
     name: 'Mia Wong',
     username: 'miawong',
     avatar: getImage('profile4'),
+    coverPhoto: getImage('cover4'),
     bio: 'Artist and designer. Creating visual stories.',
+    pronouns: 'they/them',
+    work: 'Graphic Designer at Studio Ghibli',
+    education: 'Rhode Island School of Design',
+    homeTown: 'Kyoto, Japan',
+    relationshipStatus: 'Single',
   },
   {
     id: 'user-5',
     name: 'Leo Garcia',
     username: 'leogarcia',
     avatar: getImage('profile5'),
+    coverPhoto: getImage('cover5'),
     bio: 'Musician and sound engineer. Living life in stereo.',
+    pronouns: 'he/him',
+    work: 'Audio Engineer at Abbey Road Studios',
+    education: 'Berklee College of Music',
+    homeTown: 'London, UK',
+    relationshipStatus: 'In a relationship',
   },
 ];
 
