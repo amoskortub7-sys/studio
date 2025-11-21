@@ -21,6 +21,7 @@ import {
     Drama,
     Bot,
     Plus,
+    FilterX,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,8 @@ const effects = [
   { name: 'Rain Effect', icon: Wind },
 ];
 
+type EffectName = (typeof effects)[number]['name'] | null;
+
 
 export default function CreateVideoPage() {
   const router = useRouter();
@@ -60,6 +63,7 @@ export default function CreateVideoPage() {
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
   const [isFlashOn, setIsFlashOn] = React.useState(false);
   const [recordedChunks, setRecordedChunks] = React.useState<Blob[]>([]);
+  const [activeEffect, setActiveEffect] = React.useState<EffectName>(null);
 
 
   // Cleanup stream on component unmount
@@ -244,8 +248,19 @@ export default function CreateVideoPage() {
       </header>
 
       {/* Camera View */}
-      <div className="relative flex-1 flex items-center justify-center">
-        <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
+      <div className="relative flex-1 flex items-center justify-center overflow-hidden">
+        <video 
+            ref={videoRef} 
+            className={cn("w-full h-full object-cover", {
+                'sepia contrast-125 saturate-90': activeEffect === 'Vintage Cam',
+                'grayscale': activeEffect === 'Color Filters',
+            })}
+            autoPlay 
+            playsInline 
+        />
+        {activeEffect === 'Bling Effect' && <BlingOverlay />}
+        {activeEffect === 'Rain Effect' && <RainOverlay />}
+
          { !hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
                 <Alert variant="destructive" className="max-w-sm">
@@ -268,7 +283,7 @@ export default function CreateVideoPage() {
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
             <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} disabled={recordingStatus !== 'idle'} />
             <IconButton icon={isFlashOn ? Zap : ZapOff} label="Flash" onClick={handleToggleFlash} />
-            <EffectsButton>
+            <EffectsButton onSelectEffect={setActiveEffect} activeEffect={activeEffect}>
                 <IconButton icon={Sparkles} label="Effects" />
             </EffectsButton>
        </aside>
@@ -317,28 +332,38 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
   )
 }
 
-function EffectsButton({ children }: { children: React.ReactNode }) {
-    const handleSelectEffect = (effectName: string) => {
-        console.log(`${effectName} selected`);
-        // We will implement the effect logic here in later phases.
-    }
-
+function EffectsButton({ children, onSelectEffect, activeEffect }: { children: React.ReactNode; onSelectEffect: (effect: EffectName) => void; activeEffect: EffectName }) {
+    const isEffectActive = !!activeEffect;
+    
     return (
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="bg-black/80 border-gray-700 text-white max-w-sm">
-                <DialogHeader>
+                <DialogHeader className="flex-row items-center justify-between pr-10">
                     <DialogTitle>Effects</DialogTitle>
+                    {isEffectActive && (
+                        <DialogClose asChild>
+                            <Button variant="ghost" size="icon" className="rounded-full" onClick={() => onSelectEffect(null)}>
+                                <FilterX className="w-5 h-5" />
+                            </Button>
+                        </DialogClose>
+                    )}
                 </DialogHeader>
                 <ScrollArea className="h-96">
                     <div className="grid grid-cols-4 gap-4 p-4">
                         {effects.map((effect) => (
                             <DialogClose key={effect.name} asChild>
                                 <button 
-                                    onClick={() => handleSelectEffect(effect.name)} 
-                                    className="flex flex-col items-center gap-2 text-xs hover:scale-105 transition-transform"
+                                    onClick={() => onSelectEffect(effect.name as EffectName)} 
+                                    className={cn(
+                                        "flex flex-col items-center gap-2 text-xs hover:scale-105 transition-transform",
+                                        activeEffect === effect.name && "scale-105"
+                                    )}
                                 >
-                                    <div className="w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center">
+                                    <div className={cn(
+                                        "w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center",
+                                        activeEffect === effect.name && "border-2 border-primary"
+                                    )}>
                                         <effect.icon className="w-8 h-8 text-primary" />
                                     </div>
                                     <span>{effect.name}</span>
@@ -350,5 +375,53 @@ function EffectsButton({ children }: { children: React.ReactNode }) {
             </DialogContent>
         </Dialog>
     );
+}
+
+
+// --- Effect Overlays ---
+
+// Simple Bling Effect Overlay
+function BlingOverlay() {
+  const sparkles = Array.from({ length: 15 });
+  return (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {sparkles.map((_, i) => (
+        <div
+          key={i}
+          className="absolute bg-white rounded-full animate-sparkle"
+          style={{
+            top: `${Math.random() * 100}%`,
+            left: `${Math.random() * 100}%`,
+            width: `${Math.random() * 2 + 1}px`,
+            height: `${Math.random() * 2 + 1}px`,
+            animationDelay: `${Math.random() * 2}s`,
+            animationDuration: `${Math.random() * 2 + 1}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Simple Rain Effect Overlay
+function RainOverlay() {
+  const drops = Array.from({ length: 50 });
+  return (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {drops.map((_, i) => (
+        <div
+          key={i}
+          className="absolute bg-white/50 animate-rain"
+          style={{
+            left: `${Math.random() * 100}%`,
+            width: '1px',
+            height: `${Math.random() * 20 + 10}px`,
+            animationDelay: `${Math.random() * 2}s`,
+            animationDuration: `${Math.random() * 1 + 0.5}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
