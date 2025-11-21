@@ -199,6 +199,12 @@ export type TrendingItem = {
     url: string;
 }
 
+export type Challenge = {
+  id: string;
+  text: string;
+  isCompleted: boolean;
+};
+
 export let mockUsers: User[] = [
   {
     id: 'user-1',

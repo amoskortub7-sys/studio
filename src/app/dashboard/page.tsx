@@ -3,7 +3,6 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   LineChart,
   Line,
@@ -18,12 +17,10 @@ import {
   Pie,
   Cell,
   Legend,
-  RadialBar,
-  RadialBarChart,
 } from 'recharts';
 import {
   ArrowLeft,
-  ArrowRight,
+  ChevronRight,
   TrendingUp,
   Users,
   Eye,
@@ -35,10 +32,10 @@ import {
   Music,
   Hash,
   Sparkles,
-  ChevronRight,
   BarChart3,
+  RefreshCw,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -50,6 +47,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
 import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
@@ -60,8 +58,18 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart';
 import { PostCard } from '@/components/post-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+
 
 const navItems = ["Home", "Insights", "Content", "Engagement"];
+
+const initialChallenges: Challenge[] = [
+    { id: 'c1', text: 'Post a Reel this week', isCompleted: false },
+    { id: 'c2', text: 'Collaborate with another creator', isCompleted: false },
+    { id: 'c3', text: 'Reply to 10 comments', isCompleted: false },
+    { id: 'c4', text: 'Go live for 5 minutes', isCompleted: true },
+];
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -103,36 +111,40 @@ export default function DashboardPage() {
                     <div className="flex-1">
                         <p className="font-bold text-lg">{currentUser.name}</p>
                         <p className="text-sm text-muted-foreground">
-                            {formatNumber(currentUser.followers)} followers • Weekly progress • Complete
+                            {formatNumber(currentUser.followers)} followers • Weekly progress
                         </p>
-                        <Progress value={100} className="h-2 mt-2" />
+                         <WeeklyProgress challenges={initialChallenges} />
                     </div>
                 </CardContent>
             </Card>
 
-            <section>
-                <h2 className="text-xl font-bold mb-2">Next steps</h2>
-                <Card>
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <div className="bg-secondary p-3 rounded-full">
-                            <BarChart3 className="h-6 w-6 text-secondary-foreground" />
-                        </div>
-                        <div className="flex-1">
-                            <h3 className="font-bold">Recognize your newest top fans</h3>
-                            <p className="text-sm text-muted-foreground">You have new top fans. Mentioning them to show appreciation can help engagement.</p>
-                        </div>
-                        <ChevronRight className="text-muted-foreground" />
-                    </CardContent>
-                </Card>
-            </section>
+            <WeeklyChecklistCard />
             
-            <section>
-                <h2 className="text-xl font-bold mb-2">Inspiration Tools</h2>
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <AIPostSuggestionsCard />
-                    <AICreativeChallengeCard />
-                </div>
-            </section>
+            <Accordion type="single" collapsible defaultValue="inspiration">
+              <AccordionItem value="inspiration">
+                <AccordionTrigger className="text-xl font-bold">Inspiration Tools</AccordionTrigger>
+                <AccordionContent className="pt-4 space-y-4">
+                  <AIPostSuggestionsCard />
+                  <AICreativeChallengeCard />
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="guide">
+                <AccordionTrigger className="text-xl font-bold">Creator Guide</AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <div className="space-y-1">
+                    {guideArticles.map(article => <GuideArticle key={article.id} article={article} />)}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="trending">
+                <AccordionTrigger className="text-xl font-bold">Trending Content</AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <TrendingContentCard />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </>
         )
       case 'Insights':
@@ -140,9 +152,17 @@ export default function DashboardPage() {
            <section>
             <div className="flex justify-between items-center mb-2">
                 <h2 className="text-xl font-bold">Insights</h2>
-                <Button variant="link" className="text-sm">See all</Button>
+                <Select defaultValue="28">
+                    <SelectTrigger className="w-[120px]">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="7">Last 7 days</SelectItem>
+                        <SelectItem value="28">Last 28 days</SelectItem>
+                        <SelectItem value="90">Last 90 days</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">Last 28 days</p>
             <Card>
                 <CardContent className="p-4 grid grid-cols-2 gap-y-6 gap-x-4">
                    <InsightMetric label="Views" value={formatNumber(summary.views)} />
@@ -381,7 +401,7 @@ function AudienceBreakdownCard() {
 function TrafficSourcesCard() {
     const chartConfig = {
         views: { label: "Views" },
-        ...Object.fromEntries(mockTrafficSourceData.map((d, i) => [d.name, { label: d.name, color: `hsl(var(--chart-${i+1}))` }]))
+        ...Object.fromEntries(mockTrafficSourceData.map((d, i) => [d.name.replace(/\s+/g, ''), { label: d.name, color: `hsl(var(--chart-${i+1}))` }]))
     } satisfies import('@/components/ui/chart').ChartConfig;
     
     return (
@@ -403,7 +423,7 @@ function TrafficSourcesCard() {
                             nameKey="name"
                             innerRadius={60}
                         />
-                         <Legend content={<ChartLegendContent nameKey="name" className="flex-wrap" />} />
+                         <ChartLegendContent nameKey="name" className="flex-wrap" />
                     </PieChart>
                 </ChartContainer>
             </CardContent>
@@ -511,4 +531,92 @@ function TrendingContentCard() {
     )
 }
 
-    
+function WeeklyProgress({ challenges }: { challenges: Challenge[] }) {
+    const completedCount = challenges.filter(c => c.isCompleted).length;
+    const totalCount = challenges.length;
+    const progressPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+
+    return (
+      <div>
+        <Progress value={progressPercentage} className="h-2 mt-2" />
+        <p className="text-xs text-muted-foreground mt-1">{completedCount} of {totalCount} completed</p>
+      </div>
+    );
+}
+
+function WeeklyChecklistCard() {
+  const [challenges, setChallenges] = React.useState<Challenge[]>(initialChallenges);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const currentUser = mockUsers[0];
+  const { toast } = useToast();
+
+  const handleToggleChallenge = (id: string) => {
+    setChallenges(prev =>
+      prev.map(c => (c.id === id ? { ...c, isCompleted: !c.isCompleted } : c))
+    );
+  };
+  
+  const getPerformanceTier = () => {
+    if (currentUser.followers < 1000) return 'Newbie';
+    if (currentUser.followers < 10000) return 'Growing';
+    return 'Pro';
+  };
+
+  const handleGenerateChallenges = async () => {
+    setIsLoading(true);
+    try {
+      const tier = getPerformanceTier();
+      const result = await generateWeeklyChallenges({ performanceTier: tier });
+      const newChallenges = result.challenges.map((text, i) => ({
+        id: `ai-challenge-${Date.now()}-${i}`,
+        text,
+        isCompleted: false,
+      }));
+      setChallenges(newChallenges);
+      toast({ title: 'New weekly challenges generated!' });
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: 'Error Generating Challenges',
+        description: 'Could not connect to the AI service. Please try again.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle className="flex items-center gap-2"><CheckCircle /> Weekly Checklist</CardTitle>
+        <Button variant="ghost" size="icon" onClick={handleGenerateChallenges} disabled={isLoading}>
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : <RefreshCw className="h-4 w-4" />}
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {challenges.map(challenge => (
+            <div key={challenge.id} className="flex items-center space-x-3">
+              <Checkbox
+                id={challenge.id}
+                checked={challenge.isCompleted}
+                onCheckedChange={() => handleToggleChallenge(challenge.id)}
+              />
+              <label
+                htmlFor={challenge.id}
+                className={cn(
+                  "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+                  challenge.isCompleted && "line-through text-muted-foreground"
+                )}
+              >
+                {challenge.text}
+              </label>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
