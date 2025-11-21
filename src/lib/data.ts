@@ -111,6 +111,7 @@ export type Post = {
   content: string;
   images?: ImagePlaceholder[];
   video?: string;
+  song?: Song;
   poll?: Poll;
   background?: string;
   linkPreview?: LinkPreview;
@@ -519,6 +520,7 @@ export let mockPosts: Post[] = [
     author: mockUsers[4],
     content: 'My first attempt at pottery! It\'s harder than it looks, but so rewarding.',
     video: 'https://storage.googleapis.com/static.a-studio.dev/videos/pottery.mp4',
+    song: allMockSongs[5],
     likedBy: [mockUsers[1], mockUsers[3]],
     comments: [],
     shares: 20,

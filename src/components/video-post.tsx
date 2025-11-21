@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -115,6 +116,17 @@ export function VideoPost({ post }: { post: Post }) {
     );
 };
 
+  const soundInfo = post.song
+    ? `${post.song.artist.name} - ${post.song.title}`
+    : `${post.author.name} - Original Sound`;
+    
+  const SoundLinkWrapper = ({ children }: { children: React.ReactNode }) => {
+    if (post.song) {
+      return <Link href={`/sounds/${post.song.id}`}>{children}</Link>;
+    }
+    return <>{children}</>;
+  };
+
   return (
     <div className="relative h-full w-full bg-black flex items-center justify-center" onClick={handleVideoTap}>
       <video
@@ -158,15 +170,17 @@ export function VideoPost({ post }: { post: Post }) {
                     </div>
                 </Link>
                 {renderContent(post.content)}
-                <div className="flex items-center gap-2">
-                    <Music className="h-4 w-4"/>
-                    <p className="text-sm font-medium w-48 truncate">{post.author.name} - Original Sound</p>
-                </div>
+                <SoundLinkWrapper>
+                  <div className="flex items-center gap-2">
+                      <Music className="h-4 w-4"/>
+                      <p className="text-sm font-medium w-48 truncate">{soundInfo}</p>
+                  </div>
+                </SoundLinkWrapper>
             </div>
 
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-6">
-                <div className="flex flex-col items-center">
+                 <div className="flex flex-col items-center">
                     <Button variant="ghost" className="h-auto p-0" onClick={handleLike}>
                         <Heart className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
                     </Button>
