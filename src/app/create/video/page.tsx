@@ -306,7 +306,6 @@ export default function CreateVideoPage() {
             className={cn("w-full h-full object-cover transition-transform duration-300", {
                 'sepia contrast-125': activeEffect?.name === 'Vintage Cam',
                 'animate-hue-rotate': activeEffect?.name === 'Color Filters',
-                'scale-150': activeEffect?.name === 'Big Head',
                 'animate-skew': activeEffect?.name === 'Wacky Mirror',
             })}
             autoPlay 
@@ -503,3 +502,5 @@ function RainOverlay() {
     </div>
   );
 }
+
+    
