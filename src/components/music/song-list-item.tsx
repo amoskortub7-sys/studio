@@ -8,7 +8,7 @@ import type { Song } from '@/lib/data';
 
 interface SongListItemProps {
   song: Song;
-  playlist: Song[];
+  playlist?: Song[];
   index: number;
 }
 
@@ -17,7 +17,8 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
   const isActive = currentSong?.id === song.id;
 
   const handlePlay = () => {
-    // Start playing the new song from the context of its album/playlist
+    // Start playing the new song. If a playlist is provided, play it in that context.
+    // Otherwise, play it as a single track.
     playSong(song, playlist);
   };
 
