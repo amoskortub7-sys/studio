@@ -1,3 +1,4 @@
+
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -52,22 +53,22 @@ export default function ProfilePage() {
         <TabsContent value="posts">
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
             {mockPosts.map((post) => (
-              post.image && (
+              post.images && post.images.length > 0 && (
                  <Card key={post.id} className="group overflow-hidden">
                     <div className="relative aspect-square">
                         <Image
-                            src={post.image.imageUrl}
-                            alt={post.image.description}
+                            src={post.images[0].imageUrl}
+                            alt={post.images[0].description}
                             fill
                             className="object-cover transition-transform group-hover:scale-105"
-                            data-ai-hint={post.image.imageHint}
+                            data-ai-hint={post.images[0].imageHint}
                         />
                     </div>
                 </Card>
               )
             ))}
              {/* Add some empty states for grid */}
-             {!mockPosts.some(p => p.image) && (
+             {!mockPosts.some(p => p.images) && (
                 <p className="col-span-full text-center text-muted-foreground">No posts with images yet.</p>
              )}
           </div>

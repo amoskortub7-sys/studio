@@ -19,6 +19,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 
 
 const CONTENT_LENGTH_THRESHOLD = 250;
@@ -51,10 +58,10 @@ const renderContent = (content: string, isExpanded: boolean) => {
 
 export function PostCard({ post }: { post: Post }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
-  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const { toast } = useToast();
   
-  const isTextOnly = !post.image && !post.video && !post.poll;
+  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
+  const isTextOnly = !post.images && !post.video && !post.poll;
   const hasBackground = post.background && post.background !== 'bg-white';
 
   const handleCopyLink = () => {
@@ -114,18 +121,40 @@ export function PostCard({ post }: { post: Post }) {
             </div>
         )}
 
-        {!hasBackground && post.image && (
-            <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                <div className="relative aspect-video w-full">
+        {!hasBackground && post.images && post.images.length > 0 && (
+          <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+            {post.images.length > 1 ? (
+              <Carousel className="w-full">
+                <CarouselContent>
+                  {post.images.map((image, index) => (
+                    <CarouselItem key={index}>
+                      <div className="relative aspect-video w-full">
+                        <Image
+                          src={image.imageUrl}
+                          alt={image.description}
+                          fill
+                          className="object-cover"
+                          data-ai-hint={image.imageHint}
+                        />
+                      </div>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+                <CarouselPrevious className="left-4" />
+                <CarouselNext className="right-4" />
+              </Carousel>
+            ) : (
+              <div className="relative aspect-video w-full">
                 <Image
-                    src={post.image.imageUrl}
-                    alt={post.image.description}
-                    fill
-                    className="object-cover"
-                    data-ai-hint={post.image.imageHint}
+                  src={post.images[0].imageUrl}
+                  alt={post.images[0].description}
+                  fill
+                  className="object-cover"
+                  data-ai-hint={post.images[0].imageHint}
                 />
-                </div>
-            </div>
+              </div>
+            )}
+          </div>
         )}
 
         {!hasBackground && post.poll && (
@@ -152,7 +181,7 @@ export function PostCard({ post }: { post: Post }) {
             <ActionButton icon={MessageCircle} label="Comment" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <div>
+                <div role="button">
                   <ActionButton icon={Share2} label="Share" />
                 </div>
               </DropdownMenuTrigger>
@@ -234,7 +263,7 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
         </Button>
       )}
        {voted && (
-        <Button variant="outline" onClick={() => setVoted(false)} className="mt-3 w-full" >
+        <Button variant="outline" onClick={() => {setVoted(false); setSelectedOption(null);}} className="mt-3 w-full" >
           Change Vote
         </Button>
       )}

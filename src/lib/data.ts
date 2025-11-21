@@ -38,7 +38,7 @@ export type Post = {
   author: User;
   coAuthors?: User[];
   content: string;
-  image?: ImagePlaceholder;
+  images?: ImagePlaceholder[];
   video?: string;
   poll?: Poll;
   background?: string;
@@ -164,7 +164,7 @@ export const mockPosts: Post[] = [
     author: mockUsers[0],
     coAuthors: [mockUsers[3]],
     content: 'Chasing sunsets in Santorini. This place is magical! ✨',
-    image: getImage('post1'),
+    images: [getImage('post1'), getImage('post4'), getImage('post5')],
     likes: 543,
     comments: 45,
     shares: 23,
@@ -174,7 +174,7 @@ export const mockPosts: Post[] = [
     id: 'post-3',
     author: mockUsers[2],
     content: 'Perfected my sourdough recipe this weekend. The crust, the crumb... *chef\'s kiss* 🤌',
-    image: getImage('post2'),
+    images: [getImage('post2')],
     likes: 210,
     comments: 31,
     shares: 15,
@@ -184,7 +184,7 @@ export const mockPosts: Post[] = [
     id: 'post-4',
     author: mockUsers[3],
     content: 'Found some amazing brutalist architecture on my walk today. So much inspiration.',
-    image: getImage('post3'),
+    images: [getImage('post3')],
     likes: 302,
     comments: 22,
     shares: 11,
