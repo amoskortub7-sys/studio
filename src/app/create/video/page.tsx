@@ -150,14 +150,19 @@ export default function CreateVideoPage() {
         </div>
 
         <div className="w-full flex items-center justify-center gap-8">
-            <div className="w-16 h-16"/>
+            <div className="w-20" />
             <button onClick={handleRecord} className="relative h-20 w-20 rounded-full bg-primary flex items-center justify-center ring-4 ring-white">
                 {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
                 {recordingStatus === 'recorded' && <div className="h-12 w-12 flex items-center justify-center rounded-full bg-white text-primary"><Check /></div>}
             </button>
-             {recordingStatus === 'recorded' ? (
-                <Button onClick={handlePost} size="lg" className="absolute bottom-6 right-4">Post</Button>
-            ) : <div className="w-16 h-16"/> }
+             <div className="w-20 flex justify-center">
+              {recordingStatus === 'idle' && (
+                <Button variant="ghost">Upload</Button>
+              )}
+              {recordingStatus === 'recorded' && (
+                <Button onClick={handlePost} size="lg" className="rounded-full">Next</Button>
+              )}
+            </div>
         </div>
       </footer>
     </div>
