@@ -59,9 +59,9 @@ export default function ProfilePage() {
 
   return (
     <div className="bg-background">
-      <div className="container mx-auto max-w-4xl">
+      <div className="container mx-auto max-w-4xl py-4 sm:py-6">
         {/* Profile Header */}
-        <Card className="overflow-hidden rounded-none border-0 shadow-none sm:border-x sm:rounded-b-lg">
+        <Card className="overflow-hidden rounded-lg border shadow-sm">
           <CardContent className="p-0">
             {/* Cover Photo */}
             <div className="relative h-48 w-full sm:h-60">
@@ -151,7 +151,7 @@ export default function ProfilePage() {
           <TabsContent value="posts" className="mt-6 space-y-6">
               {pinnedPost && (
                 <div>
-                  <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2 px-4 sm:px-0">
+                  <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2 px-1">
                     <Pin className="w-4 h-4" /> Pinned Post
                   </p>
                   <PostCard post={pinnedPost} />
@@ -161,12 +161,12 @@ export default function ProfilePage() {
                   <PostCard key={post.id} post={post} />
               ))}
               {userPosts.length === 0 && (
-                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                  <Card className="flex h-48 items-center justify-center rounded-lg border">
                       <p className="text-muted-foreground">No posts yet.</p>
                   </Card>
               )}
           </TabsContent>
-           <TabsContent value="about" className="mt-6 px-4 sm:px-0">
+           <TabsContent value="about" className="mt-6">
               <Card className="p-6">
                   <h3 className="font-bold text-lg mb-4">Details</h3>
                    <div className="space-y-3 text-sm text-foreground">
@@ -209,7 +209,7 @@ export default function ProfilePage() {
                   ))}
               </div>
                {videoPosts.length === 0 && (
-                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                  <Card className="flex h-48 items-center justify-center rounded-lg border">
                       <p className="text-muted-foreground">No reels yet.</p>
                   </Card>
               )}
@@ -223,7 +223,7 @@ export default function ProfilePage() {
                  )))}
               </div>
                {imagePosts.length === 0 && (
-                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                  <Card className="flex h-48 items-center justify-center rounded-lg border">
                       <p className="text-muted-foreground">No media yet.</p>
                   </Card>
               )}
@@ -262,3 +262,5 @@ function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
     </div>
   )
 }
+
+    
