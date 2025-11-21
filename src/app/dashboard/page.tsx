@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   LineChart,
@@ -19,20 +19,21 @@ import {
   Cell,
 } from 'recharts';
 import {
-  ArrowUp,
-  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   TrendingUp,
   Users,
   Eye,
   Video,
   CheckCircle,
-  MessageSquare,
   Lightbulb,
   Loader2,
   BookOpen,
   Music,
   Hash,
   Sparkles,
+  ChevronRight,
+  BarChart3,
 } from 'lucide-react';
 import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
@@ -43,74 +44,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
 import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
-import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { UserAvatar } from '@/components/user-avatar';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
-type MetricKey = keyof Omit<CreatorAnalyticsData, 'date'>;
-
-const metricDetails: Record<MetricKey, { label: string; icon: React.ElementType }> = {
-  views: { label: 'Views', icon: Eye },
-  threeSecondViews: { label: '3s Video Views', icon: Video },
-  interactions: { label: 'Interactions', icon: TrendingUp },
-  followerChange: { label: 'Net Followers', icon: Users },
-};
-
-const guideArticles: GuideArticleContent[] = [
-    { 
-        id: 'guide-1',
-        title: "How to Write Engaging Captions", 
-        icon: BookOpen,
-        content: "Start with a hook! Ask a question, share a surprising fact, or tell a short story. Use relevant hashtags to reach a wider audience. Don't forget to add a call-to-action, like 'Comment your thoughts below!' to encourage interaction."
-    },
-    { 
-        id: 'guide-2',
-        title: "5 Tips for Better Lighting", 
-        icon: BookOpen,
-        content: "1. Natural light is your best friend. Film near a window. \n2. Avoid harsh overhead lighting. \n3. Use a ring light for a professional look. \n4. 'Golden hour' (just after sunrise or before sunset) provides soft, warm light. \n5. If filming at night, use multiple light sources to avoid shadows."
-    },
-    { 
-        id: 'guide-3',
-        title: "Understanding Your Audience", 
-        icon: BookOpen,
-        content: "Check your 'Performance' tab to see which posts get the most views and interactions. Pay attention to comments and see what your followers are talking about. Don't be afraid to experiment with different content types to see what resonates!"
-    },
-];
-
-const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
+const navItems = ["Home", "Insights", "Content", "Engagement"];
 
 export default function DashboardPage() {
-  const [timeRange, setTimeRange] = React.useState<'28d' | '7d'>('28d');
-  const { toast } = useToast();
+  const router = useRouter();
+  const [activeTab, setActiveTab] = React.useState('Home');
+  const currentUser = mockUsers[0];
 
   const analyticsData = React.useMemo(() => {
-    const days = timeRange === '28d' ? 28 : 7;
-    return mockCreatorAnalytics.slice(-days);
-  }, [timeRange]);
-  
-  const topPosts = React.useMemo(() => {
-    return [...mockPosts].sort((a,b) => (b.likedBy.length + b.comments.length + b.shares) - (a.likedBy.length + a.comments.length + a.shares)).slice(0, 5);
+    return mockCreatorAnalytics.slice(-28);
   }, []);
 
-  const previousPeriodData = React.useMemo(() => {
-    const days = timeRange === '28d' ? 28 : 7;
-    const startIndex = mockCreatorAnalytics.length - days * 2;
-    const endIndex = mockCreatorAnalytics.length - days;
-    return mockCreatorAnalytics.slice(startIndex > 0 ? startIndex : 0, endIndex > 0 ? endIndex : 0);
-  }, [timeRange]);
-
   const summary = React.useMemo(() => {
-    const currentPeriod = analyticsData.reduce(
+    return analyticsData.reduce(
       (acc, day) => {
         acc.views += day.views;
         acc.threeSecondViews += day.threeSecondViews;
@@ -120,176 +77,104 @@ export default function DashboardPage() {
       },
       { views: 0, threeSecondViews: 0, interactions: 0, followerChange: 0 }
     );
-
-    const previousPeriod = previousPeriodData.reduce(
-      (acc, day) => {
-        acc.views += day.views;
-        acc.threeSecondViews += day.threeSecondViews;
-        acc.interactions += day.interactions;
-        acc.followerChange += day.followerChange;
-        return acc;
-      },
-      { views: 0, threeSecondViews: 0, interactions: 0, followerChange: 0 }
-    );
-    
-    return { currentPeriod, previousPeriod };
-
-  }, [analyticsData, previousPeriodData]);
-
-  const getPercentageChange = (current: number, previous: number) => {
-    if (previous === 0) return current > 0 ? 100 : 0;
-    return ((current - previous) / previous) * 100;
-  };
-  
-  const weeklyQuests = [
-    { text: 'Post a Reel this week', completed: true },
-    { text: 'Collaborate with another creator', completed: false },
-    { text: 'Reply to 10 comments', completed: true },
-    { text: 'Try a new video effect', completed: false },
-    { text: 'Go live for 5 minutes', completed: false },
-  ];
+  }, [analyticsData]);
 
   return (
-    <div className="container mx-auto max-w-5xl py-4 sm:py-6">
-      <header className="mb-6">
-        <h1 className="font-headline text-4xl font-bold">Creator Dashboard</h1>
-        <p className="mt-2 text-lg text-muted-foreground">Your performance and tools for growth.</p>
+    <div className="bg-background min-h-screen">
+      <header className="sticky top-0 z-10 flex items-center gap-4 border-b bg-background p-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+            <ArrowLeft />
+        </Button>
+        <h1 className="text-xl font-bold">Dashboard</h1>
       </header>
       
-      <div className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-2">
-            <AIPostSuggestionsCard />
-            <AICreativeChallengeCard />
-        </div>
+      <main className="p-4 space-y-6">
+        <ScrollArea className="w-full whitespace-nowrap">
+            <div className="flex gap-2 pb-2">
+                {navItems.map(item => (
+                    <Button 
+                        key={item}
+                        variant={activeTab === item ? 'default' : 'secondary'}
+                        className="rounded-full"
+                        onClick={() => setActiveTab(item)}
+                    >
+                        {item}
+                    </Button>
+                ))}
+            </div>
+            <ScrollBar orientation="horizontal" />
+        </ScrollArea>
 
-        <Accordion type="single" collapsible className="w-full space-y-4" defaultValue='item-1'>
-            <AccordionItem value="item-1">
-                <AccordionTrigger className="text-xl font-bold rounded-lg bg-card p-6">
-                    Performance
-                </AccordionTrigger>
-                <AccordionContent className="p-2 pt-4">
-                     <div className="flex justify-end mb-4">
-                        <Select value={timeRange} onValueChange={(val) => setTimeRange(val as '28d' | '7d')}>
-                          <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Time range" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="28d">Last 28 days</SelectItem>
-                            <SelectItem value="7d">Last 7 days</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        {(Object.keys(metricDetails) as MetricKey[]).map((key) => {
-                          const { label } = metricDetails[key];
-                          const value = summary.currentPeriod[key];
-                          const prevValue = summary.previousPeriod[key];
-                          const change = getPercentageChange(value, prevValue);
+        <Card className="shadow-none border-0 bg-transparent">
+            <CardContent className="p-0 flex items-center gap-4">
+                <UserAvatar user={currentUser} className="h-14 w-14" />
+                <div className="flex-1">
+                    <p className="font-bold text-lg">{currentUser.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                        {formatNumber(currentUser.followers)} followers • Weekly progress • Complete
+                    </p>
+                    <Progress value={100} className="h-2 mt-2" />
+                </div>
+            </CardContent>
+        </Card>
 
-                          return (
-                            <MetricCard
-                              key={key}
-                              label={label}
-                              value={formatNumber(value)}
-                              change={change}
-                              metric={key}
-                            />
-                          );
-                        })}
-                      </div>
-
-                       <div className="grid gap-6 lg:grid-cols-2 mt-6">
-                          <AudienceCard />
-                          <TrafficSourceCard />
-                       </div>
-                       <div className="grid gap-6 lg:grid-cols-2 mt-6">
-                          <TopContentCard posts={topPosts} />
-                          <BestTimeToPostCard />
-                       </div>
-                </AccordionContent>
-            </AccordionItem>
-            
-             <AccordionItem value="item-2">
-                <AccordionTrigger className="text-xl font-bold rounded-lg bg-card p-6">
-                    Creator Tools & Inspiration
-                </AccordionTrigger>
-                <AccordionContent className="p-2 pt-4 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Your Weekly Checklist</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                             <ul className="space-y-3 p-2">
-                               {weeklyQuests.map((quest) => (
-                                   <li key={quest.text} className={cn("flex items-center gap-3 text-sm", quest.completed && "text-muted-foreground line-through")}>
-                                       <CheckCircle className={cn("h-5 w-5", quest.completed ? "text-green-500" : "text-muted-foreground/50")} />
-                                       <span>{quest.text}</span>
-                                   </li>
-                               ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
-                    <div className="grid md:grid-cols-2 gap-6">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Creator Guide</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="space-y-2">
-                                    {guideArticles.map(article => (
-                                        <GuideArticle key={article.id} article={article} />
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Trending Now</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                               <div className="space-y-4">
-                                   {mockTrendingItems.map(item => (
-                                       <Link key={item.id} href={item.url} className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3">
-                                           <div className="p-3 bg-secondary rounded-md">
-                                                {item.type === 'sound' ? <Music className="h-5 w-5 text-secondary-foreground" /> : <Hash className="h-5 w-5 text-secondary-foreground" />}
-                                           </div>
-                                           <div>
-                                               <p className="font-semibold text-sm">{item.title}</p>
-                                               <p className="text-xs text-muted-foreground">{formatNumber(item.postsCount)} posts</p>
-                                           </div>
-                                       </Link>
-                                   ))}
-                               </div>
-                            </CardContent>
-                        </Card>
+        <section>
+            <h2 className="text-xl font-bold mb-2">Next steps</h2>
+            <Card>
+                <CardContent className="p-4 flex items-center gap-4">
+                    <div className="bg-secondary p-3 rounded-full">
+                        <BarChart3 className="h-6 w-6 text-secondary-foreground" />
                     </div>
-                </AccordionContent>
-            </AccordionItem>
-        </Accordion>
-      </div>
+                    <div className="flex-1">
+                        <h3 className="font-bold">Recognize your newest top fans</h3>
+                        <p className="text-sm text-muted-foreground">You have new top fans. Mentioning them to show appreciation can help engagement.</p>
+                    </div>
+                    <ChevronRight className="text-muted-foreground" />
+                </CardContent>
+            </Card>
+        </section>
+        
+        <section>
+            <div className="flex justify-between items-center mb-2">
+                <h2 className="text-xl font-bold">Insights</h2>
+                <Button variant="link" className="text-sm">See all</Button>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">Last 28 days</p>
+            <Card>
+                <CardContent className="p-4 grid grid-cols-2 gap-y-6 gap-x-4">
+                   <InsightMetric label="Views" value={formatNumber(summary.views)} />
+                   <InsightMetric label="3-second reel views" value={formatNumber(summary.threeSecondViews)} />
+                   <InsightMetric label="Engagement" value={formatNumber(summary.interactions)} />
+                   <InsightMetric label="Net followers" value={formatNumber(summary.followerChange)} />
+                </CardContent>
+            </Card>
+        </section>
+        
+        <Separator />
+
+        {/* Previous dashboard components can be added here as needed, wrapped in sections */}
+        <section>
+             <h2 className="text-xl font-bold mb-2">Inspiration Tools</h2>
+             <div className="grid gap-6 lg:grid-cols-2">
+                <AIPostSuggestionsCard />
+                <AICreativeChallengeCard />
+            </div>
+        </section>
+
+      </main>
     </div>
   );
 }
 
-function MetricCard({ label, value, change, metric }: { label: string, value: string, change: number, metric: MetricKey }) {
-  const isPositive = change >= 0;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-medium flex items-center gap-2 text-muted-foreground">
-          {React.createElement(metricDetails[metric].icon, {className: "h-5 w-5"})}
-          {label}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-3xl font-bold">{value}</p>
-        <div className={cn('flex items-center text-sm font-semibold mt-1', isPositive ? 'text-green-600' : 'text-red-600')}>
-          {isPositive ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
-          <span>{change.toFixed(1)}% vs. previous period</span>
+
+function InsightMetric({ label, value }: { label: string, value: string | number }) {
+    return (
+        <div>
+            <p className="text-sm font-medium text-muted-foreground">{label}</p>
+            <p className="text-2xl font-bold">{value}</p>
+            <p className="text-xs text-muted-foreground">from previous 28 days</p>
         </div>
-      </CardContent>
-    </Card>
-  );
+    )
 }
 
 function AIPostSuggestionsCard() {
@@ -390,189 +275,4 @@ function AICreativeChallengeCard() {
       </CardContent>
     </Card>
   );
-}
-
-
-function GuideArticle({ article }: { article: GuideArticleContent }) {
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <button className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3 text-left w-full">
-                    <div className="p-2 bg-secondary rounded-md">
-                        <article.icon className="h-5 w-5 text-secondary-foreground" />
-                    </div>
-                    <p className="font-semibold text-sm">{article.title}</p>
-                </button>
-            </DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{article.title}</DialogTitle>
-                </DialogHeader>
-                <p className="text-muted-foreground whitespace-pre-line">{article.content}</p>
-            </DialogContent>
-        </Dialog>
-    )
-}
-
-
-function AudienceCard() {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Audience Breakdown</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <div>
-                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Top Locations</h3>
-                    <ResponsiveContainer width="100%" height={150}>
-                        <BarChart data={mockAudienceData.locations} layout="vertical" margin={{ left: 20, right: 20 }}>
-                            <XAxis type="number" hide />
-                            <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={80} />
-                            <Tooltip cursor={{fill: 'hsl(var(--accent))'}} contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}} />
-                            <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} background={{ fill: 'hsl(var(--secondary))', radius: 4 }} />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-                 <div>
-                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Age & Gender</h3>
-                     <ResponsiveContainer width="100%" height={200}>
-                        <BarChart data={mockAudienceData.ageGender}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
-                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                            <Tooltip contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}}/>
-                            <Bar dataKey="male" stackId="a" fill="#8884d8" name="Male" />
-                            <Bar dataKey="female" stackId="a" fill="#82ca9d" name="Female" />
-                            <Bar dataKey="other" stackId="a" fill="#ffc658" name="Other" radius={[4, 4, 0, 0]} />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-            </CardContent>
-        </Card>
-    )
-}
-
-function TrafficSourceCard() {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Traffic Sources</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <ResponsiveContainer width="100%" height={350}>
-                    <PieChart>
-                        <Pie data={mockTrafficSourceData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={120} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
-                            const RADIAN = Math.PI / 180;
-                            const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
-                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
-                            return (
-                                <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" className="text-xs font-bold">
-                                    {`${(percent * 100).toFixed(0)}%`}
-                                </text>
-                            );
-                        }}>
-                             {mockTrafficSourceData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke={entry.color} />
-                            ))}
-                        </Pie>
-                        <Tooltip contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}} />
-                    </PieChart>
-                </ResponsiveContainer>
-                 <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                    {mockTrafficSourceData.map((entry, index) => (
-                        <div key={`legend-${index}`} className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                            <span>{entry.name}</span>
-                        </div>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
-
-function TopContentCard({ posts }: { posts: (typeof mockPosts) }) {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Top Content</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="space-y-4">
-                    {posts.map(post => (
-                        <Link key={post.id} href="#" className="flex items-center gap-4 group">
-                           {post.images?.[0] ? (
-                                <Image src={post.images[0].imageUrl} alt="Post image" width={64} height={64} className="rounded-md object-cover w-16 h-16 shrink-0" />
-                           ) : post.video ? (
-                                <div className="w-16 h-16 rounded-md bg-secondary flex items-center justify-center shrink-0">
-                                    <Video className="w-6 h-6 text-muted-foreground" />
-                                </div>
-                           ) : (
-                                <div className="w-16 h-16 rounded-md bg-secondary flex items-center justify-center shrink-0">
-                                    <MessageSquare className="w-6 h-6 text-muted-foreground" />
-                                </div>
-                           )}
-                           <div className="flex-1 overflow-hidden">
-                               <p className="font-semibold truncate group-hover:underline">{post.content || 'Media Post'}</p>
-                               <p className="text-sm text-muted-foreground">{formatNumber(post.likedBy.length + post.comments.length)} interactions</p>
-                           </div>
-                        </Link>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    )
-}
-
-function BestTimeToPostCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Best Times to Post</CardTitle>
-        <CardDescription>Follower activity based on the last 28 days.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <TooltipProvider>
-            <div className="grid grid-cols-8 gap-1 text-xs text-center font-mono text-muted-foreground">
-              <div />
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => <div key={day}>{day}</div>)}
-
-              {mockHeatmapData.map((row, rowIndex) => (
-                <React.Fragment key={rowIndex}>
-                  <div className="flex items-center text-xs">{row.time}</div>
-                  {row.activity.map((activity, dayIndex) => (
-                    <UITooltip key={dayIndex}>
-                       <TooltipTrigger asChild>
-                        <div
-                          className="aspect-square rounded-sm"
-                          style={{ 
-                              backgroundColor: `hsl(var(--primary))`,
-                              opacity: activity / 100,
-                          }}
-                        />
-                       </TooltipTrigger>
-                       <TooltipContent>
-                           <p>{activity}% activity</p>
-                       </TooltipContent>
-                    </UITooltip>
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>
-            <div className="flex items-center gap-4 text-xs mt-4 text-muted-foreground justify-end">
-                <span>Less active</span>
-                <div className="flex items-center gap-1">
-                    <div className="w-3 h-3 rounded-sm bg-primary opacity-20"/>
-                    <div className="w-3 h-3 rounded-sm bg-primary opacity-40"/>
-                    <div className="w-3 h-3 rounded-sm bg-primary opacity-60"/>
-                    <div className="w-3 h-3 rounded-sm bg-primary opacity-80"/>
-                    <div className="w-3 h-3 rounded-sm bg-primary opacity-100"/>
-                </div>
-                <span>More active</span>
-            </div>
-        </TooltipProvider>
-      </CardContent>
-    </Card>
-  )
 }
