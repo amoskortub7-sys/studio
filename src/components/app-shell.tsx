@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -31,8 +32,8 @@ import {
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/profile', label: 'Profile', icon: User },
 ];
+
 
 const mobileNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -146,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuItem asChild>
-                      <Link href="/profile">Profile</Link>
+                      <Link href={`/profile/${currentUser.username}`}>Profile</Link>
                     </DropdownMenuItem>
                      <DropdownMenuItem>Settings</DropdownMenuItem>
                     <DropdownMenuSeparator />
@@ -179,6 +180,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
+             <Link href={`/profile/${currentUser.username}`}>
+                <Button
+                    variant={pathname === '/profile' ? 'secondary' : 'ghost'}
+                    className="w-full justify-start gap-3 px-4 py-6 text-base"
+                >
+                    <User className="h-5 w-5" />
+                    <span>Profile</span>
+                </Button>
+            </Link>
              <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
               <DialogTrigger asChild>
                 <Button className="mt-4 w-full">Create Post</Button>
@@ -193,11 +203,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DialogContent>
             </Dialog>
           </nav>
-          <div className="mt-auto">
+          <Link href={`/profile/${currentUser.username}`} className="mt-auto group">
             <UserAvatar user={mockUsers[0]} />
-            <p className="mt-2 text-sm font-semibold">{mockUsers[0].name}</p>
+            <p className="mt-2 text-sm font-semibold group-hover:underline">{mockUsers[0].name}</p>
             <p className="text-xs text-muted-foreground">@{mockUsers[0].username}</p>
-          </div>
+          </Link>
         </div>
       </aside>
       <main className="flex-1">{children}</main>
@@ -206,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 
-function DesktopNavItem({ href, label, icon: Icon }: (typeof desktopNavItems)[0]) {
+function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType; }) {
   const pathname = usePathname();
   const isActive = pathname === href;
 

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -157,8 +158,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </Button>
         )}
-        <UserAvatar user={conversation.participant} />
-        <p className="font-semibold">{conversation.participant.name}</p>
+        <Link href={`/profile/${conversation.participant.username}`}>
+            <UserAvatar user={conversation.participant} />
+        </Link>
+        <Link href={`/profile/${conversation.participant.username}`} className="hover:underline">
+            <p className="font-semibold">{conversation.participant.name}</p>
+        </Link>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/call?type=video" passHref>
             <Button variant="ghost" size="icon">

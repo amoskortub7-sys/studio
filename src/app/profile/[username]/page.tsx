@@ -1,5 +1,8 @@
 
+'use client';
+
 import Image from 'next/image';
+import { useParams, notFound } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -7,7 +10,16 @@ import { mockPosts, mockUsers } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 
 export default function ProfilePage() {
-  const user = mockUsers[0];
+  const params = useParams();
+  const username = params.username as string;
+
+  const user = mockUsers.find((u) => u.username === username);
+  const currentUser = mockUsers[0];
+
+  if (!user) {
+    notFound();
+  }
+  
   const userPosts = mockPosts.filter((post) => post.author.id === user.id);
 
   return (
@@ -25,11 +37,13 @@ export default function ProfilePage() {
                 <p className="text-muted-foreground">@{user.username}</p>
                 <p className="mt-2 max-w-prose">{user.bio}</p>
               </div>
-              <Button size="lg" className="md:ml-auto">Follow</Button>
+              {user.id !== currentUser.id && (
+                <Button size="lg" className="md:ml-auto">Follow</Button>
+              )}
             </div>
             <div className="mt-6 flex justify-center gap-6 md:justify-start md:pl-36">
               <div className="text-center">
-                <p className="font-bold text-lg">2</p>
+                <p className="font-bold text-lg">{userPosts.length}</p>
                 <p className="text-sm text-muted-foreground">Posts</p>
               </div>
               <div className="text-center">
@@ -52,7 +66,7 @@ export default function ProfilePage() {
         </TabsList>
         <TabsContent value="posts">
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-            {mockPosts.map((post) => (
+            {userPosts.map((post) => (
               post.images && post.images.length > 0 && (
                  <Card key={post.id} className="group overflow-hidden">
                     <div className="relative aspect-square">
@@ -67,8 +81,7 @@ export default function ProfilePage() {
                 </Card>
               )
             ))}
-             {/* Add some empty states for grid */}
-             {!mockPosts.some(p => p.images) && (
+             {userPosts.filter(p => p.images && p.images.length > 0).length === 0 && (
                 <p className="col-span-full text-center text-muted-foreground">No posts with images yet.</p>
              )}
           </div>

@@ -2,6 +2,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import * as React from 'react';
 import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, Comment, User } from '@/lib/data';
@@ -90,16 +91,20 @@ export function PostCard({ post }: { post: Post }) {
           >
             <div className="absolute inset-0 bg-black/20" />
             <header className="relative flex-row items-center gap-3 flex z-10">
-               <UserAvatar user={post.author} className="h-10 w-10" />
+                <Link href={`/profile/${post.author.username}`}>
+                    <UserAvatar user={post.author} className="h-10 w-10" />
+                </Link>
                 <div className="flex-1">
-                  <p className="font-semibold text-white/90">
-                    {post.author.name}
-                     {post.coAuthors && post.coAuthors.length > 0 && (
-                        <span className="ml-1 font-normal text-white/70">
-                            with {post.coAuthors.map(author => author.name).join(', ')}
-                        </span>
-                    )}
-                  </p>
+                  <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                    <p className="font-semibold text-white/90">
+                        {post.author.name}
+                        {post.coAuthors && post.coAuthors.length > 0 && (
+                            <span className="ml-1 font-normal text-white/70">
+                                with {post.coAuthors.map(author => author.name).join(', ')}
+                            </span>
+                        )}
+                    </p>
+                  </Link>
                   <p className="text-xs text-white/70">{post.createdAt}</p>
                 </div>
                 <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
@@ -149,16 +154,20 @@ export function PostCard({ post }: { post: Post }) {
       ) : (
         <>
           <CardHeader className="flex-row items-center gap-3 p-4">
-            <UserAvatar user={post.author} className="h-10 w-10" />
+            <Link href={`/profile/${post.author.username}`}>
+                <UserAvatar user={post.author} className="h-10 w-10" />
+            </Link>
             <div className="flex-1">
-              <p className="font-semibold">
-                {post.author.name}
-                {post.coAuthors && post.coAuthors.length > 0 && (
-                    <span className="ml-1 font-normal text-muted-foreground">
-                        with {post.coAuthors.map(author => author.name).join(', ')}
-                    </span>
-                )}
-              </p>
+              <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                  <p className="font-semibold">
+                    {post.author.name}
+                    {post.coAuthors && post.coAuthors.length > 0 && (
+                        <span className="ml-1 font-normal text-muted-foreground">
+                            with {post.coAuthors.map(author => author.name).join(', ')}
+                        </span>
+                    )}
+                  </p>
+              </Link>
               <p className="text-xs text-muted-foreground">{post.createdAt}</p>
             </div>
              <DropdownMenu>
@@ -281,8 +290,8 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
 
   if (count === 3) {
     return (
-       <div className="grid grid-rows-2 grid-cols-2 gap-0.5" style={{aspectRatio: '16/9'}}>
-        {renderImage(images[0], "col-span-2 row-span-1")}
+       <div className="grid grid-rows-2 grid-cols-2 gap-0.5" style={{aspectRatio: '4/3'}}>
+        {renderImage(images[0], "row-span-2 col-span-1")}
         {renderImage(images[1], "col-span-1 row-span-1")}
         {renderImage(images[2], "col-span-1 row-span-1")}
       </div>
@@ -291,7 +300,7 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
 
   if (count === 4) {
     return (
-      <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{aspectRatio: '16/9'}}>
+      <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{aspectRatio: '1/1'}}>
         {images.slice(0, 4).map((img) => renderImage(img))}
       </div>
     );
@@ -300,7 +309,7 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
   // Layout for 5+ images
   if (count >= 5) {
       return (
-        <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{ aspectRatio: '16/9' }}>
+        <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{ aspectRatio: '1/1' }}>
             {renderImage(images[0])}
             {renderImage(images[1])}
             {renderImage(images[2])}
@@ -469,10 +478,14 @@ function CommentSection({ post }: { post: Post }) {
       <div className="mt-4 space-y-4">
         {comments.map((comment) => (
           <div key={comment.id} className="flex items-start gap-3">
-            <UserAvatar user={comment.author} className="h-8 w-8" />
+            <Link href={`/profile/${comment.author.username}`}>
+                <UserAvatar user={comment.author} className="h-8 w-8" />
+            </Link>
             <div className="flex-1">
               <div className="text-sm bg-secondary/50 rounded-lg p-2">
-                <span className="font-semibold">{comment.author.name}</span>
+                <Link href={`/profile/${comment.author.username}`} className="hover:underline">
+                    <span className="font-semibold">{comment.author.name}</span>
+                </Link>
                 <p className="whitespace-pre-wrap">{comment.content}</p>
               </div>
               <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">

@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { mockStories, mockUsers } from '@/lib/data';
@@ -134,9 +135,13 @@ export default function StoryViewerPage() {
         
         {/* Header */}
         <div className="mt-4 flex items-center gap-3">
-          <UserAvatar user={currentStory.user} className="h-10 w-10" />
+            <Link href={`/profile/${currentStory.user.username}`}>
+                <UserAvatar user={currentStory.user} className="h-10 w-10" />
+            </Link>
           <div>
-            <span className="font-semibold">{currentStory.user.name}</span>
+            <Link href={`/profile/${currentStory.user.username}`} className="hover:underline">
+                <span className="font-semibold">{currentStory.user.name}</span>
+            </Link>
             <span className="ml-2 text-sm text-gray-300">{currentStory.createdAt}</span>
           </div>
           <Button variant="ghost" size="icon" className="ml-auto" onClick={() => router.push('/')}>
