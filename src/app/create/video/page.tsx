@@ -25,7 +25,7 @@ export default function CreateVideoPage() {
   const [hasCameraPermission, setHasCameraPermission] = React.useState(true);
   const [recordingStatus, setRecordingStatus] = React.useState<'idle' | 'recording' | 'recorded'>('idle');
   const [duration, setDuration] = React.useState(15);
-  const [progress, setProgress] = React.useState(0);
+  const [elapsedTime, setElapsedTime] = React.useState(0);
 
   React.useEffect(() => {
     const getCameraPermission = async () => {
@@ -62,14 +62,13 @@ export default function CreateVideoPage() {
     if (recordingStatus === 'recording') {
       const startTime = Date.now();
       timer = setInterval(() => {
-        const elapsedTime = Date.now() - startTime;
-        const newProgress = (elapsedTime / (duration * 1000)) * 100;
-        if (newProgress >= 100) {
-          setProgress(100);
+        const currentElapsedTime = Date.now() - startTime;
+        setElapsedTime(currentElapsedTime);
+
+        if (currentElapsedTime >= duration * 1000) {
+          setElapsedTime(duration * 1000);
           setRecordingStatus('recorded');
           clearInterval(timer);
-        } else {
-          setProgress(newProgress);
         }
       }, 100);
     }
@@ -78,6 +77,7 @@ export default function CreateVideoPage() {
 
   const handleRecord = () => {
     if (recordingStatus === 'idle') {
+      setElapsedTime(0);
       setRecordingStatus('recording');
     } else if (recordingStatus === 'recording') {
       setRecordingStatus('recorded');
@@ -86,7 +86,7 @@ export default function CreateVideoPage() {
   
   const handleRetake = () => {
     setRecordingStatus('idle');
-    setProgress(0);
+    setElapsedTime(0);
   }
   
   const handlePost = () => {
@@ -95,6 +95,13 @@ export default function CreateVideoPage() {
         description: "Your video has been attached and is ready for posting."
     });
     router.back();
+  }
+
+  const formatTime = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+    const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+    return `${minutes}:${seconds}`;
   }
 
 
@@ -124,10 +131,10 @@ export default function CreateVideoPage() {
                 </Alert>
             </div>
          )}
-         {/* Progress Bar */}
-        {recordingStatus !== 'idle' && (
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gray-500/50">
-                <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+         {/* Recording Timer */}
+        {recordingStatus === 'recording' && (
+            <div className="absolute top-16 left-1/2 -translate-x-1/2 text-white font-mono text-lg bg-black/50 px-2 py-1 rounded-md">
+                {formatTime(elapsedTime)}
             </div>
         )}
       </div>
@@ -183,5 +190,3 @@ function IconButton({ icon: Icon, label }: { icon: React.ElementType, label: str
     </button>
   )
 }
-
-    
