@@ -22,6 +22,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { mockUsers } from '@/lib/data';
 import { Textarea } from './ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { ScrollArea } from './ui/scroll-area';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -56,7 +58,7 @@ export function PostCard({ post }: { post: Post }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const { toast } = useToast();
   const [isLiked, setIsLiked] = React.useState(false);
-  const [likeCount, setLikeCount] = React.useState(post.likes);
+  const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isCommentSectionOpen, setIsCommentSectionOpen] = React.useState(false);
 
   const hasBackground = post.background && post.background !== 'bg-white';
@@ -115,18 +117,20 @@ export function PostCard({ post }: { post: Post }) {
               <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
             </div>
             <footer className="relative flex-col items-start gap-2 z-10">
-              <div className="flex w-full items-center justify-between text-sm text-white/80">
-                  <div className="flex items-center gap-1">
-                      <div className="p-1 rounded-full bg-white/90">
-                          <Heart className="h-3 w-3 text-red-500 fill-current" />
-                      </div>
-                      <span>{likeCount.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                      <span>{post.comments.length.toLocaleString()} comments</span>
-                      <span>{post.shares.toLocaleString()} shares</span>
-                  </div>
-              </div>
+               <LikesDialog post={post} likeCount={likeCount}>
+                <div className="flex w-full items-center justify-between text-sm text-white/80">
+                    <div className="flex items-center gap-1">
+                        <div className="p-1 rounded-full bg-white/90">
+                            <Heart className="h-3 w-3 text-red-500 fill-current" />
+                        </div>
+                        <span>{likeCount.toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <span>{post.comments.length.toLocaleString()} comments</span>
+                        <span>{post.shares.toLocaleString()} shares</span>
+                    </div>
+                </div>
+              </LikesDialog>
                <Separator className="bg-white/20 my-2"/>
                <div className="grid w-full grid-cols-3 text-white/90">
                     <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
@@ -219,18 +223,20 @@ export function PostCard({ post }: { post: Post }) {
           </CardContent>
 
           <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-             <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
-                <div className="flex items-center gap-1">
-                    <div className="p-1 rounded-full bg-primary/90">
-                        <Heart className="h-3 w-3 text-primary-foreground fill-current" />
-                    </div>
-                    <span>{likeCount.toLocaleString()}</span>
-                </div>
-                <div className="flex items-center gap-4">
-                    <span>{post.comments.length.toLocaleString()} comments</span>
-                    <span>{post.shares.toLocaleString()} shares</span>
-                </div>
-            </div>
+            <LikesDialog post={post} likeCount={likeCount}>
+              <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1">
+                      <div className="p-1 rounded-full bg-primary/90">
+                          <Heart className="h-3 w-3 text-primary-foreground fill-current" />
+                      </div>
+                      <span>{likeCount.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                      <span>{post.comments.length.toLocaleString()} comments</span>
+                      <span>{post.shares.toLocaleString()} shares</span>
+                  </div>
+              </div>
+            </LikesDialog>
             <Separator />
              <div className="grid w-full grid-cols-3 text-muted-foreground">
                 <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
@@ -502,4 +508,41 @@ function CommentSection({ post }: { post: Post }) {
       </div>
     </div>
   );
+}
+
+function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: number, children: React.ReactNode }) {
+    if (likeCount === 0) {
+        return <div>{children}</div>;
+    }
+    
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <button className="w-full text-left">{children}</button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Liked by</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="h-96">
+                    <div className="flex flex-col gap-4 p-4">
+                        {post.likedBy.map(user => (
+                            <div key={user.id} className="flex items-center gap-4">
+                                <Link href={`/profile/${user.username}`}>
+                                    <UserAvatar user={user} />
+                                </Link>
+                                <div className="flex-1">
+                                    <Link href={`/profile/${user.username}`} className="hover:underline">
+                                        <p className="font-semibold">{user.name}</p>
+                                    </Link>
+                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                </div>
+                                <Button variant="outline" size="sm">Follow</Button>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    )
 }
