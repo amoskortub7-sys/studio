@@ -2,16 +2,28 @@
 'use client';
 
 import * as React from 'react';
-import { mockPosts } from '@/lib/data';
+import { mockPosts, mockFriends } from '@/lib/data';
 import type { Post } from '@/lib/data';
 import { VideoPost } from '@/components/video-post';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
 export default function ReelsPage() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = React.useState<'forYou' | 'following'>('forYou');
+
   const videoPosts = React.useMemo(() => mockPosts.filter(p => p.video), []);
+  
+  const followedUserIds = React.useMemo(() => new Set(mockFriends.map(f => f.id)), []);
+
+  const displayedPosts = React.useMemo(() => {
+    if (activeTab === 'following') {
+      return videoPosts.filter(post => followedUserIds.has(post.author.id));
+    }
+    return videoPosts;
+  }, [activeTab, videoPosts, followedUserIds]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden snap-y snap-mandatory bg-black">
@@ -19,14 +31,41 @@ export default function ReelsPage() {
         <Button variant="ghost" size="icon" className="rounded-full bg-black/30 text-white" onClick={() => router.back()}>
             <ArrowLeft />
         </Button>
-        <h1 className="text-xl font-bold text-white drop-shadow-md">Reels</h1>
+        <div className="flex items-center gap-4">
+            <button 
+                onClick={() => setActiveTab('following')}
+                className={cn(
+                    "font-semibold text-lg text-white/70 transition-colors",
+                    activeTab === 'following' && 'text-white scale-110'
+                )}
+            >
+                Following
+            </button>
+             <button 
+                onClick={() => setActiveTab('forYou')}
+                className={cn(
+                    "font-semibold text-lg text-white/70 transition-colors",
+                    activeTab === 'forYou' && 'text-white scale-110'
+                )}
+            >
+                For You
+            </button>
+        </div>
         <div className="w-10"></div>
       </header>
-      {videoPosts.map((post) => (
+      {displayedPosts.map((post) => (
         <div key={post.id} className="relative h-screen w-screen snap-start">
           <VideoPost post={post} />
         </div>
       ))}
+      {displayedPosts.length === 0 && (
+        <div className="flex h-screen w-screen items-center justify-center text-center text-white">
+            <div>
+                <h2 className="text-2xl font-bold">No videos to show</h2>
+                <p className="text-muted-foreground mt-2">Follow more people to see their videos here.</p>
+            </div>
+        </div>
+      )}
     </div>
   );
 }
