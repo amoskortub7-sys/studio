@@ -24,7 +24,8 @@ const CONTENT_LENGTH_THRESHOLD = 250;
 
 // A simple utility to parse and render content with links
 const renderContent = (content: string, isExpanded: boolean) => {
-    const textToRender = isExpanded || content.length <= CONTENT_LENGTH_THRESHOLD
+    const isLongPost = content.length > CONTENT_LENGTH_THRESHOLD;
+    const textToRender = isExpanded || !isLongPost
         ? content
         : `${content.substring(0, CONTENT_LENGTH_THRESHOLD)}...`;
     
@@ -51,14 +52,25 @@ const renderContent = (content: string, isExpanded: boolean) => {
 export function PostCard({ post }: { post: Post }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const { toast } = useToast();
+  const [isLiked, setIsLiked] = React.useState(false);
+  const [likeCount, setLikeCount] = React.useState(post.likes);
   
-  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const hasBackground = post.background && post.background !== 'bg-white';
+  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
     toast({ title: 'Link copied!' });
   };
+  
+  const handleLike = () => {
+    if (isLiked) {
+      setLikeCount(prev => prev - 1);
+    } else {
+      setLikeCount(prev => prev + 1);
+    }
+    setIsLiked(!isLiked);
+  }
 
   return (
     <Card className={cn(
@@ -100,7 +112,7 @@ export function PostCard({ post }: { post: Post }) {
                       <div className="p-1 rounded-full bg-white/90">
                           <Heart className="h-3 w-3 text-red-500 fill-current" />
                       </div>
-                      <span>{post.likes.toLocaleString()}</span>
+                      <span>{likeCount.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-4">
                       <span>{post.comments.toLocaleString()} comments</span>
@@ -109,7 +121,7 @@ export function PostCard({ post }: { post: Post }) {
               </div>
                <Separator className="bg-white/20 my-2"/>
                <div className="grid w-full grid-cols-3 text-white/90">
-                    <ActionButton icon={Heart} label="Like" isBackgroundPost />
+                    <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
                     <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -200,7 +212,7 @@ export function PostCard({ post }: { post: Post }) {
                     <div className="p-1 rounded-full bg-primary/90">
                         <Heart className="h-3 w-3 text-primary-foreground fill-current" />
                     </div>
-                    <span>{post.likes.toLocaleString()}</span>
+                    <span>{likeCount.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-4">
                     <span>{post.comments.toLocaleString()} comments</span>
@@ -209,7 +221,7 @@ export function PostCard({ post }: { post: Post }) {
             </div>
             <Separator />
              <div className="grid w-full grid-cols-3 text-muted-foreground">
-                <ActionButton icon={Heart} label="Like" />
+                <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
                 <ActionButton icon={MessageCircle} label="Comment" />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -374,16 +386,18 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, label, isBackgroundPost }: { icon: React.ElementType, label: string, isBackgroundPost?: boolean }) {
+function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }: { icon: React.ElementType, label: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
   return (
     <Button 
       variant="ghost" 
       className={cn(
         "w-full",
-        isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground"
+        isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground",
+        isLiked && (isBackgroundPost ? "text-white" : "text-primary")
       )}
+      {...props}
     >
-      <Icon className="h-5 w-5" />
+      <Icon className={cn("h-5 w-5", isLiked && "fill-current")} />
       <span className="ml-2 hidden sm:inline-block">{label}</span>
     </Button>
   );
