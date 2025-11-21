@@ -23,6 +23,7 @@ import {
     Plus,
     FilterX,
     Loader2,
+    Check,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -35,7 +36,7 @@ import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
   { name: 'Bling Effect', icon: Star },
-  { name: 'Vintage Cam', icon: Camera },
+  { name 'Vintage Cam', icon: Camera },
   { name: 'Color Filters', icon: Sun },
   { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
   { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
@@ -64,7 +65,7 @@ export default function CreateVideoPage() {
   const [elapsedTime, setElapsedTime] = React.useState(0);
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
   const [isFlashOn, setIsFlashOn] = React.useState(false);
-  const [recordedChunks, setRecordedChunks] = React.useState<Blob[]>([]);
+  const [recordedBlob, setRecordedBlob] = React.useState<Blob | null>(null);
   const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
   const [isProcessingAi, setIsProcessingAi] = React.useState(false);
 
@@ -97,13 +98,21 @@ export default function CreateVideoPage() {
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          videoRef.current.src = '';
+          setRecordedBlob(null);
         }
 
         mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm' });
+        
         mediaRecorderRef.current.ondataavailable = (event) => {
-            if (event.data.size > 0) {
-                setRecordedChunks((prev) => [...prev, event.data]);
+          if (event.data.size > 0) {
+            const blob = new Blob([event.data], { type: 'video/webm' });
+            setRecordedBlob(blob);
+            if (videoRef.current) {
+              videoRef.current.srcObject = null;
+              videoRef.current.src = URL.createObjectURL(blob);
             }
+          }
         };
 
       } catch (error) {
@@ -139,7 +148,7 @@ export default function CreateVideoPage() {
 
   const handleStartRecording = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive') {
-      setRecordedChunks([]);
+      setRecordedBlob(null);
       setElapsedTime(0);
       mediaRecorderRef.current.start();
       setRecordingStatus('recording');
@@ -156,11 +165,17 @@ export default function CreateVideoPage() {
   const handleRetake = () => {
     setRecordingStatus('idle');
     setElapsedTime(0);
-    setRecordedChunks([]);
+    setRecordedBlob(null);
+    // Re-attach camera stream
+    if(videoRef.current && streamRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+        videoRef.current.src = '';
+        videoRef.current.play();
+    }
   }
   
   const handleNext = () => {
-    if (recordedChunks.length === 0) {
+    if (!recordedBlob) {
         toast({
             variant: "destructive",
             title: "No video recorded",
@@ -169,8 +184,7 @@ export default function CreateVideoPage() {
         return;
     }
     
-    const blob = new Blob(recordedChunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(recordedBlob);
     router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
   }
 
@@ -181,8 +195,12 @@ export default function CreateVideoPage() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      const url = URL.createObjectURL(file);
-      router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
+      setRecordedBlob(file);
+      setRecordingStatus('recorded');
+      if (videoRef.current) {
+          videoRef.current.srcObject = null;
+          videoRef.current.src = URL.createObjectURL(file);
+      }
     }
   };
 
@@ -270,6 +288,9 @@ export default function CreateVideoPage() {
 
   const isAiEffectActive = !!activeEffect?.isAi;
 
+  if (recordingStatus === 'recorded') {
+    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={handleNext} />;
+  }
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col">
@@ -356,9 +377,7 @@ export default function CreateVideoPage() {
 
         <div className="w-full flex items-center justify-center gap-4">
             <div className="w-24 flex justify-center">
-              {recordingStatus === 'recorded' && (
-                <Button variant="outline" size="lg" onClick={handleRetake} className="bg-transparent text-white border-white">Retake</Button>
-              )}
+              {/* This space is for the retake button after recording */}
             </div>
 
             { isAiEffectActive ? (
@@ -379,11 +398,161 @@ export default function CreateVideoPage() {
               {recordingStatus === 'idle' && !isAiEffectActive && (
                 <Button variant="outline" onClick={handleUploadClick} className="bg-white/90 text-black">Upload</Button>
               )}
-              {recordingStatus === 'recorded' && (
-                <Button onClick={handleNext} size="lg" className="bg-primary">Next</Button>
-              )}
+               {/* This space is for the next button after recording */}
             </div>
         </div>
+      </footer>
+    </div>
+  );
+}
+
+
+function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => void; onNext: (blob: Blob) => void }) {
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const timelineRef = React.useRef<HTMLDivElement>(null);
+  const [duration, setDuration] = React.useState(0);
+  const [startTime, setStartTime] = React.useState(0);
+  const [endTime, setEndTime] = React.useState(0);
+  const [isTrimming, setIsTrimming] = React.useState(false);
+  const [trimmingHandle, setTrimmingHandle] = React.useState<'start' | 'end' | null>(null);
+
+  React.useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    
+    const url = URL.createObjectURL(blob);
+    video.src = url;
+
+    const handleLoadedMetadata = () => {
+      setDuration(video.duration);
+      setEndTime(video.duration);
+    };
+
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+
+    return () => {
+      URL.revokeObjectURL(url);
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+    };
+  }, [blob]);
+
+  // Keep video playing in loop between start/end times
+  React.useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const interval = setInterval(() => {
+      if (video.currentTime >= endTime) {
+        video.currentTime = startTime;
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+
+  }, [startTime, endTime]);
+
+
+  const handleTrimChange = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!trimmingHandle || !timelineRef.current) return;
+
+    const timeline = timelineRef.current;
+    const rect = timeline.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const position = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    
+    const newTime = position * duration;
+
+    if (trimmingHandle === 'start') {
+      if (newTime < endTime) {
+        setStartTime(newTime);
+        if (videoRef.current) videoRef.current.currentTime = newTime;
+      }
+    } else {
+      if (newTime > startTime) {
+        setEndTime(newTime);
+      }
+    }
+  };
+  
+  const handlePointerDown = (handle: 'start' | 'end') => {
+    setTrimmingHandle(handle);
+    setIsTrimming(true);
+  };
+  
+  const handlePointerUp = () => {
+    setTrimmingHandle(null);
+    setIsTrimming(false);
+  };
+  
+  React.useEffect(() => {
+    if (isTrimming) {
+        window.addEventListener('mousemove', handleTrimChange);
+        window.addEventListener('touchmove', handleTrimChange);
+        window.addEventListener('mouseup', handlePointerUp);
+        window.addEventListener('touchend', handlePointerUp);
+    }
+    
+    return () => {
+        window.removeEventListener('mousemove', handleTrimChange);
+        window.removeEventListener('touchmove', handleTrimChange);
+        window.removeEventListener('mouseup', handlePointerUp);
+        window.removeEventListener('touchend', handlePointerUp);
+    }
+  }, [isTrimming, handleTrimChange]);
+
+
+  const handleNext = () => {
+    // In a real app, we'd use FFmpeg.wasm or a server to actually trim the video.
+    // For this simulation, we'll just pass the blob and timings.
+    // We could pass start/end times via query params and handle it on the preview page.
+    console.log(`Proceeding with video trimmed from ${startTime.toFixed(2)}s to ${endTime.toFixed(2)}s`);
+    onNext(blob);
+  }
+
+  return (
+    <div className="h-screen w-screen bg-black text-white flex flex-col">
+      <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
+        <Button variant="ghost" size="icon" className="rounded-full" onClick={onRetake}>
+          <X />
+        </Button>
+        <p className="font-semibold">Trim Video</p>
+        <Button variant="ghost" size="icon" className="rounded-full bg-primary/80" onClick={handleNext}>
+          <Check />
+        </Button>
+      </header>
+
+      <div className="relative flex-1 flex items-center justify-center overflow-hidden my-24">
+        <video ref={videoRef} className="w-full h-full object-contain" autoPlay loop muted playsInline />
+      </div>
+
+      <footer className="absolute bottom-0 left-0 right-0 z-10 p-6 flex flex-col items-center gap-4">
+          <div ref={timelineRef} className="w-full h-10 bg-gray-700 rounded-lg flex items-center relative cursor-ew-resize">
+              {/* Timeline background */}
+              <div 
+                className="absolute h-full bg-primary/50"
+                style={{
+                    left: `${(startTime / duration) * 100}%`,
+                    width: `${((endTime - startTime) / duration) * 100}%`
+                }}
+              />
+              {/* Start Handle */}
+              <div 
+                className="absolute top-1/2 -translate-y-1/2 w-4 h-14 bg-white rounded-md cursor-ew-resize"
+                style={{ left: `${(startTime / duration) * 100}%`, transform: 'translateX(-50%) translateY(-50%)' }}
+                onMouseDown={() => handlePointerDown('start')}
+                onTouchStart={() => handlePointerDown('start')}
+              />
+              {/* End Handle */}
+              <div 
+                className="absolute top-1/2 -translate-y-1/2 w-4 h-14 bg-white rounded-md cursor-ew-resize"
+                style={{ left: `${(endTime / duration) * 100}%`, transform: 'translateX(-50%) translateY(-50%)' }}
+                onMouseDown={() => handlePointerDown('end')}
+                onTouchStart={() => handlePointerDown('end')}
+              />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Trimmed duration: { (endTime - startTime).toFixed(1) }s
+          </p>
       </footer>
     </div>
   );
@@ -496,7 +665,5 @@ function RainOverlay() {
     </div>
   );
 }
-
-    
 
     
