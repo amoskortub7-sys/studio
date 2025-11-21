@@ -6,10 +6,7 @@ import { useRouter } from 'next/navigation';
 import { 
     X, 
     Music, 
-    ChevronDown, 
     Sparkles, 
-    Camera, 
-    Check,
     RotateCcw,
     Zap,
     ZapOff
@@ -64,7 +61,7 @@ export default function CreateVideoPage() {
           videoRef.current.srcObject = stream;
         }
 
-        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm' });
         mediaRecorderRef.current.ondataavailable = (event) => {
             if (event.data.size > 0) {
                 setRecordedChunks((prev) => [...prev, event.data]);
@@ -134,22 +131,16 @@ export default function CreateVideoPage() {
         return;
     }
     
-    // In a real app, you'd upload the video here.
-    // For now, we'll just simulate it.
     const blob = new Blob(recordedChunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    
-    toast({
-      title: 'Video Posted!',
-      description: 'Your video is now live.',
-    });
-    
-    // Clean up
-    URL.revokeObjectURL(url);
-    setRecordedChunks([]);
-    setRecordingStatus('idle');
-    
-    router.push('/');
+    const reader = new FileReader();
+    reader.readAsDataURL(blob);
+    reader.onloadend = () => {
+      const base64data = reader.result;
+      if (typeof base64data === 'string') {
+        sessionStorage.setItem('videoToPreview', base64data);
+        router.push('/create/preview');
+      }
+    };
   }
 
   const handleUploadClick = () => {
@@ -159,13 +150,15 @@ export default function CreateVideoPage() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      // In a real app, you would upload this file.
-      // For now, we simulate posting it directly.
-      toast({
-        title: 'Video Posted!',
-        description: 'Your video from upload is now live.',
-      });
-      router.push('/');
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onloadend = () => {
+        const base64data = reader.result;
+        if (typeof base64data === 'string') {
+          sessionStorage.setItem('videoToPreview', base64data);
+          router.push('/create/preview');
+        }
+      };
     }
   };
 
@@ -187,8 +180,11 @@ export default function CreateVideoPage() {
         if (videoTrack) {
             try {
                 const capabilities = videoTrack.getCapabilities();
+                // @ts-ignore
                 if (capabilities.torch) {
+                    // @ts-ignore
                     videoTrack.applyConstraints({
+                        // @ts-ignore
                         advanced: [{ torch: !isFlashOn }]
                     }).then(() => {
                         setIsFlashOn(!isFlashOn);
@@ -283,7 +279,7 @@ export default function CreateVideoPage() {
         <div className="w-full flex items-center justify-center gap-4">
             <div className="w-24 flex justify-center">
               {recordingStatus === 'recorded' && (
-                <Button variant="ghost" size="lg" onClick={handleRetake}>Retake</Button>
+                <Button variant="outline" size="lg" onClick={handleRetake} className="bg-transparent text-white border-white">Retake</Button>
               )}
             </div>
             <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
@@ -292,10 +288,10 @@ export default function CreateVideoPage() {
             </button>
              <div className="w-24 flex justify-center">
               {recordingStatus === 'idle' && (
-                <Button variant="ghost" onClick={handleUploadClick}>Upload</Button>
+                <Button variant="outline" onClick={handleUploadClick} className="bg-white/90 text-black">Upload</Button>
               )}
               {recordingStatus === 'recorded' && (
-                <Button onClick={handleNext} size="icon" className="h-14 w-14 rounded-full bg-primary"><Check /></Button>
+                <Button onClick={handleNext} size="lg" className="bg-primary">Next</Button>
               )}
             </div>
         </div>
