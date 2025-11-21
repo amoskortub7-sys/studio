@@ -24,6 +24,7 @@ export default function CreateVideoPage() {
   const { toast } = useToast();
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const videoInputRef = React.useRef<HTMLInputElement>(null);
 
   const [hasCameraPermission, setHasCameraPermission] = React.useState(true);
   const [recordingStatus, setRecordingStatus] = React.useState<'idle' | 'recording' | 'recorded'>('idle');
@@ -138,6 +139,19 @@ export default function CreateVideoPage() {
     router.push('/create/preview');
   }
 
+  const handleUploadClick = () => {
+    videoInputRef.current?.click();
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const url = URL.createObjectURL(file);
+      sessionStorage.setItem('video-preview', url);
+      router.push('/create/preview');
+    }
+  };
+
   const formatTime = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
     const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
@@ -191,6 +205,15 @@ export default function CreateVideoPage() {
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col">
+      {/* Hidden file input for upload */}
+      <input 
+        type="file" 
+        ref={videoInputRef}
+        className="hidden"
+        accept="video/*"
+        onChange={handleFileSelect}
+      />
+
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
         <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
@@ -252,7 +275,7 @@ export default function CreateVideoPage() {
             </button>
              <div className="w-24 flex justify-center">
               {recordingStatus === 'idle' && (
-                <Button variant="ghost">Upload</Button>
+                <Button variant="ghost" onClick={handleUploadClick}>Upload</Button>
               )}
               {recordingStatus === 'recorded' && (
                 <Button onClick={handleNext} size="icon" className="h-14 w-14 rounded-full bg-primary"><Check /></Button>
@@ -273,3 +296,5 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
     </button>
   )
 }
+
+    
