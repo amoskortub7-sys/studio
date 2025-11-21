@@ -59,6 +59,7 @@ export default function CreateVideoPage() {
   const router = useRouter();
   const { toast } = useToast();
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const audioRef = React.useRef<HTMLAudioElement>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const videoInputRef = React.useRef<HTMLInputElement>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
@@ -151,12 +152,24 @@ export default function CreateVideoPage() {
     return () => clearInterval(timer);
   }, [recordingStatus, duration]);
 
+  // Effect to handle selected song
+  React.useEffect(() => {
+    if (selectedSong && audioRef.current) {
+      audioRef.current.src = selectedSong.src;
+      audioRef.current.load();
+    }
+  }, [selectedSong]);
+
   const handleStartRecording = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive') {
       setRecordedBlob(null);
       setElapsedTime(0);
       mediaRecorderRef.current.start();
       setRecordingStatus('recording');
+      if (audioRef.current) {
+        audioRef.current.currentTime = 0;
+        audioRef.current.play();
+      }
     }
   };
 
@@ -164,6 +177,10 @@ export default function CreateVideoPage() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         mediaRecorderRef.current.stop();
         setRecordingStatus('recorded');
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+        }
     }
   };
   
@@ -171,6 +188,10 @@ export default function CreateVideoPage() {
     setRecordingStatus('idle');
     setElapsedTime(0);
     setRecordedBlob(null);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     // Re-attach camera stream
     if(videoRef.current && streamRef.current) {
         videoRef.current.srcObject = streamRef.current;
@@ -307,6 +328,8 @@ export default function CreateVideoPage() {
         accept="video/*"
         onChange={handleFileSelect}
       />
+      {/* Hidden audio element for playback */}
+      <audio ref={audioRef} loop />
 
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
@@ -728,5 +751,3 @@ function RainOverlay() {
     </div>
   );
 }
-
-    
