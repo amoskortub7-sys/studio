@@ -184,6 +184,21 @@ export type CreatorAnalyticsData = {
     followerChange: number;
 };
 
+export type GuideArticleContent = {
+    id: string;
+    title: string;
+    icon: React.ElementType;
+    content: string;
+}
+
+export type TrendingItem = {
+    id: string;
+    type: 'sound' | 'hashtag';
+    title: string;
+    postsCount: number;
+    url: string;
+}
+
 export let mockUsers: User[] = [
   {
     id: 'user-1',
@@ -622,4 +637,13 @@ function generateAnalyticsData(days: number): CreatorAnalyticsData[] {
 }
 
 export const mockCreatorAnalytics: CreatorAnalyticsData[] = generateAnalyticsData(56);
+
+export const mockTrendingItems: TrendingItem[] = [
+    { id: 'trend-1', type: 'sound', title: 'Galactic Tides - Track 3', postsCount: 183000, url: `/sounds/${mockAlbums[0].songs[2].id}` },
+    { id: 'trend-2', type: 'hashtag', title: '#SummerVibes', postsCount: 2500000, url: '/search?q=SummerVibes' },
+    { id: 'trend-3', type: 'sound', title: 'Electric Petals - Track 1', postsCount: 98000, url: `/sounds/${mockAlbums[1].songs[0].id}` },
+    { id: 'trend-4', type: 'hashtag', title: '#DIYProjects', postsCount: 1200000, url: '/search?q=DIYProjects' },
+];
+    
+
     

@@ -28,8 +28,10 @@ import {
   Lightbulb,
   Loader2,
   BookOpen,
+  Music,
+  Hash,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, CreatorAnalyticsData } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -47,6 +49,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import Link from 'next/link';
 
 type MetricKey = keyof Omit<CreatorAnalyticsData, 'date'>;
 
@@ -56,6 +60,27 @@ const metricDetails: Record<MetricKey, { label: string; icon: React.ElementType 
   interactions: { label: 'Interactions', icon: TrendingUp },
   followerChange: { label: 'Net Followers', icon: Users },
 };
+
+const guideArticles: GuideArticleContent[] = [
+    { 
+        id: 'guide-1',
+        title: "How to Write Engaging Captions", 
+        icon: BookOpen,
+        content: "Start with a hook! Ask a question, share a surprising fact, or tell a short story. Use relevant hashtags to reach a wider audience. Don't forget to add a call-to-action, like 'Comment your thoughts below!' to encourage interaction."
+    },
+    { 
+        id: 'guide-2',
+        title: "5 Tips for Better Lighting", 
+        icon: BookOpen,
+        content: "1. Natural light is your best friend. Film near a window. \n2. Avoid harsh overhead lighting. \n3. Use a ring light for a professional look. \n4. 'Golden hour' (just after sunrise or before sunset) provides soft, warm light. \n5. If filming at night, use multiple light sources to avoid shadows."
+    },
+    { 
+        id: 'guide-3',
+        title: "Understanding Your Audience", 
+        icon: BookOpen,
+        content: "Check your 'Performance' tab to see which posts get the most views and interactions. Pay attention to comments and see what your followers are talking about. Don't be afraid to experiment with different content types to see what resonates!"
+    },
+];
 
 export default function DashboardPage() {
   const [timeRange, setTimeRange] = React.useState<'28d' | '7d'>('28d');
@@ -218,17 +243,29 @@ export default function DashboardPage() {
                 <AccordionItem value="item-2">
                     <AccordionTrigger className="text-lg font-semibold">Creator Guide</AccordionTrigger>
                     <AccordionContent>
-                        <div className="space-y-4 p-2">
-                            <GuideArticle title="How to Write Engaging Captions" icon={BookOpen} />
-                            <GuideArticle title="5 Tips for Better Lighting" icon={BookOpen} />
-                            <GuideArticle title="Understanding Your Audience" icon={BookOpen} />
+                        <div className="space-y-2 p-2">
+                            {guideArticles.map(article => (
+                                <GuideArticle key={article.id} article={article} />
+                            ))}
                         </div>
                     </AccordionContent>
                 </AccordionItem>
                  <AccordionItem value="item-3">
                     <AccordionTrigger className="text-lg font-semibold">Trending Content</AccordionTrigger>
                     <AccordionContent>
-                        <p className="text-muted-foreground p-4">Coming soon: See what's trending in your region.</p>
+                       <div className="space-y-4 p-2">
+                           {mockTrendingItems.map(item => (
+                               <Link key={item.id} href={item.url} className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3">
+                                   <div className="p-3 bg-secondary rounded-md">
+                                        {item.type === 'sound' ? <Music className="h-5 w-5 text-secondary-foreground" /> : <Hash className="h-5 w-5 text-secondary-foreground" />}
+                                   </div>
+                                   <div>
+                                       <p className="font-semibold text-sm">{item.title}</p>
+                                       <p className="text-xs text-muted-foreground">{formatNumber(item.postsCount)} posts</p>
+                                   </div>
+                               </Link>
+                           ))}
+                       </div>
                     </AccordionContent>
                 </AccordionItem>
             </Accordion>
@@ -273,9 +310,10 @@ function AIPostSuggestions() {
     setIsLoading(true);
     setSuggestions([]);
     try {
+      const trendingTopics = mockTrendingItems.map(item => `${item.type}: ${item.title}`).join(', ');
       const result = await generatePostSuggestions({
         interests: user.bio,
-        trendingNews: 'Recent trends include AI-powered tools, sustainable living, and retro aesthetics.'
+        trendingNews: trendingTopics,
       });
       setSuggestions(result.suggestions);
     } catch (error) {
@@ -312,13 +350,25 @@ function AIPostSuggestions() {
 }
 
 
-function GuideArticle({ title, icon: Icon }: { title: string, icon: React.ElementType }) {
+function GuideArticle({ article }: { article: GuideArticleContent }) {
     return (
-        <a href="#" className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3">
-            <div className="p-2 bg-secondary rounded-md">
-                <Icon className="h-5 w-5 text-secondary-foreground" />
-            </div>
-            <p className="font-semibold text-sm">{title}</p>
-        </a>
+        <Dialog>
+            <DialogTrigger asChild>
+                <button className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3 text-left w-full">
+                    <div className="p-2 bg-secondary rounded-md">
+                        <article.icon className="h-5 w-5 text-secondary-foreground" />
+                    </div>
+                    <p className="font-semibold text-sm">{article.title}</p>
+                </button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{article.title}</DialogTitle>
+                </DialogHeader>
+                <p className="text-muted-foreground whitespace-pre-line">{article.content}</p>
+            </DialogContent>
+        </Dialog>
     )
 }
+
+    
