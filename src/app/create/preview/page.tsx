@@ -75,7 +75,7 @@ export default function CreatePreviewPage() {
   return (
     <div className="relative h-screen w-screen bg-black text-white flex flex-col">
       {/* Video Preview */}
-      <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay muted loop playsInline />
+      <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
 
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">

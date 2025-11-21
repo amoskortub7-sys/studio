@@ -216,7 +216,7 @@ export default function CreateVideoPage() {
 
       {/* Camera View */}
       <div className="relative flex-1 flex items-center justify-center">
-        <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+        <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline />
          { !hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
                 <Alert variant="destructive" className="max-w-sm">
