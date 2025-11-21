@@ -133,10 +133,23 @@ export default function CreateVideoPage() {
         });
         return;
     }
+    
+    // In a real app, you'd upload the video here.
+    // For now, we'll just simulate it.
     const blob = new Blob(recordedChunks, { type: 'video/webm' });
     const url = URL.createObjectURL(blob);
-    sessionStorage.setItem('video-preview', url);
-    router.push('/create/preview');
+    
+    toast({
+      title: 'Video Posted!',
+      description: 'Your video is now live.',
+    });
+    
+    // Clean up
+    URL.revokeObjectURL(url);
+    setRecordedChunks([]);
+    setRecordingStatus('idle');
+    
+    router.push('/');
   }
 
   const handleUploadClick = () => {
@@ -146,9 +159,13 @@ export default function CreateVideoPage() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      const url = URL.createObjectURL(file);
-      sessionStorage.setItem('video-preview', url);
-      router.push('/create/preview');
+      // In a real app, you would upload this file.
+      // For now, we simulate posting it directly.
+      toast({
+        title: 'Video Posted!',
+        description: 'Your video from upload is now live.',
+      });
+      router.push('/');
     }
   };
 
@@ -296,5 +313,3 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
     </button>
   )
 }
-
-    
