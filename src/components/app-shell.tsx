@@ -13,6 +13,8 @@ import {
   Menu,
   Users,
   Music,
+  Settings,
+  LogOut,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -31,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMusicPlayer } from './music/music-player-provider';
 import { MiniPlayer } from './music/mini-player';
+import { Separator } from './ui/separator';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -60,6 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const currentUser = mockUsers[0];
 
   const CreatePostButton = (
@@ -127,9 +131,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Button variant="ghost" size="icon" className="rounded-full">
                 <Search className="h-6 w-6" />
               </Button>
-               <Button variant="ghost" size="icon" className="rounded-full">
-                <Menu className="h-6 w-6" />
-              </Button>
+              <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+                <SheetTrigger asChild>
+                   <Button variant="ghost" size="icon" className="rounded-full">
+                    <Menu className="h-6 w-6" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="p-0">
+                    <div className="flex flex-col h-full">
+                        <header className="p-4">
+                            <Link href={`/profile/${currentUser.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
+                                <UserAvatar user={currentUser} className="h-14 w-14" />
+                                <p className="mt-2 text-lg font-bold group-hover:underline">{currentUser.name}</p>
+                                <p className="text-sm text-muted-foreground">@{currentUser.username}</p>
+                            </Link>
+                        </header>
+                        <Separator />
+                        <nav className="flex-1 p-2">
+                            <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <User /> Profile
+                                </Button>
+                            </Link>
+                            <Link href="/friends" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <Users /> Friends
+                                </Button>
+                            </Link>
+                             <Link href="/messages" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <MessageCircle /> Messages
+                                </Button>
+                            </Link>
+                        </nav>
+                        <Separator />
+                        <footer className="p-2">
+                            <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                <Settings /> Settings
+                            </Button>
+                             <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500">
+                                <LogOut /> Log out
+                            </Button>
+                        </footer>
+                    </div>
+                </SheetContent>
+              </Sheet>
             </div>
           </div>
         </header>
@@ -241,7 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType; }) {
   const pathname = usePathname();
-  const isActive = pathname.startsWith(href);
+  const isActive = pathname === '/' ? href === '/' : pathname.startsWith(href);
 
   return (
     <Link href={href}>
