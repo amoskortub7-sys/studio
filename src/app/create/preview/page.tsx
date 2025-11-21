@@ -9,30 +9,66 @@ import {
   Sticker,
   Type,
   X,
+  Plus,
+  BarChart3,
+  AtSign,
+  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockUsers, mockStories, Story, StoryPage } from '@/lib/data';
+import { mockUsers, mockStories, Story, StoryPage, User } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
-interface Overlay {
+// --- Overlay Types ---
+
+type OverlayType = 'text' | 'sticker' | 'poll' | 'mention';
+
+interface BaseOverlay {
     id: number;
     x: number;
     y: number;
     scale: number;
-    content: string;
+    type: OverlayType;
 }
 
-interface TextOverlay extends Overlay {
+interface TextOverlay extends BaseOverlay {
+  type: 'text';
+  content: string;
   color: string;
 }
 
-interface StickerOverlay extends Overlay {}
+interface StickerOverlay extends BaseOverlay {
+    type: 'sticker';
+    content: string; // emoji character
+}
 
+interface PollOption {
+    text: string;
+    votes: number;
+}
+
+interface PollOverlay extends BaseOverlay {
+    type: 'poll';
+    question: string;
+    options: [PollOption, PollOption];
+}
+
+interface MentionOverlay extends BaseOverlay {
+    type: 'mention';
+    user: User;
+}
+
+type AnyOverlay = TextOverlay | StickerOverlay | PollOverlay | MentionOverlay;
+
+
+// --- Constants ---
 const textColors = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
 const stickerList = ['😂', '❤️', '🔥', '🎉', '🤯', '👍', '😎', '💯', '✨', '🙏', '🙌', '😘'];
 
@@ -45,8 +81,7 @@ export default function CreatePreviewPage() {
   const videoSrc = searchParams.get('videoUrl');
   const imageSrc = searchParams.get('imageUrl');
 
-  const [texts, setTexts] = React.useState<TextOverlay[]>([]);
-  const [stickers, setStickers] = React.useState<StickerOverlay[]>([]);
+  const [overlays, setOverlays] = React.useState<AnyOverlay[]>([]);
 
 
   React.useEffect(() => {
@@ -62,51 +97,28 @@ export default function CreatePreviewPage() {
       if (videoSrc) {
         URL.revokeObjectURL(videoSrc);
       }
-      // Data URIs (from AI) don't need to be revoked
     };
   }, [videoSrc]);
 
-
-  const handleAddText = (content: string, color: string) => {
-    const newText: TextOverlay = { 
-        id: Date.now(), 
-        content, 
-        color, 
-        x: 50, 
-        y: 50, 
-        scale: 1,
-    };
-    setTexts([...texts, newText]);
+  const addOverlay = (overlay: Omit<AnyOverlay, 'id' | 'x' | 'y' | 'scale'>) => {
+    const newOverlay: AnyOverlay = {
+      ...overlay,
+      id: Date.now(),
+      x: 50,
+      y: 50,
+      scale: 1,
+    } as AnyOverlay;
+    setOverlays(prev => [...prev, newOverlay]);
   };
+
+  const removeOverlay = (id: number) => {
+    setOverlays(prev => prev.filter(o => o.id !== id));
+  }
+
+  const updateOverlayPosition = (id: number, x: number, y: number) => {
+    setOverlays(prev => prev.map(o => o.id === id ? { ...o, x, y } : o));
+  }
   
-  const removeText = (id: number) => {
-    setTexts(texts.filter(t => t.id !== id));
-  }
-
-  const updateTextPosition = (id: number, x: number, y: number) => {
-    setTexts(texts.map(t => t.id === id ? {...t, x, y} : t));
-  }
-  
-  const handleAddSticker = (content: string) => {
-      const newSticker: StickerOverlay = { 
-          id: Date.now(), 
-          content,
-          x: 50, 
-          y: 50, 
-          scale: 1,
-      };
-      setStickers([...stickers, newSticker]);
-  }
-
-  const removeSticker = (id: number) => {
-      setStickers(stickers.filter(s => s.id !== id));
-  }
-
-  const updateStickerPosition = (id: number, x: number, y: number) => {
-      setStickers(stickers.map(s => s.id === id ? {...s, x, y} : s));
-  }
-
-
   const handlePost = () => {
     toast({
         title: "Posted!",
@@ -121,7 +133,6 @@ export default function CreatePreviewPage() {
     const currentUser = mockUsers[0];
     const newStoryPage: StoryPage = {
       id: `page-${Date.now()}`,
-      // In a real app, we'd generate a thumbnail. For now, use user avatar.
       image: imageSrc ? {id: `img-${Date.now()}`, imageUrl: imageSrc, description: 'AI generated image', imageHint: 'ai generated'} : currentUser.avatar,
       video: videoSrc ? videoSrc : undefined,
       duration: 10, 
@@ -134,7 +145,6 @@ export default function CreatePreviewPage() {
       pages: [newStoryPage],
     };
 
-    // Prepend the new story to the mock data array
     mockStories.unshift(newStory);
 
     toast({
@@ -167,42 +177,19 @@ export default function CreatePreviewPage() {
             <Image src={imageSrc} alt="Preview" layout="fill" objectFit="contain" />
         ) : null}
         
-        {/* Text Overlays */}
-        {texts.map((text) => (
+        {/* Overlays */}
+        {overlays.map((overlay) => (
             <DraggableResizable
-              key={text.id}
-              x={text.x}
-              y={text.y}
-              scale={text.scale}
-              onDrag={(x, y) => updateTextPosition(text.id, x, y)}
+              key={overlay.id}
+              x={overlay.x}
+              y={overlay.y}
+              scale={overlay.scale}
+              onDrag={(x, y) => updateOverlayPosition(overlay.id, x, y)}
               boundsRef={mediaContainerRef}
             >
                 <div className="relative group">
-                    <span className="text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
-                        {text.content}
-                    </span>
-                    <button onClick={() => removeText(text.id)} className="absolute -top-3 -right-3 bg-red-500 rounded-full p-0.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <X className="w-3 h-3"/>
-                    </button>
-                </div>
-            </DraggableResizable>
-        ))}
-        
-        {/* Sticker Overlays */}
-        {stickers.map((sticker) => (
-            <DraggableResizable
-                key={sticker.id}
-                x={sticker.x}
-                y={sticker.y}
-                scale={sticker.scale}
-                onDrag={(x, y) => updateStickerPosition(sticker.id, x, y)}
-                boundsRef={mediaContainerRef}
-            >
-                <div className="relative group">
-                    <span className="text-6xl cursor-pointer">
-                        {sticker.content}
-                    </span>
-                    <button onClick={() => removeSticker(sticker.id)} className="absolute -top-3 -right-3 bg-red-500 rounded-full p-0.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <OverlayContent overlay={overlay} />
+                    <button onClick={() => removeOverlay(overlay.id)} className="absolute -top-3 -right-3 bg-red-500 rounded-full p-0.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
                         <X className="w-3 h-3"/>
                     </button>
                 </div>
@@ -222,10 +209,10 @@ export default function CreatePreviewPage() {
 
       {/* Right Sidebar Controls */}
       <aside className="absolute top-1/4 right-4 z-10 flex flex-col gap-6">
-         <AddStickerButton onAddSticker={handleAddSticker}>
+         <EffectsButton onAddOverlay={addOverlay}>
             <IconButton icon={Sticker} />
-        </AddStickerButton>
-        <AddTextButton onAddText={handleAddText}>
+        </EffectsButton>
+        <AddTextButton onAddOverlay={addOverlay}>
             <IconButton icon={Type} />
         </AddTextButton>
       </aside>
@@ -242,6 +229,30 @@ export default function CreatePreviewPage() {
       </footer>
     </div>
   );
+}
+
+// --- Overlay Content Renderer ---
+function OverlayContent({ overlay }: { overlay: AnyOverlay }) {
+  switch (overlay.type) {
+    case 'text':
+      return (
+        <span className="text-3xl font-bold text-center" style={{ color: overlay.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+          {overlay.content}
+        </span>
+      );
+    case 'sticker':
+      return (
+        <span className="text-6xl cursor-pointer">
+          {overlay.content}
+        </span>
+      );
+    case 'poll':
+        return <PollSticker poll={overlay} />
+    case 'mention':
+        return <MentionSticker mention={overlay} />
+    default:
+      return null;
+  }
 }
 
 // --- Draggable Component ---
@@ -282,7 +293,6 @@ function DraggableResizable({ children, x, y, onDrag, boundsRef }: DraggableResi
         const newX = elementStartPosRef.current.x + (deltaX / boundsRef.current.clientWidth) * 100;
         const newY = elementStartPosRef.current.y + (deltaY / boundsRef.current.clientHeight) * 100;
 
-        // Clamp position within bounds (0 to 100%)
         const clampedX = Math.max(0, Math.min(100, newX));
         const clampedY = Math.max(0, Math.min(100, newY));
 
@@ -326,7 +336,34 @@ function DraggableResizable({ children, x, y, onDrag, boundsRef }: DraggableResi
     );
 }
 
-// --- Other Components ---
+// --- Sticker/Overlay Components ---
+
+function PollSticker({ poll }: { poll: PollOverlay }) {
+    const [voted, setVoted] = React.useState(false);
+
+    return (
+        <div className="bg-white text-black rounded-xl p-4 w-64 shadow-lg text-center">
+            <h3 className="font-bold mb-3">{poll.question}</h3>
+            <div className="flex flex-col gap-2">
+                <Button onClick={() => setVoted(true)} disabled={voted} className="w-full justify-center">{poll.options[0].text}</Button>
+                <Button onClick={() => setVoted(true)} disabled={voted} className="w-full justify-center">{poll.options[1].text}</Button>
+            </div>
+            {voted && <p className="text-xs text-muted-foreground mt-2">Thanks for voting!</p>}
+        </div>
+    )
+}
+
+function MentionSticker({ mention }: { mention: MentionOverlay }) {
+    return (
+        <div className="bg-black/50 text-white rounded-lg px-3 py-1 shadow-lg text-center font-semibold flex items-center gap-2">
+            <UserAvatar user={mention.user} className="w-6 h-6" />
+            <span>@{mention.user.username}</span>
+        </div>
+    )
+}
+
+
+// --- Creator Buttons & Dialogs ---
 
 function IconButton({ icon: Icon, ...props }: { icon: React.ElementType } & React.ComponentProps<'button'>) {
   return (
@@ -336,13 +373,13 @@ function IconButton({ icon: Icon, ...props }: { icon: React.ElementType } & Reac
   );
 }
 
-function AddTextButton({ children, onAddText }: { children: React.ReactNode, onAddText: (content: string, color: string) => void }) {
+function AddTextButton({ children, onAddOverlay }: { children: React.ReactNode, onAddOverlay: (overlay: Omit<TextOverlay, 'id' | 'x' | 'y' | 'scale'>) => void }) {
     const [text, setText] = React.useState('');
     const [color, setColor] = React.useState('#FFFFFF');
 
     const handleSave = () => {
         if (text.trim()) {
-            onAddText(text, color);
+            onAddOverlay({ type: 'text', content: text, color });
             setText('');
             setColor('#FFFFFF');
         }
@@ -375,29 +412,115 @@ function AddTextButton({ children, onAddText }: { children: React.ReactNode, onA
     )
 }
 
-function AddStickerButton({ children, onAddSticker }: { children: React.ReactNode, onAddSticker: (sticker: string) => void }) {
+function EffectsButton({ children, onAddOverlay }: { children: React.ReactNode, onAddOverlay: (overlay: Omit<AnyOverlay, 'id'|'x'|'y'|'scale'>) => void }) {
     return (
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="bg-black/80 border-gray-700 text-white">
-                <DialogHeader>
-                    <DialogTitle>Add Sticker</DialogTitle>
-                </DialogHeader>
-                <ScrollArea className="h-64">
-                    <div className="grid grid-cols-4 gap-4 p-4">
-                        {stickerList.map((sticker) => (
-                            <DialogClose key={sticker} asChild>
-                                <button 
-                                    onClick={() => onAddSticker(sticker)} 
-                                    className="text-4xl hover:scale-110 transition-transform"
-                                >
-                                    {sticker}
-                                </button>
-                            </DialogClose>
-                        ))}
-                    </div>
-                </ScrollArea>
+            <DialogContent className="bg-black/80 border-gray-700 text-white p-0">
+                <Tabs defaultValue="stickers" className="w-full">
+                    <TabsList className="grid w-full grid-cols-3 bg-black/50 rounded-t-lg rounded-b-none">
+                        <TabsTrigger value="stickers"><Sticker className="w-5 h-5"/></TabsTrigger>
+                        <TabsTrigger value="polls"><BarChart3 className="w-5 h-5"/></TabsTrigger>
+                        <TabsTrigger value="mentions"><AtSign className="w-5 h-5"/></TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="stickers" className="p-4">
+                        <DialogHeader className="mb-4">
+                            <DialogTitle>Add Sticker</DialogTitle>
+                        </DialogHeader>
+                        <ScrollArea className="h-64">
+                            <div className="grid grid-cols-4 gap-4 p-4">
+                                {stickerList.map((sticker) => (
+                                    <DialogClose key={sticker} asChild>
+                                        <button 
+                                            onClick={() => onAddOverlay({type: 'sticker', content: sticker})} 
+                                            className="text-4xl hover:scale-110 transition-transform"
+                                        >
+                                            {sticker}
+                                        </button>
+                                    </DialogClose>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </TabsContent>
+                    <TabsContent value="polls" className="p-4">
+                        <CreatePoll onAddPoll={(poll) => onAddOverlay(poll)} />
+                    </TabsContent>
+                    <TabsContent value="mentions" className="p-4">
+                        <MentionUsers onAddMention={(mention) => onAddOverlay(mention)} />
+                    </TabsContent>
+                </Tabs>
             </DialogContent>
         </Dialog>
+    );
+}
+
+function CreatePoll({ onAddPoll }: { onAddPoll: (poll: Omit<PollOverlay, 'id'|'x'|'y'|'scale'>) => void }) {
+    const [question, setQuestion] = React.useState('');
+    const [option1, setOption1] = React.useState('');
+    const [option2, setOption2] = React.useState('');
+
+    const handleSave = () => {
+        if (!question.trim() || !option1.trim() || !option2.trim()) return;
+        const newPoll: Omit<PollOverlay, 'id'|'x'|'y'|'scale'> = {
+            type: 'poll',
+            question,
+            options: [
+                { text: option1, votes: 0 },
+                { text: option2, votes: 0 },
+            ]
+        };
+        onAddPoll(newPoll);
+    }
+    
+    return (
+        <div className="flex flex-col gap-4">
+            <DialogHeader>
+                <DialogTitle>Create Poll</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+                <Input placeholder="Poll Question" value={question} onChange={e => setQuestion(e.target.value)} className="bg-white/10" />
+                <Input placeholder="Option 1" value={option1} onChange={e => setOption1(e.target.value)} className="bg-white/10" />
+                <Input placeholder="Option 2" value={option2} onChange={e => setOption2(e.target.value)} className="bg-white/10" />
+            </div>
+            <DialogClose asChild>
+                <Button onClick={handleSave} disabled={!question.trim() || !option1.trim() || !option2.trim()}>
+                    Add Poll
+                </Button>
+            </DialogClose>
+        </div>
+    );
+}
+
+function MentionUsers({ onAddMention }: { onAddMention: (mention: Omit<MentionOverlay, 'id'|'x'|'y'|'scale'>) => void }) {
+    const [search, setSearch] = React.useState('');
+    const filteredUsers = search 
+        ? mockUsers.filter(u => u.name.toLowerCase().includes(search.toLowerCase()) || u.username.toLowerCase().includes(search.toLowerCase()))
+        : mockUsers;
+    
+    return (
+        <div className="flex flex-col gap-4">
+            <DialogHeader>
+                <DialogTitle>Mention User</DialogTitle>
+            </DialogHeader>
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search people..." className="pl-9 bg-white/10" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <ScrollArea className="h-64">
+                <div className="flex flex-col gap-2 p-1">
+                    {filteredUsers.map(user => (
+                         <DialogClose key={user.id} asChild>
+                            <button className="flex items-center gap-3 p-2 rounded-md hover:bg-white/20" onClick={() => onAddMention({ type: 'mention', user })}>
+                                <UserAvatar user={user} />
+                                <div className="text-left">
+                                    <p className="font-semibold">{user.name}</p>
+                                    <p className="text-sm text-gray-400">@{user.username}</p>
+                                </div>
+                            </button>
+                        </DialogClose>
+                    ))}
+                </div>
+            </ScrollArea>
+        </div>
     );
 }
