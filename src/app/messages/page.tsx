@@ -57,7 +57,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import Image from 'next/image';
-import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 
 
@@ -606,24 +606,20 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         )}
         <ChatHeader conversation={currentConversation} participant={participant} currentUser={currentUser} />
         <div className="ml-auto flex items-center gap-2">
-            <AnimatePresence>
-            {isSearching && (
-                <motion.div initial={{width: 0, opacity: 0}} animate={{width: 150, opacity: 1}} exit={{width: 0, opacity: 0}} className="overflow-hidden">
-                    <form onSubmit={handleChatSearch} className="relative">
-                        <Input 
-                            placeholder="Search" 
-                            className="h-8 pr-8"
-                            value={chatSearchQuery}
-                            onChange={e => {
-                                setChatSearchQuery(e.target.value);
-                                if (!e.target.value) setIsSearching(false);
-                            }}
-                        />
-                        <Search className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    </form>
-                </motion.div>
+            {!isGroup && participant && (
+                <>
+                    <Link href={`/call?type=video&userId=${participant.id}`} passHref>
+                        <Button variant="ghost" size="icon">
+                            <Video className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    </Link>
+                    <Link href={`/call?type=audio&userId=${participant.id}`} passHref>
+                        <Button variant="ghost" size="icon">
+                            <Phone className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    </Link>
+                </>
             )}
-            </AnimatePresence>
             <Button variant="ghost" size="icon" onClick={() => setIsSearching(!isSearching)}>
               <Search className="h-5 w-5 text-muted-foreground" />
             </Button>
@@ -643,9 +639,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     <DropdownMenuSeparator/>
                     {!isGroup && participant && (
                         <>
-                            <DropdownMenuItem asChild><Link href={`/call?type=video&userId=${participant.id}`}><Video className="mr-2 h-4 w-4"/> Video Call</Link></DropdownMenuItem>
-                            <DropdownMenuItem asChild><Link href={`/call?type=audio&userId=${participant.id}`}><Phone className="mr-2 h-4 w-4"/> Audio Call</Link></DropdownMenuItem>
-                            <DropdownMenuSeparator/>
                             <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
                             <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
                         </>
@@ -679,7 +672,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
          {replyTo && (
             <div className="flex items-center justify-between text-xs text-muted-foreground bg-secondary p-2 rounded-t-md -mt-2 sm:-mt-4 mb-2 sm:mb-4 mx-2 sm:mx-4">
                 <div className="border-l-2 border-primary pl-2 truncate">
-                    Replying to <strong>{replyTo.sender.name}</strong>: "{replyTo.content}"
+                    Replying to <strong>{replyTo.sender.name}</strong>: <span className="truncate">"{replyTo.content}"</span>
                 </div>
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-4 w-4"/></Button>
             </div>
@@ -978,12 +971,12 @@ function ThemeSelector({ children, onThemeChange }: { children: React.ReactNode,
       <PopoverContent className="w-auto p-2">
         <div className="flex gap-2">
           {themes.map(theme => (
-            <PopoverClose key={theme.name} asChild>
+            <DialogClose key={theme.name} asChild>
               <button 
                 onClick={() => onThemeChange(theme.name)} 
                 className={cn('h-8 w-8 rounded-full border-2 border-transparent hover:border-foreground', theme.color)} 
               />
-            </PopoverClose>
+            </DialogClose>
           ))}
         </div>
       </PopoverContent>
