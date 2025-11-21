@@ -9,6 +9,7 @@ import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/utils';
 import { ShareDialog } from './share-dialog';
+import { Post } from '@/lib/data';
 
 interface ImageLightboxProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ interface ImageLightboxProps {
   imageHints?: string[];
   
   // Post-related props
+  post?: Post;
   likeCount?: number;
   commentCount?: number;
   isLiked?: boolean;
@@ -32,6 +34,7 @@ export function ImageLightbox({
     images, 
     startIndex = 0, 
     imageHints,
+    post,
     likeCount,
     commentCount,
     isLiked,
@@ -150,7 +153,7 @@ export function ImageLightbox({
                             <span>{commentCount !== undefined ? formatNumber(commentCount) : 'Comment'}</span>
                         </Button>
                         {postUrl && (
-                            <ShareDialog postUrl={postUrl}>
+                            <ShareDialog post={post} postUrl={postUrl}>
                                 <Button variant="ghost" className="rounded-full gap-2">
                                     <Share2 className="h-6 w-6"/>
                                     <span>Share</span>
@@ -164,5 +167,3 @@ export function ImageLightbox({
     </AnimatePresence>
   );
 }
-
-    

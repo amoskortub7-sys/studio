@@ -102,6 +102,7 @@ export function PostCard({ post }: { post: Post }) {
         commentCount={post.comments.length}
         isLiked={isLiked}
         onLike={handleLike}
+        post={post}
         postUrl={postUrl}
       />
        <Card className={cn(
@@ -197,7 +198,9 @@ export function PostCard({ post }: { post: Post }) {
                         <CommentsSheet post={post}>
                           <button>{formatNumber(post.comments.length)} comments</button>
                         </CommentsSheet>
-                        <span>{formatNumber(post.shares)} shares</span>
+                        <ShareDialog post={post} postUrl={postUrl}>
+                          <button>{formatNumber(post.shares)} shares</button>
+                        </ShareDialog>
                     </div>
                 </div>
                 <Separator className="bg-white/20 my-2"/>
@@ -208,7 +211,7 @@ export function PostCard({ post }: { post: Post }) {
                            <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
                         </div>
                       </CommentsSheet>
-                      <ShareDialog postUrl={postUrl}>
+                      <ShareDialog post={post} postUrl={postUrl}>
                         <div role="button" className="w-full">
                           <ActionButton icon={Share2} label="Share" isBackgroundPost />
                         </div>
@@ -299,7 +302,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post,
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
             <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
                 <LikesDialog post={post} likeCount={likeCount}>
-                    <button className="flex items-center gap-1">
+                    <button className="flex items-center gap-1 hover:underline">
                         <div className="p-1 rounded-full bg-primary/90">
                             <Heart className="h-3 w-3 text-primary-foreground fill-current" />
                         </div>
@@ -310,7 +313,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post,
                     <CommentsSheet post={post}>
                         <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
                     </CommentsSheet>
-                    <ShareDialog postUrl={postUrl}>
+                    <ShareDialog post={post} postUrl={postUrl}>
                         <button className="hover:underline">{formatNumber(post.shares)} shares</button>
                     </ShareDialog>
                 </div>
@@ -323,7 +326,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post,
                         <ActionButton icon={MessageCircle} label="Comment" />
                     </div>
                 </CommentsSheet>
-                <ShareDialog postUrl={postUrl}>
+                <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
                         <ActionButton icon={Share2} label="Share" />
                     </div>
@@ -510,5 +513,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-    
