@@ -6,17 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   Music,
-  Settings,
   Sticker,
-  Crop,
-  Clapperboard,
   Type,
-  Sparkles,
-  Blend,
-  Plus,
-  ChevronDown,
   X,
-  Smile,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -26,7 +18,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 interface TextOverlay {
   id: number;
@@ -181,19 +172,12 @@ export default function CreatePreviewPage() {
 
       {/* Right Sidebar Controls */}
       <aside className="absolute top-1/4 right-4 z-10 flex flex-col gap-6">
-        <IconButton icon={Settings} />
          <AddStickerButton onAddSticker={handleAddSticker}>
             <IconButton icon={Sticker} />
         </AddStickerButton>
-        <IconButton icon={Crop} />
-        <IconButton icon={Clapperboard} />
         <AddTextButton onAddText={handleAddText}>
             <IconButton icon={Type} />
         </AddTextButton>
-        <IconButton icon={Sparkles} />
-        <IconButton icon={Blend} />
-        <IconButton icon={Plus} />
-        <IconButton icon={ChevronDown} />
       </aside>
 
       {/* Bottom Controls */}
