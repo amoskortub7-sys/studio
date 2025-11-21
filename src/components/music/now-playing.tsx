@@ -13,20 +13,27 @@ import {
   Repeat,
   Heart,
   Mic,
-  ListMusic
+  ListMusic,
+  Repeat1,
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
-import { formatTime } from '@/lib/utils';
+import { formatTime, cn } from '@/lib/utils';
 import { useMemo } from 'react';
 
 export function NowPlaying() {
   const {
     currentSong,
     isPlaying,
+    isShuffled,
+    repeatMode,
+    isLiked,
     togglePlay,
     playNext,
     playPrev,
+    toggleShuffle,
+    toggleRepeat,
+    toggleLike,
     trackProgress,
     setPlayerState,
     seek,
@@ -45,6 +52,10 @@ export function NowPlaying() {
   const closeFullScreen = () => {
     setPlayerState({ isFullScreen: false });
   };
+  
+  const handleLike = () => {
+    toggleLike(currentSong.id);
+  }
 
   return (
     <div className="fixed inset-0 z-50 bg-background flex flex-col">
@@ -80,8 +91,8 @@ export function NowPlaying() {
                     <h2 className="text-2xl font-bold truncate">{currentSong.title}</h2>
                     <p className="text-muted-foreground truncate">{currentSong.artist.name}</p>
                 </div>
-                 <button className="p-2">
-                    <Heart className="h-6 w-6" />
+                 <button className="p-2" onClick={handleLike}>
+                    <Heart className={cn("h-6 w-6", isLiked(currentSong.id) && "fill-red-500 text-red-500")} />
                 </button>
             </div>
         </div>
@@ -102,7 +113,7 @@ export function NowPlaying() {
 
         {/* Playback Controls */}
         <div className="flex items-center justify-evenly p-4">
-             <button className="p-2 rounded-full hover:bg-accent text-muted-foreground">
+             <button className={cn("p-2 rounded-full hover:bg-accent", isShuffled ? 'text-primary' : 'text-muted-foreground')} onClick={toggleShuffle}>
                 <Shuffle className="h-6 w-6" />
             </button>
             <button onClick={playPrev} className="p-4 rounded-full hover:bg-accent">
@@ -114,8 +125,8 @@ export function NowPlaying() {
              <button onClick={playNext} className="p-4 rounded-full hover:bg-accent">
                 <SkipForward className="h-8 w-8" />
             </button>
-             <button className="p-2 rounded-full hover:bg-accent text-muted-foreground">
-                <Repeat className="h-6 w-6" />
+             <button className={cn("p-2 rounded-full hover:bg-accent", repeatMode !== 'off' ? 'text-primary' : 'text-muted-foreground')} onClick={toggleRepeat}>
+                {repeatMode === 'song' ? <Repeat1 className="h-6 w-6" /> : <Repeat className="h-6 w-6" />}
             </button>
         </div>
         

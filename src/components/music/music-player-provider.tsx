@@ -1,15 +1,20 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
+
+type RepeatMode = 'off' | 'playlist' | 'song';
 
 interface MusicPlayerState {
   currentSong: Song | null;
   playlist: Song[];
   isPlaying: boolean;
   isFullScreen: boolean;
+  isShuffled: boolean;
+  repeatMode: RepeatMode;
+  likedSongs: Set<string>;
   trackProgress: number;
 }
 
@@ -18,6 +23,10 @@ interface MusicPlayerContextType extends MusicPlayerState {
   togglePlay: () => void;
   playNext: () => void;
   playPrev: () => void;
+  toggleShuffle: () => void;
+  toggleRepeat: () => void;
+  toggleLike: (songId: string) => void;
+  isLiked: (songId: string) => boolean;
   setPlayerState: (state: Partial<MusicPlayerState>) => void;
   seek: (progress: number) => void;
 }
@@ -30,16 +39,19 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     playlist: [],
     isPlaying: false,
     isFullScreen: false,
+    isShuffled: false,
+    repeatMode: 'off',
+    likedSongs: new Set(),
     trackProgress: 0,
   });
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const originalPlaylistRef = useRef<Song[]>([]);
 
   const setPlayerState = (newState: Partial<MusicPlayerState>) => {
     setState(prevState => ({ ...prevState, ...newState }));
   };
   
-  // Audio playback effects
   useEffect(() => {
     if (typeof window !== "undefined" && !audioRef.current) {
       // @ts-ignore
@@ -55,6 +67,28 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [state.isPlaying, state.currentSong]);
 
+  const playSong = useCallback((song: Song, playlist?: Song[]) => {
+    if (audioRef.current) {
+        audioRef.current.src = song.src;
+    }
+    const newPlaylist = playlist || [song];
+    originalPlaylistRef.current = newPlaylist;
+
+    setPlayerState({ 
+        currentSong: song,
+        playlist: state.isShuffled ? shuffleArray([...newPlaylist]) : newPlaylist,
+        isPlaying: true,
+    });
+  }, [state.isShuffled]);
+
+  const playNext = useCallback(() => {
+    if (!state.currentSong || state.playlist.length === 0) return;
+    const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
+    const nextIndex = (currentIndex + 1) % state.playlist.length;
+    playSong(state.playlist[nextIndex], originalPlaylistRef.current);
+  }, [state.currentSong, state.playlist, playSong]);
+
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -65,7 +99,21 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     };
 
-    const handleEnded = () => playNext();
+    const handleEnded = () => {
+        if (state.repeatMode === 'song') {
+            audio.currentTime = 0;
+            audio.play();
+        } else if (state.repeatMode === 'playlist') {
+            playNext();
+        } else { // 'off'
+            const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
+            if (currentIndex < state.playlist.length - 1) {
+                playNext();
+            } else {
+                setPlayerState({ isPlaying: false });
+            }
+        }
+    };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('ended', handleEnded);
@@ -74,32 +122,14 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('ended', handleEnded);
     };
-  }, [state.currentSong, state.playlist]);
+  }, [state.currentSong, state.playlist, state.repeatMode, playNext]);
 
-
-  const playSong = (song: Song, playlist?: Song[]) => {
-    if (audioRef.current) {
-        audioRef.current.src = song.src;
-    }
-    setPlayerState({ 
-        currentSong: song,
-        playlist: playlist || [song],
-        isPlaying: true,
-    });
-  };
 
   const togglePlay = () => {
     if (!state.currentSong) return;
     setPlayerState({ isPlaying: !state.isPlaying });
   };
   
-  const playNext = () => {
-    if (!state.currentSong || state.playlist.length === 0) return;
-    const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
-    const nextIndex = (currentIndex + 1) % state.playlist.length;
-    playSong(state.playlist[nextIndex], state.playlist);
-  };
-
   const playPrev = () => {
     if (!state.currentSong || state.playlist.length === 0) return;
      if (audioRef.current && audioRef.current.currentTime > 3) {
@@ -108,7 +138,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
     const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
     const prevIndex = (currentIndex - 1 + state.playlist.length) % state.playlist.length;
-    playSong(state.playlist[prevIndex], state.playlist);
+    playSong(state.playlist[prevIndex], originalPlaylistRef.current);
   };
   
   const seek = (progress: number) => {
@@ -118,10 +148,50 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
             audioRef.current.currentTime = newTime;
         }
     }
+  };
+
+  const shuffleArray = (array: Song[]) => {
+    let currentIndex = array.length, randomIndex;
+    while (currentIndex !== 0) {
+      randomIndex = Math.floor(Math.random() * currentIndex);
+      currentIndex--;
+      [array[currentIndex], array[randomIndex]] = [
+        array[randomIndex], array[currentIndex]];
+    }
+    return array;
   }
 
+  const toggleShuffle = () => {
+    const isShuffled = !state.isShuffled;
+    setPlayerState({
+        isShuffled,
+        playlist: isShuffled
+            ? shuffleArray([...originalPlaylistRef.current])
+            : originalPlaylistRef.current,
+    });
+  };
+
+  const toggleRepeat = () => {
+    const modes: RepeatMode[] = ['off', 'playlist', 'song'];
+    const currentModeIndex = modes.indexOf(state.repeatMode);
+    const nextModeIndex = (currentModeIndex + 1) % modes.length;
+    setPlayerState({ repeatMode: modes[nextModeIndex] });
+  };
+
+  const toggleLike = (songId: string) => {
+    const newLikedSongs = new Set(state.likedSongs);
+    if (newLikedSongs.has(songId)) {
+        newLikedSongs.delete(songId);
+    } else {
+        newLikedSongs.add(songId);
+    }
+    setPlayerState({ likedSongs: newLikedSongs });
+  };
+  
+  const isLiked = (songId: string) => state.likedSongs.has(songId);
+
   return (
-    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, setPlayerState, seek }}>
+    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
     </MusicPlayerContext.Provider>
