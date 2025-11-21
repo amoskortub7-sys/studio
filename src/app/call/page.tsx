@@ -32,7 +32,7 @@ export default function CallPage() {
     const getMedia = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
+          video: callType === 'video',
           audio: true,
         });
         streamRef.current = stream;
@@ -47,8 +47,11 @@ export default function CallPage() {
           setStatus('connected');
           if (remoteVideoRef.current) {
             // In a real app, this would be the remote stream
-            // For simulation, we reuse the local stream
-            remoteVideoRef.current.srcObject = stream;
+            // For simulation, we reuse the local stream for video calls
+            // For audio calls, we don't show any remote video stream
+            if (callType === 'video') {
+                remoteVideoRef.current.srcObject = stream;
+            }
           }
         }, 2500);
 
@@ -61,7 +64,7 @@ export default function CallPage() {
         toast({
           variant: 'destructive',
           title: 'Permissions Denied',
-          description: 'Camera and microphone access is required for calls.',
+          description: 'Camera and/or microphone access is required for calls.',
         });
       }
     };
@@ -74,7 +77,7 @@ export default function CallPage() {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
     };
-  }, [toast]);
+  }, [toast, callType]);
 
   const handleEndCall = () => {
     if (streamRef.current) {
@@ -120,7 +123,7 @@ export default function CallPage() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Permissions Required</AlertTitle>
             <AlertDescription>
-                Camera and microphone access has been denied. Please enable them in your browser settings to use this feature.
+                Camera and/or microphone access has been denied. Please enable them in your browser settings to use this feature.
             </AlertDescription>
         </Alert>
         <Button onClick={() => router.push('/messages')}>Back to Messages</Button>
@@ -128,31 +131,43 @@ export default function CallPage() {
     );
   }
 
+  const showRemoteVideo = callType === 'video' && status === 'connected';
 
   return (
     <div className="relative flex h-screen w-full items-center justify-center bg-gray-900 text-white">
-      {/* Remote video feed */}
+      {/* Remote feed */}
       <div className="absolute inset-0">
-        <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
+        {showRemoteVideo ? (
+             <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
+        ) : (
+            <div className="h-full w-full bg-gray-800" />
+        )}
          <div className="absolute inset-0 bg-black/30" />
-         {status === 'connected' && isCameraOff && (
+         {(status === 'connected' && callType === 'audio') || (status === 'connected' && isCameraOff) ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
                 <UserAvatar user={remoteUser} className="h-48 w-48" />
-                <p className="text-muted-foreground">{remoteUser.name}'s camera is off</p>
+                {callType === 'video' && isCameraOff ? (
+                    <p className="text-muted-foreground">{remoteUser.name}'s camera is off</p>
+                ) : callType === 'audio' ? (
+                    <p className="text-xl font-semibold">Audio call with {remoteUser.name}</p>
+                ): null}
             </div>
-        )}
+        ) : null}
       </div>
 
       {/* Local video feed */}
-      <div className="absolute bottom-24 right-6 h-48 w-36 overflow-hidden rounded-lg border-2 border-primary bg-black group">
-        <video ref={localVideoRef} autoPlay playsInline muted className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
-        {isCameraOff && (
-          <div className="flex h-full w-full items-center justify-center">
-            <VideoOff className="h-8 w-8 text-muted-foreground" />
-          </div>
-        )}
-        <div className="absolute bottom-1 left-1 text-xs bg-black/50 px-1 rounded">You</div>
-      </div>
+      {callType === 'video' && (
+        <div className="absolute bottom-24 right-6 h-48 w-36 overflow-hidden rounded-lg border-2 border-primary bg-black group">
+            <video ref={localVideoRef} autoPlay playsInline muted className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
+            {isCameraOff && (
+              <div className="flex h-full w-full items-center justify-center">
+                <VideoOff className="h-8 w-8 text-muted-foreground" />
+              </div>
+            )}
+            <div className="absolute bottom-1 left-1 text-xs bg-black/50 px-1 rounded">You</div>
+        </div>
+      )}
+
 
       {/* Call Controls */}
       <div className="absolute bottom-0 left-0 right-0 flex justify-center p-6">
