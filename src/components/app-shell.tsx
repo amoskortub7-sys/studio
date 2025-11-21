@@ -48,8 +48,8 @@ const desktopNavItems = [
 const mobileNavItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/music', label: 'Music', icon: Music },
+  { href: '/reels', label: 'Reels', icon: Video },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/friends', label: 'Friends', icon: Users },
 ];
 
 
