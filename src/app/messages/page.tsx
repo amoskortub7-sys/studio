@@ -21,7 +21,6 @@ import {
     PinOff,
     AlertTriangle,
     ShieldX,
-    Reply,
     ArrowDown,
     Paperclip,
     ImageIcon,
@@ -57,7 +56,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import Image from 'next/image';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 
 
@@ -73,6 +72,39 @@ export default function MessagesPage() {
   const selectedConvo = React.useMemo(() => {
     return conversations.find(c => c.id === selectedConversationId);
   }, [selectedConversationId, conversations]);
+
+  // Effect to handle adding a message after a call ends
+  React.useEffect(() => {
+    const callEnded = searchParams.get('callEnded');
+    const conversationId = searchParams.get('conversationId');
+    const callDuration = searchParams.get('callDuration');
+    const callType = searchParams.get('callType');
+
+    if (callEnded === 'true' && conversationId && callDuration) {
+      const convoToUpdate = conversations.find(c => c.id === conversationId);
+      if (convoToUpdate) {
+        const durationFormatted = formatTime(parseInt(callDuration, 10));
+        const callMessage: Message = {
+            id: `msg-call-${Date.now()}`,
+            sender: currentUser,
+            content: `${callType === 'video' ? 'Video' : 'Audio'} call ended • ${durationFormatted}`,
+            timestamp: new Date(),
+            status: 'read',
+            reactions: [],
+        };
+        const updatedMessages = [...convoToUpdate.messages, callMessage];
+        const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
+        handleUpdateConversation(updatedConvo);
+
+        // Clean up URL params
+        const newParams = new URLSearchParams(searchParams.toString());
+        newParams.delete('callEnded');
+        newParams.delete('callDuration');
+        newParams.delete('callType');
+        router.replace(`/messages?${newParams.toString()}`);
+      }
+    }
+  }, [searchParams, conversations, router]);
   
   const getParticipant = (convo: Conversation): User | undefined => {
     if (convo.type === 'direct' && convo.participants) {
@@ -238,7 +270,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     let content = message.content;
     let prefix = '';
     
-    if (isGroup && message.sender) {
+    if (isGroup && message.sender.id !== mockUsers[0].id) {
       prefix = `${message.sender.name.split(' ')[0]}: `;
     }
 
@@ -456,13 +488,26 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         } else {
             dateLabel = format(messageDate, 'MMMM d, yyyy');
         }
+        
+        const firstMessageWithContent = group.find(m => m.content);
+        let showDate = true;
+        if (groupIndex > 0) {
+           const prevGroup = messageGroups[groupIndex - 1];
+           const lastMessageOfPrevGroup = prevGroup[prevGroup.length - 1];
+           if (isSameDay(messageDate, lastMessageOfPrevGroup.timestamp)) {
+               showDate = false;
+           }
+        }
+
 
         return (
             <div key={groupIndex} className="flex flex-col gap-1">
-                <div className="relative my-4 flex justify-center">
-                    <Separator className="absolute top-1/2 -z-10" />
-                    <span className="bg-secondary/30 px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
-                </div>
+                {showDate && (
+                    <div className="relative my-4 flex justify-center">
+                        <Separator className="absolute top-1/2 -z-10" />
+                        <span className="bg-secondary/30 px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
+                    </div>
+                )}
                  {group.map((msg, index) => renderMessageBubble(msg, group, index))}
             </div>
         )
@@ -483,16 +528,27 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const nextMessage = group[index + 1];
         const isOwn = msg.sender.id === currentUser.id;
         
-        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (prevMessage.timestamp.getTime() - msg.timestamp.getTime() > 60000);
-        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (msg.timestamp.getTime() - nextMessage.timestamp.getTime() > 60000);
+        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (msg.timestamp.getTime() - prevMessage.timestamp.getTime() > 60000);
+        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMessage.timestamp.getTime() - msg.timestamp.getTime() > 60000);
+
+        // System message for calls
+        if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
+            return (
+                <div key={msg.id} className="flex justify-center my-2">
+                    <div className="text-xs text-muted-foreground bg-secondary/50 rounded-full px-3 py-1">
+                        {msg.content}
+                    </div>
+                </div>
+            )
+        }
 
         const bubbleClasses = cn(
             'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
              !msg.image && !msg.voiceMemo && 'px-3 py-2',
             isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
             isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
-            isOwn ? (isLastInGroup ? 'rounded-br-sm' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-sm' : 'rounded-bl-sm'),
-            isOwn ? 'rounded-bl-lg' : 'rounded-br-lg'
+            isOwn ? (isLastInGroup ? 'rounded-br-lg' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-lg' : 'rounded-bl-sm'),
+            isOwn ? 'ml-auto rounded-bl-lg' : 'rounded-br-lg'
         );
         
         const showAvatar = isLastInGroup && !isOwn;
@@ -597,12 +653,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         <div className="ml-auto flex items-center gap-2">
             {!isGroup && participant && (
                 <>
-                    <Link href={`/call?type=video&userId=${participant.id}`} passHref>
+                    <Link href={`/call?type=video&userId=${participant.id}&conversationId=${currentConversation.id}`} passHref>
                         <Button variant="ghost" size="icon">
                             <Video className="h-5 w-5 text-muted-foreground" />
                         </Button>
                     </Link>
-                    <Link href={`/call?type=audio&userId=${participant.id}`} passHref>
+                    <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${currentConversation.id}`} passHref>
                         <Button variant="ghost" size="icon">
                             <Phone className="h-5 w-5 text-muted-foreground" />
                         </Button>

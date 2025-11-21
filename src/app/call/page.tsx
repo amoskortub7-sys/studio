@@ -18,6 +18,7 @@ export default function CallPage() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const callType = searchParams.get('type') || 'video';
+  const conversationId = searchParams.get('conversationId');
 
   const localVideoRef = React.useRef<HTMLVideoElement>(null);
   const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
@@ -97,7 +98,16 @@ export default function CallPage() {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
     }
-    router.push('/messages');
+    const params = new URLSearchParams();
+    if (conversationId) {
+      params.set('conversationId', conversationId);
+      if (callDuration > 0) {
+        params.set('callEnded', 'true');
+        params.set('callDuration', callDuration.toString());
+        params.set('callType', callType);
+      }
+    }
+    router.push(`/messages?${params.toString()}`);
   };
 
   const toggleMute = () => {
@@ -265,23 +275,23 @@ function LocalVideoPreview({ videoRef, isCameraOff }: LocalVideoPreviewProps) {
 
         setPosition({ x: clampedX, y: clampedY });
 
-    }, [position]);
+    }, []);
 
     const handleDragEnd = React.useCallback(() => {
         isDraggingRef.current = false;
     }, []);
     
     React.useEffect(() => {
-        document.addEventListener('mousemove', handleDragMove);
-        document.addEventListener('touchmove', handleDragMove);
-        document.addEventListener('mouseup', handleDragEnd);
-        document.addEventListener('touchend', handleDragEnd);
+        window.addEventListener('mousemove', handleDragMove);
+        window.addEventListener('touchmove', handleDragMove);
+        window.addEventListener('mouseup', handleDragEnd);
+        window.addEventListener('touchend', handleDragEnd);
 
         return () => {
-            document.removeEventListener('mousemove', handleDragMove);
-            document.removeEventListener('touchmove', handleDragMove);
-            document.removeEventListener('mouseup', handleDragEnd);
-            document.removeEventListener('touchend', handleDragEnd);
+            window.removeEventListener('mousemove', handleDragMove);
+            window.removeEventListener('touchmove', handleDragMove);
+            window.removeEventListener('mouseup', handleDragEnd);
+            window.removeEventListener('touchend', handleDragEnd);
         };
     }, [handleDragMove, handleDragEnd]);
 
