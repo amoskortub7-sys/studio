@@ -29,22 +29,30 @@ export function CommentsSheet({ post, children }: { post: Post; children: React.
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
 
-  const SheetComponent = isMobile ? Sheet : Dialog;
-  const SheetTriggerComponent = isMobile ? SheetTrigger : DialogTrigger;
-  const SheetContentComponent = isMobile ? SheetContent : DialogContent;
-  const SheetHeaderComponent = isMobile ? SheetHeader : DialogHeader;
-  const SheetTitleComponent = isMobile ? SheetTitle : DialogTitle;
+  if (isMobile) {
+    return (
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>{children}</SheetTrigger>
+        <SheetContent side="bottom" className="h-[95vh] flex flex-col p-0">
+          <SheetHeader className="p-4">
+            <SheetTitle>Comments</SheetTitle>
+          </SheetHeader>
+          <CommentSection post={post} />
+        </SheetContent>
+      </Sheet>
+    );
+  }
 
   return (
-    <SheetComponent open={open} onOpenChange={setOpen}>
-      <SheetTriggerComponent asChild>{children}</SheetTriggerComponent>
-      <SheetContentComponent className={isMobile ? "h-[95vh] flex flex-col p-0" : "max-w-lg"}>
-        <SheetHeaderComponent className={isMobile ? "p-4" : ""}>
-          <SheetTitleComponent>Comments</SheetTitleComponent>
-        </SheetHeaderComponent>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Comments</DialogTitle>
+        </DialogHeader>
         <CommentSection post={post} />
-      </SheetContentComponent>
-    </SheetComponent>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -78,7 +86,7 @@ function CommentSection({ post }: { post: Post }) {
   }, [comments])
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col overflow-hidden">
        <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <div className="p-4 space-y-4">
             {comments.map((comment) => (
@@ -130,5 +138,3 @@ function CommentSection({ post }: { post: Post }) {
     </div>
   );
 }
-
-    
