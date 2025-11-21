@@ -2,7 +2,7 @@
 
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
-import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video } from 'lucide-react';
+import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users } from 'lucide-react';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
