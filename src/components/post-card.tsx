@@ -13,7 +13,38 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { Separator } from './ui/separator';
 
+const CONTENT_LENGTH_THRESHOLD = 250;
+
+// A simple utility to parse and render content with links
+const renderContent = (content: string, isExpanded: boolean) => {
+    const textToRender = isExpanded || content.length <= CONTENT_LENGTH_THRESHOLD
+        ? content
+        : `${content.substring(0, CONTENT_LENGTH_THRESHOLD)}...`;
+    
+    const regex = /([#@][\w_]+)/g;
+    const parts = textToRender.split(regex);
+
+    return (
+        <>
+            {parts.map((part, index) => {
+                if (part.match(regex)) {
+                    return (
+                        <a key={index} href="#" className="text-primary hover:underline">
+                            {part}
+                        </a>
+                    );
+                }
+                return part;
+            })}
+        </>
+    );
+};
+
+
 export function PostCard({ post }: { post: Post }) {
+  const [isExpanded, setIsExpanded] = React.useState(false);
+  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
+  
   const isTextOnly = !post.image && !post.video && !post.poll;
   const hasBackground = post.background && post.background !== 'bg-white';
 
@@ -50,7 +81,17 @@ export function PostCard({ post }: { post: Post }) {
             <p className="relative text-center text-2xl font-bold text-white">{post.content}</p>
           </div>
         ) : (
-          <p className="mb-4">{post.content}</p>
+          <p className="mb-4 whitespace-pre-wrap">
+            {renderContent(post.content, isExpanded)}
+            {isLongPost && (
+                <button 
+                    onClick={() => setIsExpanded(!isExpanded)} 
+                    className="text-primary font-semibold ml-1 hover:underline"
+                >
+                    {isExpanded ? 'See less' : 'See more'}
+                </button>
+            )}
+          </p>
         )}
 
         {!hasBackground && post.video && (
@@ -74,7 +115,7 @@ export function PostCard({ post }: { post: Post }) {
         )}
 
         {!hasBackground && post.poll && (
-            <PollDisplay poll={post.poll} />
+            <PollDisplay poll={post.poll} postId={post.id} />
         )}
       </CardContent>
 
@@ -102,14 +143,14 @@ export function PostCard({ post }: { post: Post }) {
   );
 }
 
-function PollDisplay({ poll }: { poll: Poll }) {
+function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
   const [selectedOption, setSelectedOption] = React.useState<string | null>(null);
   const [voted, setVoted] = React.useState(false);
   const totalVotes = poll.totalVotes + (voted ? 1 : 0);
 
   const handleVote = () => {
     setVoted(true);
-  }
+  };
 
   const handleOptionChange = (value: string) => {
     setSelectedOption(value);
@@ -125,8 +166,8 @@ function PollDisplay({ poll }: { poll: Poll }) {
       >
         {poll.options.map((option, index) => {
           const isSelected = selectedOption === option.text;
-          const voteCount = option.votes + (isSelected && voted && !poll.options.find(o => o.text === selectedOption) ? 1 : 0);
-          const percentage = voted ? Math.round((voteCount / totalVotes) * 100) : 0;
+          const voteCount = option.votes + (voted && isSelected ? 1 : 0); // Simplified logic for demonstration
+          const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
           
           return (
             <div key={index}>
@@ -137,8 +178,8 @@ function PollDisplay({ poll }: { poll: Poll }) {
                 </div>
               ) : (
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value={option.text} id={`poll-option-${index}`} />
-                  <Label htmlFor={`poll-option-${index}`} className="flex-1 cursor-pointer">{option.text}</Label>
+                  <RadioGroupItem value={option.text} id={`poll-option-${postId}-${index}`} />
+                  <Label htmlFor={`poll-option-${postId}-${index}`} className="flex-1 cursor-pointer">{option.text}</Label>
                 </div>
               )}
               {voted && (
@@ -162,7 +203,7 @@ function PollDisplay({ poll }: { poll: Poll }) {
         </Button>
       )}
        {voted && (
-        <Button variant="outline" onClick={() => setSelectedOption(null)} className="mt-3 w-full" >
+        <Button variant="outline" onClick={() => setVoted(false)} className="mt-3 w-full" >
           Change Vote
         </Button>
       )}
