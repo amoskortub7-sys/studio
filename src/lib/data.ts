@@ -121,12 +121,18 @@ export type Post = {
   isPinned?: boolean;
 };
 
+export type MessageReaction = {
+  userId: string;
+  emoji: string;
+};
+
 export type Message = {
   id: string;
   sender: User;
   content: string;
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
+  reactions: MessageReaction[];
 };
 
 export type Conversation = {
@@ -155,7 +161,7 @@ type NewPlaylistFeedItem = {
 export type MusicFeedItem = NewAlbumFeedItem | NewPlaylistFeedItem;
 
 
-export const mockUsers: User[] = [
+export let mockUsers: User[] = [
   {
     id: 'user-1',
     name: 'Alex Doe',
@@ -404,7 +410,7 @@ export const mockStories: Story[] = [
   },
 ];
 
-export const mockPosts: Post[] = [
+export let mockPosts: Post[] = [
     {
     id: 'post-intro',
     author: mockUsers[4],
@@ -513,23 +519,23 @@ const twoDaysAgo = new Date(now);
 twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
 const messagesUser2: Message[] = [
-    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(yesterday.setHours(10, 0)), status: 'read' },
-    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read' },
-    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read' },
-    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(yesterday.setHours(10, 2)), status: 'delivered' },
+    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(yesterday.setHours(10, 0)), status: 'read', reactions: [{userId: 'user-1', emoji: '❤️'}] },
+    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read', reactions: [] },
+    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read', reactions: [] },
+    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(yesterday.setHours(10, 2)), status: 'delivered', reactions: [] },
 ];
 
 const messagesUser3: Message[] = [
-    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(twoDaysAgo.setHours(14, 30)), status: 'read' },
-    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(twoDaysAgo.setHours(15, 0)), status: 'read' },
+    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(twoDaysAgo.setHours(14, 30)), status: 'read', reactions: [] },
+    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(twoDaysAgo.setHours(15, 0)), status: 'read', reactions: [] },
 ];
 
 const messagesUser4: Message[] = [
-    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(twoDaysAgo.setHours(9, 0)), status: 'read' },
+    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(twoDaysAgo.setHours(9, 0)), status: 'read', reactions: [] },
 ];
 
 
-export const mockConversations: Conversation[] = [
+export let mockConversations: Conversation[] = [
     { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2, unreadCount: 1 },
     { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3, unreadCount: 0 },
     { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4, unreadCount: 0 },

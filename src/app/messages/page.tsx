@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Phone, Send, Video, Search, MessageSquarePlus, Check, CheckCheck, X } from 'lucide-react';
+import { Phone, Send, Video, Search, MessageSquarePlus, Check, CheckCheck, X, Heart } from 'lucide-react';
 import { mockConversations, mockUsers } from '@/lib/data';
 import type { Conversation, Message, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { AnimatePresence, motion } from 'framer-motion';
 
 export default function MessagesPage() {
   const router = useRouter();
@@ -179,7 +180,8 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
             sender: currentUser,
             content: newMessage,
             timestamp: new Date(),
-            status: 'sent'
+            status: 'sent',
+            reactions: [],
         };
         setMessages([...messages, message]);
         setNewMessage('');
@@ -195,6 +197,30 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
            setIsTyping(false);
         }, 2000);
     }
+    
+    const handleReaction = (messageId: string, emoji: string) => {
+      setMessages(prevMessages => 
+        prevMessages.map(msg => {
+          if (msg.id === messageId) {
+            const existingReactionIndex = msg.reactions.findIndex(r => r.userId === currentUser.id);
+            if (existingReactionIndex > -1) {
+              // User is changing their reaction
+              const newReactions = [...msg.reactions];
+              if (newReactions[existingReactionIndex].emoji === emoji) {
+                // Toggling off the same reaction
+                return { ...msg, reactions: newReactions.filter((_, i) => i !== existingReactionIndex) };
+              }
+              newReactions[existingReactionIndex].emoji = emoji;
+              return { ...msg, reactions: newReactions };
+            } else {
+              // New reaction
+              return { ...msg, reactions: [...msg.reactions, { userId: currentUser.id, emoji }] };
+            }
+          }
+          return msg;
+        })
+      );
+    };
 
     React.useEffect(() => {
         if (scrollAreaRef.current) {
@@ -211,12 +237,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || format(nextMessage.timestamp, 'p') !== format(msg.timestamp, 'p');
 
         const bubbleClasses = cn(
-            'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm relative',
+            'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm relative group',
             isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
-            isFirstInGroup && (isOwn ? 'rounded-tr-lg' : 'rounded-tl-lg'),
-            isLastInGroup && (isOwn ? 'rounded-br-lg' : 'rounded-bl-lg'),
-            !isFirstInGroup && (isOwn ? 'rounded-tr-sm' : 'rounded-tl-sm'),
-            !isLastInGroup && (isOwn ? 'rounded-br-sm' : 'rounded-bl-sm'),
+            isFirstInGroup && (isOwn ? 'rounded-tr-lg' : 'rounded-bl-lg'),
+            isLastInGroup && (isOwn ? 'rounded-br-sm' : 'rounded-tl-sm'),
+            !isFirstInGroup && (isOwn ? 'rounded-tr-sm rounded-br-sm' : 'rounded-tl-sm rounded-bl-sm'),
+            !isLastInGroup && 'rounded-b-sm'
         );
         
         const showAvatar = isLastInGroup && !isOwn;
@@ -224,8 +250,31 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         return (
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
                 {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className="w-8"/> }
-                <div className={bubbleClasses}>
-                    <p>{msg.content}</p>
+                <div className="flex flex-col items-end">
+                    <div className={bubbleClasses}>
+                        <p>{msg.content}</p>
+                         <AnimatePresence>
+                            {!isOwn && (
+                                <motion.div 
+                                    initial={{ opacity: 0, scale: 0.5, y: 10 }}
+                                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                                    exit={{ opacity: 0, scale: 0.5, y: 10 }}
+                                    className="absolute -top-3 -right-3 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                    <button onClick={() => handleReaction(msg.id, '❤️')} className="bg-card rounded-full p-1 shadow-md hover:scale-110 transition-transform">
+                                        <Heart className="h-4 w-4 text-muted-foreground" />
+                                    </button>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                    {msg.reactions && msg.reactions.length > 0 && (
+                        <div className="flex gap-1 bg-card border rounded-full px-2 py-0.5 -mt-2 z-10 shadow-sm">
+                            {msg.reactions.map((r, i) => (
+                                <span key={i} className="text-xs">{r.emoji}</span>
+                            ))}
+                        </div>
+                    )}
                     {isLastInGroup && (
                         <div className="flex items-center gap-1 justify-end mt-1">
                             <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
@@ -255,12 +304,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
             <p className="text-xs text-muted-foreground">{isTyping ? 'typing...' : conversation.participant.isOnline ? 'Online' : 'Offline'}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/call?type=video" passHref>
+          <Link href={`/call?type=video&userId=${conversation.participant.id}`} passHref>
             <Button variant="ghost" size="icon">
               <Video className="h-5 w-5 text-muted-foreground" />
             </Button>
           </Link>
-          <Link href="/call?type=audio" passHref>
+          <Link href={`/call?type=audio&userId=${conversation.participant.id}`} passHref>
             <Button variant="ghost" size="icon">
               <Phone className="h-5 w-5 text-muted-foreground" />
             </Button>
