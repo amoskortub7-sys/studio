@@ -11,6 +11,7 @@ import {
   Rss,
   Library,
   ArrowLeft,
+  UploadCloud,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ import { useMusicPlayer } from './music/music-player-provider';
 const musicNavItems = [
   { href: '/music/discover', label: 'Discover', icon: Compass },
   { href: '/music/charts', label: 'Charts', icon: BarChart2 },
-  { href: '/music/search', label: 'Search', icon: Search },
+  { href: '/music/upload', label: 'Upload', icon: UploadCloud },
   { href: '/music/feed', label: 'Feed', icon: Rss },
   { href: '/music/library', label: 'My Library', icon: Library },
 ];
@@ -37,8 +38,13 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
           <ArrowLeft className="h-6 w-6" />
         </Button>
         <h1 className="text-xl font-bold">Music</h1>
-        {/* Placeholder for future context actions like search or cast */}
-        <div className="ml-auto" />
+        <div className="ml-auto flex items-center gap-2">
+            <Link href="/music/search">
+                <Button variant="ghost" size="icon">
+                    <Search className="h-6 w-6" />
+                </Button>
+            </Link>
+        </div>
       </header>
 
       <main className="flex-1 overflow-y-auto pb-36">{children}</main>
