@@ -3,15 +3,22 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { User, mockSuggestions, mockFollowers, mockFriends, mockUsers } from '@/lib/data';
+import { User, mockSuggestions, mockFollowers, mockFriends, mockUsers, mockConversations } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
+import { Search, MessageCircle, ChevronDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export default function FriendsPage() {
   const { toast } = useToast();
@@ -103,6 +110,7 @@ interface UserListCardProps {
 
 function UserListCard({ users, actionType, onAction, title, description, friendsList }: UserListCardProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
+  const router = useRouter();
 
   const filteredUsers = users.filter(
     (user) =>
@@ -110,25 +118,44 @@ function UserListCard({ users, actionType, onAction, title, description, friends
       user.username.toLowerCase().includes(searchQuery.toLowerCase())
   );
   
+  const handleMessage = (user: User) => {
+    const conversation = mockConversations.find(c => c.participant.id === user.id);
+    if (conversation) {
+      router.push(`/messages?conversationId=${conversation.id}`);
+    }
+  };
+
   const getButton = (type: UserListCardProps['actionType'], user: User) => {
+    if (type === 'unfollow') {
+      return (
+        <div className="flex items-center gap-2">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline">Friends <ChevronDown className="h-4 w-4 ml-1"/></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => onAction(user)}>Unfollow</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Button size="sm" variant="ghost" className="px-2" onClick={() => handleMessage(user)}>
+                <MessageCircle className="h-5 w-5 text-muted-foreground" />
+            </Button>
+        </div>
+      );
+    }
+    
     // For followers tab, check if they are also in the friends list
     if (type === 'follow_back') {
       const isFriend = friendsList.some(friend => friend.id === user.id);
       if (isFriend) {
-          // This user has been followed back and is now a friend, so show "Following"
-          return <Button size="sm" variant="outline" onClick={() => onAction(user)}>Following</Button>;
+          // This user has been followed back and is now a friend, so render the 'friends' state buttons
+          return getButton('unfollow', user);
       }
       return <Button size="sm" onClick={() => onAction(user)}>Follow Back</Button>;
     }
 
-    switch (type) {
-      case 'follow':
-        return <Button size="sm" onClick={() => onAction(user)}>Follow</Button>;
-      case 'unfollow':
-        return <Button size="sm" variant="outline" onClick={() => onAction(user)}>Following</Button>;
-      default:
-        return null;
-    }
+    // Default 'follow' button
+    return <Button size="sm" onClick={() => onAction(user)}>Follow</Button>;
   }
 
   return (
