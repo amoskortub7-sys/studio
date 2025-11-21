@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -24,10 +25,12 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from '@/components/image-lightbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { UserListDialog } from '@/components/user-list-dialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 
 export default function ProfilePage() {
@@ -218,12 +221,12 @@ export default function ProfilePage() {
                 />
                  {isCurrentUserProfile && (
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
+                    <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
                       <Button variant="outline" className="bg-black/50 border-white/50 text-white hover:bg-black/70 hover:text-white">
                         <Camera className="mr-2 h-4 w-4" />
                         Edit Cover Photo
                       </Button>
-                    </EditProfileDialog>
+                    </EditProfileWrapper>
                   </div>
                 )}
               </div>
@@ -233,11 +236,11 @@ export default function ProfilePage() {
                 <div className="absolute -top-16 group">
                    <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
                    {isCurrentUserProfile && (
-                     <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
+                     <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
                         <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
                             <Camera className="h-8 w-8 text-white" />
                         </div>
-                     </EditProfileDialog>
+                     </EditProfileWrapper>
                    )}
                 </div>
 
@@ -265,12 +268,12 @@ export default function ProfilePage() {
                 {/* Actions */}
                 <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
                   {isCurrentUserProfile ? (
-                    <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
+                    <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
                       <Button size="lg" className="flex-1">
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit Profile
                       </Button>
-                    </EditProfileDialog>
+                    </EditProfileWrapper>
                   ) : (
                     <>
                       <Button size="lg" className="flex-1" variant={isFollowing ? 'secondary' : 'default'} onClick={handleFollowToggle}>
@@ -455,7 +458,44 @@ function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHi
   )
 }
 
-function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
+function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
+    const isMobile = useIsMobile();
+    const [isOpen, setIsOpen] = React.useState(false);
+    
+    const handleSaveAndClose = (data: Partial<User>) => {
+        onProfileUpdate(data);
+        setIsOpen(false);
+    }
+    
+    if (isMobile) {
+        return (
+            <Sheet open={isOpen} onOpenChange={setIsOpen}>
+                <SheetTrigger asChild>{children}</SheetTrigger>
+                <SheetContent side="bottom" className="h-[95vh] flex flex-col p-0">
+                    <SheetHeader className="p-4 flex-row items-center justify-between">
+                         <SheetTitle>Edit Profile</SheetTitle>
+                         <SheetClose />
+                    </SheetHeader>
+                    <EditProfileForm user={user} onProfileUpdate={handleSaveAndClose} />
+                </SheetContent>
+            </Sheet>
+        );
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Edit Profile</DialogTitle>
+                </DialogHeader>
+                <EditProfileForm user={user} onProfileUpdate={handleSaveAndClose} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdate: (data: Partial<User>) => void }) {
   const { toast } = useToast();
   const [formData, setFormData] = React.useState({
     name: user.name,
@@ -511,13 +551,8 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
   };
   
   return (
-    <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Edit Profile</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <ScrollArea className="flex-1">
+        <form onSubmit={handleSubmit} className="space-y-4 p-4">
           {/* Image Previews */}
           <div className="space-y-4">
             <div>
@@ -568,12 +603,9 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
             <Label htmlFor="website">Website</Label>
             <Input id="website" name="website" value={formData.website} onChange={handleInputChange} />
           </div>
-          <DialogClose asChild>
-            <Button type="submit">Save Changes</Button>
-          </DialogClose>
+          <Button type="submit" className="w-full">Save Changes</Button>
         </form>
-      </DialogContent>
-    </Dialog>
+    </ScrollArea>
   )
 }
 
