@@ -27,7 +27,7 @@ import {
     Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, parseDurationToSeconds } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
@@ -157,6 +157,9 @@ export default function CreateVideoPage() {
     if (selectedSong && audioRef.current) {
       audioRef.current.src = selectedSong.src;
       audioRef.current.load();
+      setDuration(parseDurationToSeconds(selectedSong.duration));
+    } else {
+        setDuration(15);
     }
   }, [selectedSong]);
 
@@ -166,7 +169,7 @@ export default function CreateVideoPage() {
       setElapsedTime(0);
       mediaRecorderRef.current.start();
       setRecordingStatus('recording');
-      if (audioRef.current) {
+      if (audioRef.current && selectedSong) {
         audioRef.current.currentTime = 0;
         audioRef.current.play();
       }
@@ -177,7 +180,7 @@ export default function CreateVideoPage() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         mediaRecorderRef.current.stop();
         setRecordingStatus('recorded');
-        if (audioRef.current) {
+        if (audioRef.current && selectedSong) {
           audioRef.current.pause();
           audioRef.current.currentTime = 0;
         }
@@ -188,7 +191,7 @@ export default function CreateVideoPage() {
     setRecordingStatus('idle');
     setElapsedTime(0);
     setRecordedBlob(null);
-    if (audioRef.current) {
+    if (audioRef.current && selectedSong) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
@@ -329,7 +332,7 @@ export default function CreateVideoPage() {
         onChange={handleFileSelect}
       />
       {/* Hidden audio element for playback */}
-      <audio ref={audioRef} loop />
+      <audio ref={audioRef} />
 
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
@@ -392,13 +395,21 @@ export default function CreateVideoPage() {
       {/* Footer */}
       <footer className="w-full p-4 z-10 flex flex-col items-center gap-4">
         { !isAiEffectActive && (
-        <div className="flex items-center gap-4 text-sm font-medium">
-          {[15, 60, 180].map(d => (
-            <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400', 'disabled:opacity-50')} disabled={recordingStatus !== 'idle'}>
-              {d}s
-            </button>
-          ))}
-        </div>
+          <>
+            {selectedSong ? (
+                 <div className="text-center text-sm font-medium text-white bg-black/30 px-3 py-1 rounded-full">
+                    Max duration: {duration}s
+                 </div>
+            ) : (
+                <div className="flex items-center gap-4 text-sm font-medium">
+                  {[15, 60, 180].map(d => (
+                    <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400', 'disabled:opacity-50')} disabled={recordingStatus !== 'idle'}>
+                      {d}s
+                    </button>
+                  ))}
+                </div>
+            )}
+          </>
         )}
 
         <div className="w-full flex items-center justify-center gap-4">
