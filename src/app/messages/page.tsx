@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
@@ -243,8 +244,8 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 
     const fullPreview = `${prefix}${content}`;
     const words = fullPreview.split(' ');
-    if (words.length > 8) {
-      return words.slice(0, 8).join(' ') + '...';
+    if (words.length > 5) {
+      return words.slice(0, 5).join(' ') + '...';
     }
     return fullPreview;
   };
@@ -712,7 +713,7 @@ function GroupMembersDialog({ conversation, children }: { conversation: Conversa
                                 <div className="text-left">
                                     <Link href={`/profile/${user.username}`} className="font-semibold hover:underline">{user.name}</Link>
                                     <p className="text-sm text-gray-400">@{user.username}</p>
-                                </div>
+                                 </div>
                             </div>
                         ))}
                     </div>
