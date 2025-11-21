@@ -22,6 +22,7 @@ export default function CreateVideoPage() {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const videoInputRef = React.useRef<HTMLInputElement>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
 
   const [hasCameraPermission, setHasCameraPermission] = React.useState(true);
   const [recordingStatus, setRecordingStatus] = React.useState<'idle' | 'recording' | 'recorded'>('idle');
@@ -32,29 +33,30 @@ export default function CreateVideoPage() {
   const [recordedChunks, setRecordedChunks] = React.useState<Blob[]>([]);
 
 
+  // Cleanup stream on component unmount
   React.useEffect(() => {
-    // Stop any existing stream when component unmounts
     return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
       }
     };
   }, []);
 
+  // Get and set up camera stream
   React.useEffect(() => {
-    const getCameraPermission = async () => {
-      // Stop previous stream before getting a new one
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
+    const getCameraStream = async () => {
+      // Stop previous stream
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
       }
+      setIsFlashOn(false); // Reset flash state on camera switch
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ 
             video: { facingMode: facingMode }, 
             audio: true 
         });
+        streamRef.current = stream;
         setHasCameraPermission(true);
 
         if (videoRef.current) {
@@ -79,12 +81,12 @@ export default function CreateVideoPage() {
       }
     };
 
-    getCameraPermission();
+    getCameraStream();
     
   }, [facingMode, toast]);
   
    React.useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: NodeJS.Timeout | undefined;
     if (recordingStatus === 'recording') {
       const startTime = Date.now();
       timer = setInterval(() => {
@@ -159,42 +161,30 @@ export default function CreateVideoPage() {
     setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
   }
 
-  const handleToggleFlash = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        const videoTrack = stream.getVideoTracks()[0];
+  const handleToggleFlash = async () => {
+    if (streamRef.current) {
+        const videoTrack = streamRef.current.getVideoTracks()[0];
         if (videoTrack) {
-            try {
-                const capabilities = videoTrack.getCapabilities();
-                // @ts-ignore
-                if (capabilities.torch) {
+            const capabilities = videoTrack.getCapabilities();
+            // @ts-ignore
+            if (capabilities.torch) {
+                try {
                     // @ts-ignore
-                    videoTrack.applyConstraints({
-                        // @ts-ignore
-                        advanced: [{ torch: !isFlashOn }]
-                    }).then(() => {
-                        setIsFlashOn(!isFlashOn);
-                    }).catch(e => {
-                        console.error('Failed to toggle flash:', e);
-                        toast({
-                            variant: 'destructive',
-                            title: 'Flash Error',
-                            description: 'Could not toggle the flash.'
-                        });
-                    });
-                } else {
-                     toast({
+                    await videoTrack.applyConstraints({ advanced: [{ torch: !isFlashOn }] });
+                    setIsFlashOn(!isFlashOn);
+                } catch (e) {
+                    console.error('Failed to toggle flash:', e);
+                    toast({
                         variant: 'destructive',
-                        title: 'Flash Unavailable',
-                        description: 'Flash is not available on this device.'
+                        title: 'Flash Error',
+                        description: 'Could not toggle the flash.'
                     });
                 }
-            } catch (error) {
-                console.error("Error toggling flash:", error)
+            } else {
                  toast({
                     variant: 'destructive',
-                    title: 'Flash Error',
-                    description: 'An error occurred while trying to use the flash.'
+                    title: 'Flash Unavailable',
+                    description: 'Flash is not available on this device or camera.'
                 });
             }
         }
@@ -228,7 +218,7 @@ export default function CreateVideoPage() {
       <div className="relative flex-1 flex items-center justify-center">
         <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
          { !hasCameraPermission && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
                 <Alert variant="destructive" className="max-w-sm">
                     <AlertTitle>Camera Access Required</AlertTitle>
                     <AlertDescription>
@@ -247,7 +237,7 @@ export default function CreateVideoPage() {
 
       {/* Right Sidebar Controls */}
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
-            <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} />
+            <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} disabled={recordingStatus !== 'idle'} />
             <IconButton icon={isFlashOn ? Zap : ZapOff} label="Flash" onClick={handleToggleFlash} />
             <IconButton icon={Sparkles} label="Effects" />
        </aside>
@@ -289,8 +279,8 @@ export default function CreateVideoPage() {
 
 function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, label: string } & React.ComponentProps<'button'>) {
   return (
-    <button className="flex flex-col items-center gap-1 text-xs" {...props}>
-      <Icon className="h-7 w-7" />
+    <button className="flex flex-col items-center gap-1 text-xs text-white/90 disabled:opacity-50" {...props}>
+      <Icon className="h-7 w-7 drop-shadow-md" />
       <span>{label}</span>
     </button>
   )
