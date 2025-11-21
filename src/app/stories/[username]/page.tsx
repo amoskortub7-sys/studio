@@ -5,9 +5,9 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import { X, ChevronLeft, ChevronRight, Send } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Send, Eye } from 'lucide-react';
 import { mockStories, mockUsers } from '@/lib/data';
-import type { Story, StoryPage } from '@/lib/data';
+import type { Story, StoryPage, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
@@ -15,12 +15,15 @@ import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function StoryViewerPage() {
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
   const username = params.username as string;
+  const currentUser = mockUsers[0];
 
   const storyIndex = mockStories.findIndex((s) => s.user.username === username);
 
@@ -31,8 +34,17 @@ export default function StoryViewerPage() {
   const [direction, setDirection] = React.useState(0); // 0 = none, 1 = next, -1 = prev
   const [reply, setReply] = React.useState('');
   const [reactions, setReactions] = React.useState<{ id: number, emoji: string }[]>([]);
+  
+  const reactionClickCountRef = React.useRef(0);
+  const reactionClickTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
 
   const currentPage = currentStory?.pages[currentPageIndex];
+  const isOwner = currentStory?.user.id === currentUser.id;
+  
+  // Fake view count for simulation
+  const viewCount = React.useMemo(() => Math.floor(Math.random() * (currentStory?.user.followers || 0)), [currentStory]);
+
 
   // Effect for auto-advancing stories
   React.useEffect(() => {
@@ -125,15 +137,30 @@ export default function StoryViewerPage() {
   }
 
   const handleReaction = (emoji: string) => {
-    const newReaction = { id: Date.now(), emoji };
-    setReactions(prev => [...prev, newReaction]);
-    setTimeout(() => {
-      setReactions(prev => prev.filter(r => r.id !== newReaction.id));
-    }, 2000); // Remove reaction after animation
-     toast({
-      title: `Reacted with ${emoji}`,
-    });
-  }
+    if (reactionClickTimerRef.current) {
+        clearTimeout(reactionClickTimerRef.current);
+    }
+    
+    reactionClickCountRef.current += 1;
+    
+    // Animate up to 5 emojis
+    if (reactionClickCountRef.current <= 5) {
+        const newReaction = { id: Date.now(), emoji };
+        setReactions(prev => [...prev, newReaction]);
+        setTimeout(() => {
+          setReactions(prev => prev.filter(r => r.id !== newReaction.id));
+        }, 2000);
+    }
+
+    reactionClickTimerRef.current = setTimeout(() => {
+        const count = reactionClickCountRef.current;
+        toast({
+            title: `Reacted with ${emoji}${count > 1 ? ` x${count}`: ''}`,
+        });
+        reactionClickCountRef.current = 0; // Reset after burst
+    }, 500); // 500ms window for multi-clicks
+  };
+
 
   if (!currentStory || !currentPage) {
     React.useEffect(() => {
@@ -214,11 +241,14 @@ export default function StoryViewerPage() {
           <motion.div
             key={reaction.id}
             initial={{ y: 0, x: '-50%', opacity: 1, scale: 0.5 }}
-            animate={{ y: -200, opacity: 0, scale: 2 }}
+            animate={{ y: -200, opacity: 0, scale: 2 + Math.random() }}
             exit={{ opacity: 0 }}
             transition={{ duration: 2, ease: "easeOut" }}
             className="absolute bottom-20 left-1/2 text-5xl"
-            style={{ textShadow: '0 0 10px rgba(0,0,0,0.5)' }}
+            style={{
+                textShadow: '0 0 10px rgba(0,0,0,0.5)',
+                transform: `translateX(calc(-50% + ${Math.random() * 60 - 30}px))`,
+            }}
           >
             {reaction.emoji}
           </motion.div>
@@ -257,19 +287,28 @@ export default function StoryViewerPage() {
 
         {/* Footer */}
         <div className="mt-auto flex items-center gap-2" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-           <form onSubmit={handleReply} className="flex-1 flex items-center gap-2">
-             <Input 
-                placeholder={`Reply to ${currentStory.user.name}...`}
-                className="bg-black/50 border-white/50 rounded-full text-white placeholder:text-gray-300"
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-             />
-             {reply && (
-                <Button type="submit" variant="ghost" size="icon" className="text-white">
-                    <Send />
-                </Button>
-             )}
-           </form>
+            {isOwner ? (
+                <ViewersDialog viewers={mockUsers.slice(1, 5)} count={viewCount}>
+                    <button className="flex items-center gap-2 text-sm font-semibold">
+                        <Eye className="w-5 h-5"/>
+                        <span>{viewCount}</span>
+                    </button>
+                </ViewersDialog>
+            ) : (
+               <form onSubmit={handleReply} className="flex-1 flex items-center gap-2">
+                 <Input 
+                    placeholder={`Reply to ${currentStory.user.name}...`}
+                    className="bg-black/50 border-white/50 rounded-full text-white placeholder:text-gray-300"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                 />
+                 {reply && (
+                    <Button type="submit" variant="ghost" size="icon" className="text-white">
+                        <Send />
+                    </Button>
+                 )}
+               </form>
+            )}
            {['❤️', '😂', '🔥', '😮'].map(emoji => (
              <button key={emoji} onClick={() => handleReaction(emoji)} className="text-2xl hover:scale-125 transition-transform">
                {emoji}
@@ -286,4 +325,34 @@ export default function StoryViewerPage() {
   );
 }
 
-    
+
+function ViewersDialog({ viewers, count, children }: { viewers: User[], count: number, children: React.ReactNode }) {
+    if (count === 0) return null;
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-md bg-black/80 border-gray-700 text-white">
+                <DialogHeader>
+                    <DialogTitle>{count} Views</DialogTitle>
+                </DialogHeader>
+                 <ScrollArea className="h-96">
+                    <div className="flex flex-col gap-4 p-4">
+                        {viewers.map(user => (
+                            <div key={user.id} className="flex items-center gap-4">
+                                <Link href={`/profile/${user.username}`}>
+                                    <UserAvatar user={user} />
+                                </Link>
+                                <div className="flex-1">
+                                    <Link href={`/profile/${user.username}`} className="hover:underline">
+                                        <p className="font-semibold">{user.name}</p>
+                                    </Link>
+                                    <p className="text-sm text-gray-400">@{user.username}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    )
+}
