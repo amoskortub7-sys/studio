@@ -79,32 +79,43 @@ export default function MessagesPage() {
     const conversationId = searchParams.get('conversationId');
     const callDuration = searchParams.get('callDuration');
     const callType = searchParams.get('callType');
-
+    
     if (callEnded === 'true' && conversationId && callDuration) {
       const convoToUpdate = conversations.find(c => c.id === conversationId);
       if (convoToUpdate) {
         const durationFormatted = formatTime(parseInt(callDuration, 10));
-        const callMessage: Message = {
-            id: `msg-call-${Date.now()}`,
-            sender: currentUser,
-            content: `${callType === 'video' ? 'Video' : 'Audio'} call ended • ${durationFormatted}`,
-            timestamp: new Date(),
-            status: 'read',
-            reactions: [],
-        };
-        const updatedMessages = [...convoToUpdate.messages, callMessage];
-        const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
-        handleUpdateConversation(updatedConvo);
+        const callMessageContent = `${callType === 'video' ? 'Video' : 'Audio'} call ended • ${durationFormatted}`;
+        
+        // Prevent adding duplicate messages
+        const alreadyExists = convoToUpdate.messages.some(m => m.content === callMessageContent);
 
-        // Clean up URL params
+        if (!alreadyExists) {
+            const callMessage: Message = {
+                id: `msg-call-${Date.now()}`,
+                sender: currentUser,
+                content: callMessageContent,
+                timestamp: new Date(),
+                status: 'read',
+                reactions: [],
+            };
+            const updatedMessages = [...convoToUpdate.messages, callMessage];
+            const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
+            
+            // This is a key change: update the state in a safe way
+            setConversations(prevConvos => 
+                prevConvos.map(c => c.id === updatedConvo.id ? updatedConvo : c)
+            );
+        }
+
+        // Clean up URL params to prevent re-triggering
         const newParams = new URLSearchParams(searchParams.toString());
         newParams.delete('callEnded');
         newParams.delete('callDuration');
         newParams.delete('callType');
-        router.replace(`/messages?${newParams.toString()}`);
+        router.replace(`/messages?${newParams.toString()}`, { scroll: false });
       }
     }
-  }, [searchParams, conversations, router]);
+  }, [searchParams, conversations, router, currentUser]);
   
   const getParticipant = (convo: Conversation): User | undefined => {
     if (convo.type === 'direct' && convo.participants) {
