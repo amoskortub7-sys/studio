@@ -251,9 +251,10 @@ export default function CreateVideoPage() {
       <div className="relative flex-1 flex items-center justify-center overflow-hidden">
         <video 
             ref={videoRef} 
-            className={cn("w-full h-full object-cover", {
+            className={cn("w-full h-full object-cover transition-transform duration-300", {
                 'sepia contrast-125 saturate-90': activeEffect === 'Vintage Cam',
                 'grayscale': activeEffect === 'Color Filters',
+                'scale-150': activeEffect === 'Big Head',
             })}
             autoPlay 
             playsInline 
@@ -424,4 +425,3 @@ function RainOverlay() {
     </div>
   );
 }
-
