@@ -11,8 +11,8 @@ import {
     Camera, 
     Check,
     RotateCcw,
-    Flash,
-    FlashOff
+    Zap,
+    ZapOff
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -201,7 +201,7 @@ export default function CreateVideoPage() {
       {/* Right Sidebar Controls */}
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
             <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} />
-            <IconButton icon={isFlashOn ? Flash : FlashOff} label="Flash" onClick={handleToggleFlash} />
+            <IconButton icon={isFlashOn ? Zap : ZapOff} label="Flash" onClick={handleToggleFlash} />
             <IconButton icon={Sparkles} label="Effects" />
        </aside>
 
