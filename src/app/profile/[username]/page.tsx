@@ -8,7 +8,7 @@ import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, Al
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, mockStories, StoryHighlight, User, mockFollowers, mockFriends, mockConversations } from '@/lib/data';
+import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -27,6 +27,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { UserListDialog } from '@/components/user-list-dialog';
+
 
 export default function ProfilePage() {
   const params = useParams();
@@ -59,6 +61,11 @@ export default function ProfilePage() {
   if (!user) {
     notFound();
   }
+  
+  // Mock data for followers/following lists
+  const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, 5);
+  const userFollowing = mockFriends.filter(u => u.id !== user.id).slice(0, 8);
+
 
   const handleFollowToggle = () => {
     if (isFollowing) {
@@ -184,11 +191,18 @@ export default function ProfilePage() {
                     {user.pronouns && (
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
                     )}
-                    <p className="mt-2 text-sm">
-                        <strong>{formatNumber(followersCount)}</strong> followers
-                        <span className="mx-1">·</span>
-                        <strong>{formatNumber(user.following)}</strong> following
-                    </p>
+                    <div className="mt-2 text-sm flex justify-center gap-4">
+                        <UserListDialog title="Followers" users={userFollowers}>
+                            <button className="hover:underline">
+                                <strong>{formatNumber(followersCount)}</strong> followers
+                            </button>
+                        </UserListDialog>
+                        <UserListDialog title="Following" users={userFollowing}>
+                            <button className="hover:underline">
+                                <strong>{formatNumber(user.following)}</strong> following
+                            </button>
+                        </UserListDialog>
+                    </div>
                     <p className="mx-auto mt-2 max-w-prose text-sm text-muted-foreground">{user.bio}</p>
                 </div>
 
