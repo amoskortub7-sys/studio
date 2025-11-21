@@ -104,6 +104,7 @@ export type Comment = {
 
 export type Post = {
   id: string;
+  postType?: 'standard' | 'profile_update' | 'cover_update';
   author: User;
   coAuthors?: User[];
   content: string;
@@ -405,6 +406,7 @@ export const mockPosts: Post[] = [
     comments: [],
     shares: 4,
     createdAt: '1h ago',
+    postType: 'standard',
   },
   {
     id: 'post-1',
@@ -418,6 +420,7 @@ export const mockPosts: Post[] = [
     shares: 8,
     createdAt: '2h ago',
     isPinned: true,
+    postType: 'standard',
     poll: {
       question: 'Which VS Code theme is the best?',
       options: [
@@ -442,6 +445,7 @@ export const mockPosts: Post[] = [
     shares: 23,
     createdAt: '1d ago',
     isPinned: true,
+    postType: 'standard',
   },
    {
     id: 'post-link',
@@ -457,6 +461,7 @@ export const mockPosts: Post[] = [
     comments: [],
     shares: 9,
     createdAt: '2d ago',
+    postType: 'standard',
   },
   {
     id: 'post-3',
@@ -467,6 +472,7 @@ export const mockPosts: Post[] = [
     comments: [],
     shares: 15,
     createdAt: '3d ago',
+    postType: 'standard',
   },
     {
     id: 'post-4',
@@ -477,6 +483,7 @@ export const mockPosts: Post[] = [
     comments: [],
     shares: 11,
     createdAt: '4d ago',
+    postType: 'standard',
   },
     {
     id: 'post-5',
@@ -487,6 +494,7 @@ export const mockPosts: Post[] = [
     comments: [],
     shares: 20,
     createdAt: '5d ago',
+    postType: 'standard',
   }
 ];
 

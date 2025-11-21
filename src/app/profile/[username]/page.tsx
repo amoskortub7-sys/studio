@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -8,7 +9,7 @@ import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, Al
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight, ImagePlaceholder } from '@/lib/data';
+import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight, ImagePlaceholder, Post } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -149,11 +150,47 @@ export default function ProfilePage() {
   };
 
   const handleProfileUpdate = (updatedData: Partial<User> & { avatar?: ImagePlaceholder, coverPhoto?: ImagePlaceholder }) => {
+    if (!user) return;
+  
+    const hasAvatarChanged = updatedData.avatar && updatedData.avatar.imageUrl !== user.avatar.imageUrl;
+    const hasCoverChanged = updatedData.coverPhoto && updatedData.coverPhoto.imageUrl !== user.coverPhoto.imageUrl;
+
     const updatedUser = { ...user, ...updatedData };
     setUser(updatedUser);
+    
     const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
     if (userIndex !== -1) {
         mockUsers[userIndex] = updatedUser;
+    }
+
+    if (hasAvatarChanged && updatedData.avatar) {
+      const newPost: Post = {
+        id: `post-avatar-${Date.now()}`,
+        postType: 'profile_update',
+        author: updatedUser,
+        content: `${updatedUser.name} updated their profile picture.`,
+        images: [updatedData.avatar],
+        likedBy: [],
+        comments: [],
+        shares: 0,
+        createdAt: 'Just now',
+      };
+      mockPosts.unshift(newPost);
+    }
+
+    if (hasCoverChanged && updatedData.coverPhoto) {
+      const newPost: Post = {
+        id: `post-cover-${Date.now()}`,
+        postType: 'cover_update',
+        author: updatedUser,
+        content: `${updatedUser.name} updated their cover photo.`,
+        images: [updatedData.coverPhoto],
+        likedBy: [],
+        comments: [],
+        shares: 0,
+        createdAt: 'Just now',
+      };
+      mockPosts.unshift(newPost);
     }
   }
 
@@ -214,7 +251,7 @@ export default function ProfilePage() {
                     <div className="mt-2 text-sm flex justify-center gap-4">
                         <UserListDialog title="Followers" users={userFollowers}>
                             <button className="hover:underline">
-                                <strong>{formatNumber(followersCount)}</strong> followers
+                                strong>{formatNumber(followersCount)}</strong> followers
                             </button>
                         </UserListDialog>
                         <UserListDialog title="Following" users={userFollowing}>
@@ -429,7 +466,7 @@ interface EditProfileData {
     coverPhoto: ImagePlaceholder;
 }
 
-function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: EditProfileData) => void, children: React.ReactNode }) {
+function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<EditProfileData>) => void, children: React.ReactNode }) {
   const { toast } = useToast();
   const [formData, setFormData] = React.useState({
     name: user.name,
@@ -439,6 +476,8 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
     website: user.website || '',
   });
 
+  const [avatarFile, setAvatarFile] = React.useState<File | null>(null);
+  const [coverFile, setCoverFile] = React.useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = React.useState(user.avatar.imageUrl);
   const [coverPreview, setCoverPreview] = React.useState(user.coverPhoto.imageUrl);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
@@ -456,8 +495,10 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
       reader.onloadend = () => {
         const result = reader.result as string;
         if (type === 'avatar') {
+          setAvatarFile(file);
           setAvatarPreview(result);
         } else {
+          setCoverFile(file);
           setCoverPreview(result);
         }
       };
@@ -467,11 +508,16 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onProfileUpdate({
-        ...formData,
-        avatar: { ...user.avatar, imageUrl: avatarPreview },
-        coverPhoto: { ...user.coverPhoto, imageUrl: coverPreview },
-    });
+
+    const updatedData: Partial<EditProfileData> = { ...formData };
+    if (avatarFile) {
+        updatedData.avatar = { ...user.avatar, imageUrl: avatarPreview };
+    }
+     if (coverFile) {
+        updatedData.coverPhoto = { ...user.coverPhoto, imageUrl: coverPreview };
+    }
+
+    onProfileUpdate(updatedData);
     toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
@@ -541,3 +587,4 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
     </Dialog>
   )
 }
+

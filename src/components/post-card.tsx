@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -86,6 +87,8 @@ export function PostCard({ post }: { post: Post }) {
     setIsLightboxOpen(true);
   };
   const closeLightbox = () => setIsLightboxOpen(false);
+  
+  const postType = post.postType || 'standard';
 
 
   return (
@@ -101,11 +104,53 @@ export function PostCard({ post }: { post: Post }) {
         onLike={handleLike}
         postUrl={postUrl}
       />
-      <Card className={cn(
+       <Card className={cn(
         "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
-        hasBackground && 'border-0 bg-transparent shadow-none'
+        hasBackground && 'border-0 bg-transparent shadow-none',
+        postType !== 'standard' && 'bg-transparent border-0 sm:border-0 sm:bg-card sm:border sm:rounded-xl',
       )}>
-        {hasBackground ? (
+        {postType === 'profile_update' && post.images?.[0] ? (
+            <div className="p-4">
+                <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
+                    <UserAvatar user={post.author} className="h-8 w-8" />
+                    <p>
+                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline">{post.author.name}</Link>
+                        {' '}updated their profile picture.
+                    </p>
+                </div>
+                 <div className="flex justify-center py-4">
+                    <Image
+                        src={post.images[0].imageUrl}
+                        alt="New profile picture"
+                        width={128}
+                        height={128}
+                        className="rounded-full aspect-square object-cover border-4 border-background"
+                        data-ai-hint={post.images[0].imageHint}
+                    />
+                </div>
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
+            </div>
+        ) : postType === 'cover_update' && post.images?.[0] ? (
+             <div className="p-4">
+                <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
+                    <UserAvatar user={post.author} className="h-8 w-8" />
+                    <p>
+                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline">{post.author.name}</Link>
+                        {' '}updated their cover photo.
+                    </p>
+                </div>
+                <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                    <Image
+                        src={post.images[0].imageUrl}
+                        alt="New cover photo"
+                        fill
+                        className="object-cover"
+                        data-ai-hint={post.images[0].imageHint}
+                    />
+                </div>
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
+            </div>
+        ) : hasBackground ? (
             <div
               className={cn(
                   'relative w-full aspect-square flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden',
@@ -241,45 +286,51 @@ export function PostCard({ post }: { post: Post }) {
               )}
             </CardContent>
 
-            <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-              <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
-                <LikesDialog post={post} likeCount={likeCount}>
-                  <button className="flex items-center gap-1">
-                      <div className="p-1 rounded-full bg-primary/90">
-                          <Heart className="h-3 w-3 text-primary-foreground fill-current" />
-                      </div>
-                      <span>{formatNumber(likeCount)}</span>
-                  </button>
-                </LikesDialog>
-                <div className="flex items-center gap-4">
-                    <CommentsSheet post={post}>
-                      <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
-                    </CommentsSheet>
-                    <ShareDialog postUrl={postUrl}>
-                      <button className="hover:underline">{formatNumber(post.shares)} shares</button>
-                    </ShareDialog>
-                </div>
-              </div>
-              <Separator />
-              <div className="grid w-full grid-cols-3 text-muted-foreground">
-                  <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
-                  <CommentsSheet post={post}>
-                    <div role="button" className="w-full">
-                      <ActionButton icon={MessageCircle} label="Comment" />
-                    </div>
-                  </CommentsSheet>
-                  <ShareDialog postUrl={postUrl}>
-                    <div role="button" className="w-full">
-                      <ActionButton icon={Share2} label="Share" />
-                    </div>
-                  </ShareDialog>
-              </div>
-            </CardFooter>
+            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
           </>
         )}
       </Card>
     </>
   );
+}
+
+function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string }) {
+    return (
+        <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
+            <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
+                <LikesDialog post={post} likeCount={likeCount}>
+                    <button className="flex items-center gap-1">
+                        <div className="p-1 rounded-full bg-primary/90">
+                            <Heart className="h-3 w-3 text-primary-foreground fill-current" />
+                        </div>
+                        <span>{formatNumber(likeCount)}</span>
+                    </button>
+                </LikesDialog>
+                <div className="flex items-center gap-4">
+                    <CommentsSheet post={post}>
+                        <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
+                    </CommentsSheet>
+                    <ShareDialog postUrl={postUrl}>
+                        <button className="hover:underline">{formatNumber(post.shares)} shares</button>
+                    </ShareDialog>
+                </div>
+            </div>
+            <Separator />
+            <div className="grid w-full grid-cols-3 text-muted-foreground">
+                <ActionButton icon={Heart} label="Like" onClick={onLike} isLiked={isLiked} />
+                <CommentsSheet post={post}>
+                    <div role="button" className="w-full">
+                        <ActionButton icon={MessageCircle} label="Comment" />
+                    </div>
+                </CommentsSheet>
+                <ShareDialog postUrl={postUrl}>
+                    <div role="button" className="w-full">
+                        <ActionButton icon={Share2} label="Share" />
+                    </div>
+                </ShareDialog>
+            </div>
+        </CardFooter>
+    );
 }
 
 function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onImageClick: (index: number) => void; }) {
