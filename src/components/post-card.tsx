@@ -26,6 +26,7 @@ import { Textarea } from './ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { ScrollArea } from './ui/scroll-area';
 import { ImageLightbox } from './image-lightbox';
+import { Input } from './ui/input';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -72,9 +73,10 @@ export function PostCard({ post }: { post: Post }) {
 
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
+  const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+    navigator.clipboard.writeText(postUrl);
     toast({ title: 'Link copied!' });
   };
   
@@ -85,6 +87,10 @@ export function PostCard({ post }: { post: Post }) {
       setLikeCount(prev => prev + 1);
     }
     setIsLiked(!isLiked);
+  }
+  
+  const handleComment = () => {
+    setIsCommentSectionOpen(!isCommentSectionOpen);
   }
 
   const openLightbox = (images: ImagePlaceholder[], startIndex: number) => {
@@ -102,6 +108,12 @@ export function PostCard({ post }: { post: Post }) {
         images={lightboxImages}
         startIndex={lightboxStartIndex}
         onClose={closeLightbox}
+        likeCount={likeCount}
+        commentCount={post.comments.length}
+        isLiked={isLiked}
+        onLike={handleLike}
+        onComment={handleComment}
+        postUrl={postUrl}
       />
       <Card className={cn(
         "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
@@ -158,24 +170,12 @@ export function PostCard({ post }: { post: Post }) {
                 <Separator className="bg-white/20 my-2"/>
                 <div className="grid w-full grid-cols-3 text-white/90">
                       <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
-                      <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <div role="button" className="w-full">
-                            <ActionButton icon={Share2} label="Share" isBackgroundPost />
-                          </div>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem onClick={handleCopyLink}>
-                            <LinkIcon className="mr-2 h-4 w-4" />
-                            Copy Link
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Send className="mr-2 h-4 w-4" />
-                            Share to Direct Message
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={handleComment} />
+                      <ShareDialog postUrl={postUrl}>
+                        <div role="button" className="w-full">
+                          <ActionButton icon={Share2} label="Share" isBackgroundPost />
+                        </div>
+                      </ShareDialog>
                   </div>
               </footer>
             </div>
@@ -267,24 +267,12 @@ export function PostCard({ post }: { post: Post }) {
               <Separator />
               <div className="grid w-full grid-cols-3 text-muted-foreground">
                   <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
-                  <ActionButton icon={MessageCircle} label="Comment" onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <div role="button" className="w-full">
-                        <ActionButton icon={Share2} label="Share" />
-                      </div>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem onClick={handleCopyLink}>
-                        <LinkIcon className="mr-2 h-4 w-4" />
-                        Copy Link
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Send className="mr-2 h-4 w-4" />
-                        Share to Direct Message
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <ActionButton icon={MessageCircle} label="Comment" onClick={handleComment} />
+                  <ShareDialog postUrl={postUrl}>
+                    <div role="button" className="w-full">
+                      <ActionButton icon={Share2} label="Share" />
+                    </div>
+                  </ShareDialog>
               </div>
             </CardFooter>
           </>
@@ -440,11 +428,11 @@ function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }
       className={cn(
         "w-full",
         isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground",
-        isLiked && (isBackgroundPost ? "text-white font-bold" : "text-primary font-bold")
+        isLiked && (isBackgroundPost ? "text-red-500 font-bold" : "text-primary font-bold")
       )}
       {...props}
     >
-      <Icon className={cn("h-5 w-5", isLiked && "fill-current")} />
+      <Icon className={cn("h-5 w-5", isLiked && (isBackgroundPost ? "text-red-500 fill-current" : "fill-current"))} />
       <span className="ml-2 hidden sm:inline-block">{label}</span>
     </Button>
   );
@@ -573,4 +561,37 @@ function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: num
             </DialogContent>
         </Dialog>
     )
+}
+
+function ShareDialog({ children, postUrl }: { children: React.ReactNode, postUrl: string }) {
+  const { toast } = useToast();
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(postUrl);
+    toast({ title: 'Link copied!' });
+  };
+  
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Share Post</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">Share this post with others.</p>
+          <div className="flex items-center space-x-2">
+            <Input defaultValue={postUrl} readOnly className="flex-1" />
+            <Button onClick={handleCopyLink} size="sm">
+              <LinkIcon className="h-4 w-4 mr-2" /> Copy Link
+            </Button>
+          </div>
+           <Button>
+              <Send className="mr-2 h-4 w-4" />
+              Share to Direct Message
+            </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
