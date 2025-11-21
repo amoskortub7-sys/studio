@@ -252,12 +252,14 @@ export default function CreateVideoPage() {
         <video 
             ref={videoRef} 
             className={cn("w-full h-full object-cover transition-transform duration-300", {
-                'sepia contrast-125 saturate-90': activeEffect === 'Vintage Cam',
-                'grayscale': activeEffect === 'Color Filters',
+                'sepia contrast-125': activeEffect === 'Vintage Cam',
+                'animate-hue-rotate': activeEffect === 'Color Filters',
                 'scale-150': activeEffect === 'Big Head',
+                'animate-skew': activeEffect === 'Wacky Mirror',
             })}
             autoPlay 
             playsInline 
+            muted
         />
         {activeEffect === 'Bling Effect' && <BlingOverlay />}
         {activeEffect === 'Rain Effect' && <RainOverlay />}
