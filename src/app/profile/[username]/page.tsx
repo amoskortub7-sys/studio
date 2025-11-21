@@ -4,20 +4,28 @@
 
 import Image from 'next/image';
 import { useParams, notFound } from 'next/navigation';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, StoryHighlight } from '@/lib/data';
+import { mockPosts, mockUsers, StoryHighlight, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
 import { formatNumber } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ProfilePage() {
   const params = useParams();
+  const { toast } = useToast();
   const username = params.username as string;
 
   const user = mockUsers.find((u) => u.username === username);
@@ -33,8 +41,22 @@ export default function ProfilePage() {
   const videoPosts = userPosts.filter(post => post.video);
   const imagePosts = userPosts.filter(post => post.images && post.images.length > 0);
 
-
   const isCurrentUserProfile = user.id === currentUser.id;
+
+  const handleBlock = () => {
+    toast({
+      title: `Blocked ${user.name}`,
+      description: "You will no longer see their posts or profile.",
+    });
+  };
+
+  const handleReport = () => {
+    toast({
+      title: `Reported ${user.name}`,
+      description: "Thank you for helping keep the community safe.",
+    });
+  };
+
 
   return (
     <div className="bg-background">
@@ -85,9 +107,25 @@ export default function ProfilePage() {
                     </Button>
                   </>
                 )}
-                 <Button size="lg" variant="secondary" className="px-3">
-                    <MoreHorizontal className="h-5 w-5" />
-                </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                       <Button size="lg" variant="secondary" className="px-3">
+                          <MoreHorizontal className="h-5 w-5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        {!isCurrentUserProfile && (
+                        <>
+                            <DropdownMenuItem onSelect={handleBlock}>
+                                <ShieldX className="mr-2 h-4 w-4" /> Block User
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={handleReport}>
+                                <AlertTriangle className="mr-2 h-4 w-4" /> Report User
+                            </DropdownMenuItem>
+                        </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
               {user.highlights && user.highlights.length > 0 && (
@@ -141,6 +179,12 @@ export default function ProfilePage() {
                                 <div className="flex items-center gap-3">
                                     <Rss className="h-5 w-5 text-muted-foreground" />
                                     <span>{user.education}</span>
+                                </div>
+                            )}
+                            {user.homeTown && (
+                                <div className="flex items-center gap-3">
+                                    <Rss className="h-5 w-5 text-muted-foreground" />
+                                    <span>From {user.homeTown}</span>
                                 </div>
                             )}
                             {user.website && (
