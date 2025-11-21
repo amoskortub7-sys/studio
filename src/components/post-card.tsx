@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2 } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
 import type { Post, Poll } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -12,6 +12,14 @@ import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { Separator } from './ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast';
+
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -44,9 +52,15 @@ const renderContent = (content: string, isExpanded: boolean) => {
 export function PostCard({ post }: { post: Post }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
+  const { toast } = useToast();
   
   const isTextOnly = !post.image && !post.video && !post.poll;
   const hasBackground = post.background && post.background !== 'bg-white';
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+    toast({ title: 'Link copied!' });
+  };
 
   return (
     <Card className="rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border">
@@ -136,7 +150,23 @@ export function PostCard({ post }: { post: Post }) {
          <div className="grid w-full grid-cols-3 text-muted-foreground">
             <ActionButton icon={Heart} label="Like" />
             <ActionButton icon={MessageCircle} label="Comment" />
-            <ActionButton icon={Share2} label="Share" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <div>
+                  <ActionButton icon={Share2} label="Share" />
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onClick={handleCopyLink}>
+                  <LinkIcon className="mr-2 h-4 w-4" />
+                  Copy Link
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Send className="mr-2 h-4 w-4" />
+                  Share to Direct Message
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
         </div>
       </CardFooter>
     </Card>
@@ -163,10 +193,11 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
         value={selectedOption || undefined}
         onValueChange={handleOptionChange}
         className="mt-3 space-y-2"
+        disabled={false}
       >
         {poll.options.map((option, index) => {
           const isSelected = selectedOption === option.text;
-          const voteCount = option.votes + (voted && isSelected ? 1 : 0); // Simplified logic for demonstration
+          const voteCount = option.votes + (voted && isSelected ? 1 : 0);
           const percentage = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
           
           return (
