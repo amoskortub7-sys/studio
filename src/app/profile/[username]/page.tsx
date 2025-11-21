@@ -28,8 +28,10 @@ export default function ProfilePage() {
   }
   
   const userPosts = mockPosts.filter((post) => post.author.id === user.id);
-  const pinnedPost = userPosts.find(post => post.isPinned && post.author.id === user.id);
-  const otherPosts = userPosts.filter(post => !post.isPinned || post.author.id !== user.id);
+  const pinnedPost = userPosts.find(post => post.isPinned);
+  const otherPosts = userPosts.filter(post => !post.isPinned);
+  const videoPosts = userPosts.filter(post => post.video);
+  const imagePosts = userPosts.filter(post => post.images && post.images.length > 0);
 
 
   const isCurrentUserProfile = user.id === currentUser.id;
@@ -143,6 +145,35 @@ export default function ProfilePage() {
                             )}
                          </div>
                     </Card>
+                </TabsContent>
+                 <TabsContent value="reels" className="mt-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1">
+                        {videoPosts.map(post => (
+                            <div key={post.id} className="relative aspect-[9/16] bg-black rounded-md overflow-hidden">
+                                <video src={post.video} className="w-full h-full object-cover" muted />
+                                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                            </div>
+                        ))}
+                    </div>
+                     {videoPosts.length === 0 && (
+                        <Card className="flex h-48 items-center justify-center rounded-lg">
+                            <p className="text-muted-foreground">No reels yet.</p>
+                        </Card>
+                    )}
+                </TabsContent>
+                 <TabsContent value="media" className="mt-6">
+                    <div className="grid grid-cols-3 gap-1">
+                       {imagePosts.flatMap(post => post.images?.map(image => (
+                         <div key={image.id} className="relative aspect-square bg-muted rounded-md overflow-hidden">
+                           <Image src={image.imageUrl} alt={image.description} fill className="object-cover" />
+                         </div>
+                       )))}
+                    </div>
+                     {imagePosts.length === 0 && (
+                        <Card className="flex h-48 items-center justify-center rounded-lg">
+                            <p className="text-muted-foreground">No media yet.</p>
+                        </Card>
+                    )}
                 </TabsContent>
               </Tabs>
             </div>
