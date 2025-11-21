@@ -1,0 +1,66 @@
+
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Compass,
+  BarChart2,
+  Search,
+  Rss,
+  Library,
+  ArrowLeft,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+
+const musicNavItems = [
+  { href: '/music/discover', label: 'Discover', icon: Compass },
+  { href: '/music/charts', label: 'Charts', icon: BarChart2 },
+  { href: '/music/search', label: 'Search', icon: Search },
+  { href: '/music/feed', label: 'Feed', icon: Rss },
+  { href: '/music/library', label: 'My Library', icon: Library },
+];
+
+export function MusicShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-background">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-6 w-6" />
+        </Button>
+        <h1 className="text-xl font-bold">Music</h1>
+        {/* Placeholder for future context actions like search or cast */}
+        <div className="ml-auto" />
+      </header>
+
+      <main className="flex-1 overflow-y-auto pb-20">{children}</main>
+
+      <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
+        <div className="grid h-16 grid-cols-5 items-center p-2">
+          {musicNavItems.map((item) => {
+            const isActive = pathname.startsWith(item.href);
+            return (
+              <Link href={item.href} key={item.href}>
+                <Button
+                  variant="ghost"
+                  className={cn(
+                    'flex h-full w-full flex-col items-center justify-center gap-1',
+                    isActive ? 'text-primary' : 'text-muted-foreground'
+                  )}
+                >
+                  <item.icon className="h-6 w-6" />
+                  <span className="text-xs">{item.label}</span>
+                </Button>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

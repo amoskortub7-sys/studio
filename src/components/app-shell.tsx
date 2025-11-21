@@ -12,6 +12,7 @@ import {
   Search,
   Menu,
   Users,
+  Music,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -31,6 +32,7 @@ import {
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
+  { href: '/music', label: 'Music', icon: Music },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/friends', label: 'Friends', icon: Users },
 ];
@@ -38,6 +40,7 @@ const desktopNavItems = [
 
 const mobileNavItems = [
   { href: '/', label: 'Home', icon: Home },
+  { href: '/music', label: 'Music', icon: Music },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/friends', label: 'Friends', icon: Users },
 ];
@@ -49,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview'];
+  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/music'];
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
@@ -122,8 +125,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <nav className="fixed top-14 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
-          <div className="grid h-14 grid-cols-4 items-center p-2">
+        <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
+          <div className="grid h-16 grid-cols-5 items-center p-2">
             {mobileNavItems.map((item) => {
               const isActive = pathname === item.href;
               return (
@@ -131,16 +134,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Button
                       variant="ghost"
                       className={cn(
-                        'flex-1 gap-1 w-full',
+                        'flex-1 flex-col h-full w-full',
                         isActive ? 'text-primary' : 'text-muted-foreground'
                       )}
                     >
                       <item.icon className="h-6 w-6" />
+                      <span className="text-xs">{item.label}</span>
                     </Button>
                 </Link>
               )
             })}
-             <div className="flex justify-center">
+             <div className="flex justify-center flex-col items-center gap-1 text-muted-foreground h-full">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button>
@@ -156,11 +160,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuItem>Log out</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                 <span className="text-xs">Profile</span>
               </div>
           </div>
         </nav>
 
-        <main className="pt-28 pb-4">{children}</main>
+        <main className="pt-14 pb-20">{children}</main>
       </div>
     );
   }
@@ -220,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType; }) {
   const pathname = usePathname();
-  const isActive = pathname === href;
+  const isActive = pathname.startsWith(href);
 
   return (
     <Link href={href}>
