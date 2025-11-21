@@ -143,24 +143,29 @@ export default function CreateVideoPage() {
       <footer className="w-full p-4 z-10 flex flex-col items-center gap-4">
         <div className="flex items-center gap-4 text-sm font-medium">
           {[15, 60, 180].map(d => (
-            <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400')}>
+            <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400', 'disabled:opacity-50')} disabled={recordingStatus !== 'idle'}>
               {d}s
             </button>
           ))}
         </div>
 
-        <div className="w-full flex items-center justify-center gap-8">
-            <div className="w-20" />
-            <button onClick={handleRecord} className="relative h-20 w-20 rounded-full bg-primary flex items-center justify-center ring-4 ring-white">
+        <div className="w-full flex items-center justify-center gap-4">
+            <div className="w-24 flex justify-center">
+              {recordingStatus === 'recorded' && (
+                <Button variant="ghost" size="lg" onClick={handleRetake}>Retake</Button>
+              )}
+            </div>
+            <button onClick={handleRecord} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
                 {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
                 {recordingStatus === 'recorded' && <div className="h-12 w-12 flex items-center justify-center rounded-full bg-white text-primary"><Check /></div>}
             </button>
-             <div className="w-20 flex justify-center">
+             <div className="w-24 flex justify-center">
               {recordingStatus === 'idle' && (
                 <Button variant="ghost">Upload</Button>
               )}
               {recordingStatus === 'recorded' && (
-                <Button onClick={handlePost} size="lg" className="rounded-full">Next</Button>
+                <Button onClick={handlePost} size="lg" className="rounded-lg">Next</Button>
               )}
             </div>
         </div>
@@ -178,3 +183,5 @@ function IconButton({ icon: Icon, label }: { icon: React.ElementType, label: str
     </button>
   )
 }
+
+    
