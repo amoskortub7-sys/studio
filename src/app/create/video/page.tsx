@@ -8,7 +8,6 @@ import {
     Music, 
     ChevronDown, 
     Sparkles, 
-    Timer, 
     Camera, 
     Check,
     RotateCcw
@@ -26,11 +25,31 @@ export default function CreateVideoPage() {
   const [recordingStatus, setRecordingStatus] = React.useState<'idle' | 'recording' | 'recorded'>('idle');
   const [duration, setDuration] = React.useState(15);
   const [elapsedTime, setElapsedTime] = React.useState(0);
+  const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
+
+  React.useEffect(() => {
+    // Stop any existing stream when component unmounts
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     const getCameraPermission = async () => {
+      // Stop previous stream before getting a new one
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: facingMode }, 
+            audio: true 
+        });
         setHasCameraPermission(true);
 
         if (videoRef.current) {
@@ -49,13 +68,7 @@ export default function CreateVideoPage() {
 
     getCameraPermission();
     
-    return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
-    };
-  }, [toast]);
+  }, [facingMode, toast]);
   
    React.useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -103,6 +116,10 @@ export default function CreateVideoPage() {
     const seconds = (totalSeconds % 60).toString().padStart(2, '0');
     return `${minutes}:${seconds}`;
   }
+  
+  const handleFlipCamera = () => {
+    setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
+  }
 
 
   return (
@@ -141,9 +158,8 @@ export default function CreateVideoPage() {
 
       {/* Right Sidebar Controls */}
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
-            <IconButton icon={RotateCcw} label="Flip" />
+            <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} />
             <IconButton icon={Sparkles} label="Effects" />
-            <IconButton icon={Timer} label="Timer" />
        </aside>
 
       {/* Footer */}
@@ -182,11 +198,12 @@ export default function CreateVideoPage() {
 }
 
 
-function IconButton({ icon: Icon, label }: { icon: React.ElementType, label: string }) {
+function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, label: string } & React.ComponentProps<'button'>) {
   return (
-    <button className="flex flex-col items-center gap-1 text-xs">
+    <button className="flex flex-col items-center gap-1 text-xs" {...props}>
       <Icon className="h-7 w-7" />
       <span>{label}</span>
     </button>
   )
 }
+
