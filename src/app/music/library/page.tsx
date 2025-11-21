@@ -1,16 +1,145 @@
 
+
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { Play, Download } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
+import {
+  allMockSongs,
+  mockPlaylists,
+  mockAlbums,
+  mockArtists,
+  mockUsers,
+  mockFriends,
+  mockSavedPlaylists,
+  mockSavedAlbums,
+  mockDownloadedSongIds,
+  Song,
+} from '@/lib/data';
+import { useMusicPlayer } from '@/components/music/music-player-provider';
+import { PlaylistCard } from '@/components/music/playlist-card';
+import { AlbumCard } from '@/components/music/album-card';
+import { SongListItem } from '@/components/music/song-list-item';
+import { UserAvatar } from '@/components/user-avatar';
 
 export default function LibraryPage() {
+  const { playSong, likedSongs } = useMusicPlayer();
+  const currentUser = mockUsers[0];
+
+  const userPlaylists = mockPlaylists.filter(
+    (p) => p.createdBy === currentUser.id || mockSavedPlaylists.includes(p.id)
+  );
+
+  const likedSongsList = React.useMemo(() => {
+    return allMockSongs.filter((song) => likedSongs.has(song.id));
+  }, [likedSongs]);
+  
+  const savedAlbumsList = mockAlbums.filter(album => mockSavedAlbums.includes(album.id));
+
+  const followedArtists = mockFriends
+    .map(friend => mockUsers.find(u => u.id === friend.id))
+    .filter(user => user?.role === 'artist');
+
+  const downloadedSongs = allMockSongs.filter(song => mockDownloadedSongIds.includes(song.id));
+
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
       <PageHeader
         title="My Library"
         description="Your playlists, liked songs, followed artists, and downloads."
       />
-      <div className="flex h-96 items-center justify-center rounded-lg border-2 border-dashed">
-        <p className="text-muted-foreground">Library content coming soon...</p>
-      </div>
+      <Tabs defaultValue="playlists" className="w-full">
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="playlists">Playlists</TabsTrigger>
+          <TabsTrigger value="songs">Liked</TabsTrigger>
+          <TabsTrigger value="albums">Albums</TabsTrigger>
+          <TabsTrigger value="artists">Artists</TabsTrigger>
+          <TabsTrigger value="downloads">Downloads</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="playlists" className="mt-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {userPlaylists.map((playlist) => (
+              <PlaylistCard key={playlist.id} playlist={playlist} className="aspect-[4/3]"/>
+            ))}
+            {userPlaylists.length === 0 && <EmptyState message="You haven't created or saved any playlists yet." />}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="songs" className="mt-6">
+          <SongListWithPlay songList={likedSongsList} playlistTitle="Liked Songs" />
+        </TabsContent>
+
+        <TabsContent value="albums" className="mt-6">
+           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {savedAlbumsList.map((album) => (
+              <AlbumCard key={album.id} album={album} className="w-full" width={250} height={250}/>
+            ))}
+             {savedAlbumsList.length === 0 && <EmptyState message="You haven't saved any albums yet." />}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="artists" className="mt-6">
+          <div className="flex flex-col gap-1 pr-4">
+            {followedArtists.map((artist) => artist && (
+              <Link href={`/profile/${artist.username}`} key={artist.id}>
+                <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent">
+                  <UserAvatar user={artist} className="w-12 h-12 shrink-0"/>
+                  <p className="font-semibold truncate">{artist.name}</p>
+                </div>
+              </Link>
+            ))}
+             {followedArtists.length === 0 && <EmptyState message="You haven't followed any artists yet." />}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="downloads" className="mt-6">
+            <SongListWithPlay songList={downloadedSongs} playlistTitle="Downloaded Songs" />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
+
+
+function SongListWithPlay({ songList, playlistTitle }: { songList: Song[], playlistTitle: string }) {
+  const { playSong } = useMusicPlayer();
+
+  const handlePlay = () => {
+    if (songList.length > 0) {
+      playSong(songList[0], songList);
+    }
+  };
+
+  if (songList.length === 0) {
+    return <EmptyState message={`You don't have any ${playlistTitle.toLowerCase()} yet.`} />;
+  }
+
+  return (
+    <div>
+        <Button onClick={handlePlay} className="mb-6 gap-2">
+            <Play className="h-5 w-5" /> Play
+        </Button>
+        <div className="flex flex-col">
+            {songList.map((song, index) => (
+                <SongListItem key={song.id} song={song} playlist={songList} index={index} />
+            ))}
+        </div>
+    </div>
+  )
+}
+
+function EmptyState({ message }: { message: string }) {
+    return (
+        <div className="col-span-full flex h-48 items-center justify-center rounded-lg border-2 border-dashed">
+            <p className="text-muted-foreground text-center">{message}</p>
+        </div>
+    );
+}
+
+    

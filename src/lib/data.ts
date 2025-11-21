@@ -53,11 +53,11 @@ export type Album = {
 };
 
 export type Playlist = {
-  id: string;
+  id:string;
   title: string;
   description: string;
   cover: ImagePlaceholder;
-  createdBy: string;
+  createdBy: string; // User ID
   songs: Song[];
 };
 
@@ -245,10 +245,11 @@ export const mockUsers: User[] = [
 ];
 
 export const mockArtists: Artist[] = [
-  { id: 'artist-1', name: 'Stardust Echoes', avatar: getImage('profile1'), monthlyListeners: 1500000 },
-  { id: 'artist-2', name: 'Neon Bloom', avatar: getImage('profile2'), monthlyListeners: 3200000 },
-  { id: 'artist-3', name: 'Solaris', avatar: getImage('profile3'), monthlyListeners: 850000 },
-  { id: 'artist-4', name: 'Midnight Passenger', avatar: getImage('profile4'), monthlyListeners: 5200000 },
+  { id: 'user-1', name: 'Alex Doe', avatar: getImage('profile1'), monthlyListeners: 1500000 },
+  { id: 'user-2', name: 'Jane Smith', avatar: getImage('profile2'), monthlyListeners: 3200000 },
+  { id: 'user-3', name: 'Chris Lee', avatar: getImage('profile3'), monthlyListeners: 850000 },
+  { id: 'user-4', name: 'Mia Wong', avatar: getImage('profile4'), monthlyListeners: 5200000 },
+  { id: 'user-5', name: 'Leo Garcia', avatar: getImage('profile5'), monthlyListeners: 780000 },
 ];
 
 const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
@@ -291,7 +292,7 @@ export const mockPlaylists: Playlist[] = [
         title: 'Chill Vibes', 
         description: 'Your favorite tracks to relax and unwind.', 
         cover: getImage('playlist-1'), 
-        createdBy: 'VIMore',
+        createdBy: 'user-2', // Jane Smith
         songs: allMockSongs.slice(0, 15).sort(() => 0.5 - Math.random()) // 15 random songs
     },
     { 
@@ -299,7 +300,7 @@ export const mockPlaylists: Playlist[] = [
         title: 'Workout Bangers', 
         description: 'High-energy tracks to power your workout.', 
         cover: getImage('playlist-2'), 
-        createdBy: 'VIMore',
+        createdBy: 'user-1', // Alex Doe
         songs: allMockSongs.slice(15, 30).sort(() => 0.5 - Math.random())
     },
     { 
@@ -307,7 +308,7 @@ export const mockPlaylists: Playlist[] = [
         title: 'Lofi Beats', 
         description: 'Instrumental beats for study, work, or focus.', 
         cover: getImage('playlist-3'), 
-        createdBy: 'VIMore',
+        createdBy: 'user-4', // Mia Wong
         songs: allMockSongs.slice(30, 45).sort(() => 0.5 - Math.random())
     },
 ];
@@ -511,7 +512,16 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
 
-// Mock data for the Friends page
+// --- My Library Mock Data ---
+// This simulates data that would be stored per user in a real database.
+// We are simulating for the current user, Alex Doe (user-1).
+
+export const mockSavedPlaylists: string[] = ['playlist-1', 'playlist-3'];
+export const mockSavedAlbums: string[] = ['album-2', 'album-4'];
+export const mockDownloadedSongIds: string[] = [allMockSongs[5].id, allMockSongs[10].id, allMockSongs[15].id];
+
+
+// --- Friends Page Mock Data ---
 // For the current user (user-1, Alex Doe)
 
 // People Alex may know (not following, not followers)
