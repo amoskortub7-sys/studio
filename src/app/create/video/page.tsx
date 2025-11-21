@@ -23,12 +23,16 @@ export default function CreateVideoPage() {
   const router = useRouter();
   const { toast } = useToast();
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+
   const [hasCameraPermission, setHasCameraPermission] = React.useState(true);
   const [recordingStatus, setRecordingStatus] = React.useState<'idle' | 'recording' | 'recorded'>('idle');
   const [duration, setDuration] = React.useState(15);
   const [elapsedTime, setElapsedTime] = React.useState(0);
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
   const [isFlashOn, setIsFlashOn] = React.useState(false);
+  const [recordedChunks, setRecordedChunks] = React.useState<Blob[]>([]);
+
 
   React.useEffect(() => {
     // Stop any existing stream when component unmounts
@@ -58,6 +62,14 @@ export default function CreateVideoPage() {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
+
+        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+                setRecordedChunks((prev) => [...prev, event.data]);
+            }
+        };
+
       } catch (error) {
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
@@ -82,35 +94,48 @@ export default function CreateVideoPage() {
         setElapsedTime(currentElapsedTime);
 
         if (currentElapsedTime >= duration * 1000) {
-          setElapsedTime(duration * 1000);
-          setRecordingStatus('recorded');
-          clearInterval(timer);
+          handleStopRecording();
         }
       }, 100);
     }
     return () => clearInterval(timer);
   }, [recordingStatus, duration]);
 
-  const handleRecord = () => {
-    if (recordingStatus === 'idle') {
+  const handleStartRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive') {
+      setRecordedChunks([]);
       setElapsedTime(0);
+      mediaRecorderRef.current.start();
       setRecordingStatus('recording');
-    } else if (recordingStatus === 'recording') {
-      setRecordingStatus('recorded');
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+        setRecordingStatus('recorded');
     }
   };
   
   const handleRetake = () => {
     setRecordingStatus('idle');
     setElapsedTime(0);
+    setRecordedChunks([]);
   }
   
-  const handlePost = () => {
-    toast({
-        title: "Video ready to post!",
-        description: "Your video has been attached and is ready for posting."
-    });
-    router.back();
+  const handleNext = () => {
+    if (recordedChunks.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "No video recorded",
+            description: "Please record a video before proceeding."
+        });
+        return;
+    }
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    sessionStorage.setItem('video-preview', url);
+    router.push('/create/preview');
   }
 
   const formatTime = (ms: number) => {
@@ -221,17 +246,16 @@ export default function CreateVideoPage() {
                 <Button variant="ghost" size="lg" onClick={handleRetake}>Retake</Button>
               )}
             </div>
-            <button onClick={handleRecord} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+            <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
                 {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
                 {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
-                {recordingStatus === 'recorded' && <div className="h-12 w-12 flex items-center justify-center rounded-full bg-white text-primary"><Check /></div>}
             </button>
              <div className="w-24 flex justify-center">
               {recordingStatus === 'idle' && (
                 <Button variant="ghost">Upload</Button>
               )}
               {recordingStatus === 'recorded' && (
-                <Button onClick={handlePost} size="lg" className="rounded-lg">Next</Button>
+                <Button onClick={handleNext} size="icon" className="h-14 w-14 rounded-full bg-primary"><Check /></Button>
               )}
             </div>
         </div>
