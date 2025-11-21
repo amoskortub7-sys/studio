@@ -134,6 +134,7 @@ export const mockPosts: Post[] = [
     comments: 12,
     shares: 8,
     createdAt: '2h ago',
+    video: 'https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     poll: {
       question: 'Which VS Code theme is the best?',
       options: [

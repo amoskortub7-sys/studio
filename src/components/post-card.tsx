@@ -28,6 +28,12 @@ export function PostCard({ post }: { post: Post }) {
       <CardContent className="p-3 pt-0">
         <p className="mb-3">{post.content}</p>
 
+        {post.video && (
+             <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
+                <video src={post.video} className="w-full h-full object-cover" controls playsInline />
+            </div>
+        )}
+
         {post.image && (
             <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg border">
             <Image
