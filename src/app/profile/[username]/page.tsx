@@ -1,18 +1,20 @@
 
+
 'use client';
 
 import Image from 'next/image';
 import { useParams, notFound } from 'next/navigation';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers } from '@/lib/data';
+import { mockPosts, mockUsers, StoryHighlight } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
 import { formatNumber } from '@/lib/utils';
 import { cn } from '@/lib/utils';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
 export default function ProfilePage() {
   const params = useParams();
@@ -26,6 +28,9 @@ export default function ProfilePage() {
   }
   
   const userPosts = mockPosts.filter((post) => post.author.id === user.id);
+  const pinnedPost = userPosts.find(post => post.isPinned && post.author.id === user.id);
+  const otherPosts = userPosts.filter(post => !post.isPinned || post.author.id !== user.id);
+
 
   const isCurrentUserProfile = user.id === currentUser.id;
 
@@ -33,7 +38,7 @@ export default function ProfilePage() {
     <div className="bg-background">
       <div className="container mx-auto max-w-4xl">
         {/* Profile Header */}
-        <Card className="rounded-none border-0 shadow-none">
+        <Card className="rounded-none border-0 shadow-none sm:border-x sm:rounded-b-lg">
           <CardContent className="p-0">
             {/* Cover Photo */}
             <div className="relative h-48 w-full sm:h-72">
@@ -82,6 +87,13 @@ export default function ProfilePage() {
                     <MoreHorizontal className="h-5 w-5" />
                 </Button>
               </div>
+
+              {user.highlights && user.highlights.length > 0 && (
+                <>
+                  <Separator className="mt-6 mb-4" />
+                  <StoryHighlights highlights={user.highlights} />
+                </>
+              )}
               
               <Separator className="mt-6 mb-4" />
               
@@ -95,7 +107,15 @@ export default function ProfilePage() {
                 </TabsList>
                 <TabsContent value="posts" className="mt-6">
                    <div className="space-y-6">
-                        {userPosts.map((post) => (
+                        {pinnedPost && (
+                          <div>
+                            <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2">
+                              <Pin className="w-4 h-4" /> Pinned Post
+                            </p>
+                            <PostCard post={pinnedPost} />
+                          </div>
+                        )}
+                        {otherPosts.map((post) => (
                             <PostCard key={post.id} post={post} />
                         ))}
                         {userPosts.length === 0 && (
@@ -131,4 +151,33 @@ export default function ProfilePage() {
       </div>
     </div>
   );
+}
+
+
+function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
+  return (
+    <div>
+        <h2 className="font-bold text-lg">Story Highlights</h2>
+        <p className="text-sm text-muted-foreground mb-4">Keep your favorite stories on your profile</p>
+        <ScrollArea className="w-full whitespace-nowrap">
+            <div className="flex gap-4 pb-4">
+                {highlights.map(highlight => (
+                    <div key={highlight.id} className="flex flex-col items-center gap-2 text-center w-20 shrink-0">
+                        <button className="h-20 w-20 rounded-full border-2 border-border overflow-hidden flex items-center justify-center">
+                            <Image
+                                src={highlight.cover.imageUrl}
+                                alt={highlight.title}
+                                width={80}
+                                height={80}
+                                className="object-cover w-full h-full"
+                            />
+                        </button>
+                        <p className="text-sm font-medium truncate w-full">{highlight.title}</p>
+                    </div>
+                ))}
+            </div>
+            <ScrollBar orientation="horizontal" />
+        </ScrollArea>
+    </div>
+  )
 }

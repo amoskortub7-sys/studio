@@ -19,6 +19,14 @@ export type User = {
   relationshipStatus?: string;
   followers: number;
   following: number;
+  highlights?: StoryHighlight[];
+};
+
+export type StoryHighlight = {
+  id: string;
+  title: string;
+  cover: ImagePlaceholder;
+  pages: StoryPage[];
 };
 
 export type StoryPage = {
@@ -69,6 +77,7 @@ export type Post = {
   comments: Comment[];
   shares: number;
   createdAt: string;
+  isPinned?: boolean;
 };
 
 export type Message = {
@@ -99,6 +108,10 @@ export const mockUsers: User[] = [
     relationshipStatus: 'In a relationship',
     followers: 1200,
     following: 340,
+    highlights: [
+        { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
+        { id: 'h2', title: 'Portraits', cover: getImage('profile2'), pages: [] },
+    ]
   },
   {
     id: 'user-2',
@@ -129,6 +142,10 @@ export const mockUsers: User[] = [
     relationshipStatus: 'Married',
     followers: 18000,
     following: 6100,
+    highlights: [
+        { id: 'h3', title: 'Food', cover: getImage('post2'), pages: [] },
+        { id: 'h4', title: 'Recipes', cover: getImage('story3-1'), pages: [] },
+    ]
   },
   {
     id: 'user-4',
@@ -214,6 +231,7 @@ export const mockPosts: Post[] = [
     ],
     shares: 8,
     createdAt: '2h ago',
+    isPinned: true,
     poll: {
       question: 'Which VS Code theme is the best?',
       options: [
@@ -237,6 +255,7 @@ export const mockPosts: Post[] = [
     ],
     shares: 23,
     createdAt: '1d ago',
+    isPinned: true,
   },
    {
     id: 'post-link',

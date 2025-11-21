@@ -1,10 +1,11 @@
 
+
 'use client';
 
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send, Pin } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, Comment, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -174,7 +175,10 @@ export function PostCard({ post }: { post: Post }) {
                     )}
                   </p>
               </Link>
-              <p className="text-xs text-muted-foreground">{post.createdAt}</p>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <p>{post.createdAt}</p>
+                {post.isPinned && <Pin className="w-3 h-3" />}
+              </div>
             </div>
              <DropdownMenu>
               <DropdownMenuTrigger asChild>
