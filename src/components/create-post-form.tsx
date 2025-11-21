@@ -19,6 +19,9 @@ import {
   Plus,
   Video,
   ChevronDown,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,6 +71,27 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
   const [poll, setPoll] = React.useState<Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null>(null);
 
+  React.useEffect(() => {
+    if (!content.trim()) {
+      setIsSafe(null);
+      setIsChecking(false);
+      return;
+    }
+
+    setIsChecking(true);
+    const handler = setTimeout(() => {
+      // Simulate API call for content safety check
+      const randomSafe = Math.random() > 0.2; // 80% chance of being safe
+      setIsSafe(randomSafe);
+      setIsChecking(false);
+    }, 1000);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [content]);
+
+
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -107,6 +131,14 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() && !imagePreview && !taggedUsers.length && !location && !poll) return;
+     if (isSafe === false) {
+      toast({
+        variant: 'destructive',
+        title: 'Cannot post content',
+        description: 'Your post may violate community guidelines.',
+      });
+      return;
+    }
 
     let title = 'Post created!';
     let description = `Your post is now live for: ${audience.label}`;
@@ -193,6 +225,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
       {isSheet ? (
         <>
           <div className="px-4">
+             <SafetyCheckStatus isChecking={isChecking} isSafe={isSafe} />
             <div className="flex items-center text-xs text-muted-foreground">
               <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                 {content.length} / 280
@@ -244,6 +277,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
             </div>
             <div className="flex items-center gap-2 ml-auto">
+              <SafetyCheckStatus isChecking={isChecking} isSafe={isSafe} />
               <div className="flex items-center text-xs text-muted-foreground">
                 <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                   {content.length} / 280
@@ -283,6 +317,37 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
       </CardContent>
     </Card>
   );
+}
+
+function SafetyCheckStatus({ isChecking, isSafe }: { isChecking: boolean, isSafe: boolean | null }) {
+    if (isChecking) {
+        return (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Checking...</span>
+            </div>
+        )
+    }
+
+    if (isSafe === true) {
+        return (
+            <div className="flex items-center gap-2 text-xs text-green-600">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Looks good!</span>
+            </div>
+        )
+    }
+    
+    if (isSafe === false) {
+        return (
+            <div className="flex items-center gap-2 text-xs text-yellow-600">
+                <AlertTriangle className="h-4 w-4" />
+                <span>May violate guidelines</span>
+            </div>
+        )
+    }
+
+    return null;
 }
 
 function PostMetadata({ a_taggedUsers, a_location, a_feeling, a_scheduledAt, isInline }: { a_taggedUsers: User[], a_location: string, a_feeling: {emoji: string, label: string} | null, a_scheduledAt?: Date | null, isInline?: boolean }) {
@@ -506,7 +571,7 @@ function SchedulePostButton({ children, setScheduledAt }: { children: React.Reac
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                 {minutes.map(m => <SelectItem key={m} value={m.toString()}>{m.toString().padStart(2, '0-')}</SelectItem>)}
+                 {minutes.map(m => <SelectItem key={m} value={m.toString()}>{m.toString().padStart(2, '0')}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -619,7 +684,5 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-    
 
     
