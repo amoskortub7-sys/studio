@@ -7,12 +7,45 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { User, mockSuggestions, mockFollowers, mockFriends } from '@/lib/data';
+import { User, mockSuggestions, mockFollowers, mockFriends, mockUsers } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function FriendsPage() {
+  const { toast } = useToast();
+  const currentUser = mockUsers[0];
+
+  const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions);
+  const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
+  const [friends, setFriends] = React.useState<User[]>(mockFriends);
+
+  const handleFollow = (userToFollow: User) => {
+    // Move from suggestions to friends (simulating following)
+    setSuggestions(prev => prev.filter(u => u.id !== userToFollow.id));
+    setFriends(prev => [userToFollow, ...prev]);
+    toast({ title: `You are now following ${userToFollow.name}` });
+  };
+
+  const handleFollowBack = (userToFollow: User) => {
+    // Move from followers to friends
+    setFollowers(prev => prev.filter(u => u.id !== userToFollow.id));
+    setFriends(prev => [userToFollow, ...prev]);
+    toast({ title: `You followed back ${userToFollow.name}. You are now friends.` });
+  };
+  
+  const handleUnfollow = (userToUnfollow: User) => {
+    // Move from friends to suggestions (simulating unfollowing)
+    setFriends(prev => prev.filter(u => u.id !== userToUnfollow.id));
+    // In a real app, this logic would be more complex (e.g., they might become a follower if they followed you)
+    // For this simulation, we'll just move them back to suggestions.
+    if (!followers.some(f => f.id === userToUnfollow.id)) {
+        setSuggestions(prev => [userToUnfollow, ...prev]);
+    }
+    toast({ title: `You unfollowed ${userToUnfollow.name}` });
+  };
+
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
       <header className="mb-6">
@@ -26,26 +59,32 @@ export default function FriendsPage() {
         </TabsList>
         <TabsContent value="suggestions" className="mt-6">
           <UserListCard
-            users={mockSuggestions}
+            users={suggestions}
             actionType="follow"
+            onAction={handleFollow}
             title="Suggestions"
             description="People you might know."
+            friendsList={friends}
           />
         </TabsContent>
         <TabsContent value="followers" className="mt-6">
           <UserListCard
-            users={mockFollowers}
+            users={followers}
             actionType="follow_back"
+            onAction={handleFollowBack}
             title="Followers"
             description="Users who are following you."
+            friendsList={friends}
           />
         </TabsContent>
         <TabsContent value="friends" className="mt-6">
           <UserListCard
-            users={mockFriends}
+            users={friends}
             actionType="unfollow"
+            onAction={handleUnfollow}
             title="Friends"
-            description="People you follow and who follow you back."
+            description="People you follow."
+            friendsList={friends}
           />
         </TabsContent>
       </Tabs>
@@ -56,11 +95,13 @@ export default function FriendsPage() {
 interface UserListCardProps {
   users: User[];
   actionType: 'follow' | 'unfollow' | 'follow_back';
+  onAction: (user: User) => void;
   title: string;
   description: string;
+  friendsList: User[];
 }
 
-function UserListCard({ users, actionType, title, description }: UserListCardProps) {
+function UserListCard({ users, actionType, onAction, title, description, friendsList }: UserListCardProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
 
   const filteredUsers = users.filter(
@@ -70,19 +111,21 @@ function UserListCard({ users, actionType, title, description }: UserListCardPro
   );
   
   const getButton = (type: UserListCardProps['actionType'], user: User) => {
-    // For followers tab, some might already be followed back (and are friends)
+    // For followers tab, check if they are also in the friends list
     if (type === 'follow_back') {
-      const isFollowing = mockFriends.some(friend => friend.id === user.id);
-      return isFollowing
-        ? <Button size="sm" variant="outline">Following</Button>
-        : <Button size="sm">Follow Back</Button>;
+      const isFriend = friendsList.some(friend => friend.id === user.id);
+      if (isFriend) {
+          // This user has been followed back and is now a friend, so show "Following"
+          return <Button size="sm" variant="outline" onClick={() => onAction(user)}>Following</Button>;
+      }
+      return <Button size="sm" onClick={() => onAction(user)}>Follow Back</Button>;
     }
 
     switch (type) {
       case 'follow':
-        return <Button size="sm">Follow</Button>;
+        return <Button size="sm" onClick={() => onAction(user)}>Follow</Button>;
       case 'unfollow':
-        return <Button size="sm" variant="outline">Following</Button>;
+        return <Button size="sm" variant="outline" onClick={() => onAction(user)}>Following</Button>;
       default:
         return null;
     }
