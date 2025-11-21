@@ -22,7 +22,7 @@ export default function VideoPreviewPage() {
       // If no video is found, go back to create page
       router.replace('/create/video');
     }
-    // Clean up session storage
+    // Clean up session storage when the component unmounts
     return () => {
       sessionStorage.removeItem('video-preview');
     }
