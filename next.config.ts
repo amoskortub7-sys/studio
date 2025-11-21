@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     // This is to allow cross-origin requests from the development environment.
-    allowedDevOrigins: ['**'],
   },
   images: {
     remotePatterns: [
@@ -33,6 +32,9 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
+  },
+  devIndicators: {
+    buildActivity: false,
   },
 };
 
