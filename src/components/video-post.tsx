@@ -1,0 +1,198 @@
+
+'use client';
+
+import * as React from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { 
+    Play, 
+    Pause, 
+    Heart, 
+    MessageCircle, 
+    Share2, 
+    Music,
+    MoreHorizontal
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+import type { Post } from '@/lib/data';
+import { cn, formatNumber } from '@/lib/utils';
+import { UserAvatar } from './user-avatar';
+import { Button } from './ui/button';
+import { CommentsSheet } from './comments-sheet';
+import { ShareDialog } from './share-dialog';
+import { LikesDialog } from './likes-dialog';
+
+const CONTENT_LENGTH_THRESHOLD = 100;
+
+export function VideoPost({ post }: { post: Post }) {
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [showControls, setShowControls] = React.useState(false);
+  const [isLiked, setIsLiked] = React.useState(false);
+  const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
+  const [isExpanded, setIsExpanded] = React.useState(false);
+  
+  const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
+
+  const observer = React.useRef<IntersectionObserver>();
+
+  React.useEffect(() => {
+    observer.current = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            videoRef.current?.play();
+            setIsPlaying(true);
+          } else {
+            videoRef.current?.pause();
+            setIsPlaying(false);
+          }
+        });
+      },
+      { threshold: 0.5 } // Play when 50% of the video is visible
+    );
+
+    if (videoRef.current) {
+      observer.current.observe(videoRef.current);
+    }
+
+    return () => {
+      if (videoRef.current) {
+        observer.current?.unobserve(videoRef.current);
+      }
+    };
+  }, []);
+
+  const handleVideoTap = () => {
+    if (isPlaying) {
+      videoRef.current?.pause();
+    } else {
+      videoRef.current?.play();
+    }
+    setIsPlaying(!isPlaying);
+    setShowControls(true);
+    setTimeout(() => setShowControls(false), 800);
+  };
+  
+  const handleLike = () => {
+    setLikeCount(prev => isLiked ? prev - 1 : prev + 1);
+    setIsLiked(!isLiked);
+  };
+  
+  const renderContent = (content: string) => {
+    const isLongPost = content.length > CONTENT_LENGTH_THRESHOLD;
+    const textToRender = isExpanded || !isLongPost
+        ? content
+        : `${content.substring(0, CONTENT_LENGTH_THRESHOLD)}...`;
+    
+    const regex = /([#@][\w_]+)/g;
+    const parts = textToRender.split(regex);
+
+    return (
+        <p className="text-sm text-white drop-shadow-sm">
+            {parts.map((part, index) => {
+                if (part.match(regex)) {
+                    const isHashtag = part.startsWith('#');
+                    const url = isHashtag ? `/search?q=${part.substring(1)}` : `/profile/${part.substring(1)}`;
+                    return (
+                        <Link key={index} href={url} className="font-bold hover:underline">
+                            {part}
+                        </Link>
+                    );
+                }
+                return part;
+            })}
+             {isLongPost && (
+                <button 
+                    onClick={() => setIsExpanded(!isExpanded)} 
+                    className="font-bold ml-1"
+                >
+                    {isExpanded ? 'less' : 'more'}
+                </button>
+            )}
+        </p>
+    );
+};
+
+  return (
+    <div className="relative h-full w-full bg-black flex items-center justify-center" onClick={handleVideoTap}>
+      <video
+        ref={videoRef}
+        src={post.video}
+        loop
+        playsInline
+        className="w-full h-full object-contain"
+      />
+
+      <AnimatePresence>
+        {showControls && (
+          <motion.div
+            initial={{ opacity: 0, scale: 1.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.5 }}
+            transition={{ duration: 0.2 }}
+            className="absolute"
+          >
+            {isPlaying ? (
+              <Play className="h-20 w-20 text-white/50" />
+            ) : (
+              <Pause className="h-20 w-20 text-white/50" />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div 
+        className="absolute bottom-0 left-0 right-0 z-10 text-white p-4 bg-gradient-to-t from-black/50 to-transparent"
+        onClick={(e) => e.stopPropagation()} // Prevent video tap when interacting with UI
+      >
+        <div className="flex justify-between items-end">
+            {/* Left side: user info & caption */}
+            <div className="flex-1 space-y-2 pr-12">
+                <Link href={`/profile/${post.author.username}`} className="flex items-center gap-3">
+                    <UserAvatar user={post.author} className="h-12 w-12 border-2 border-white" />
+                    <div>
+                        <p className="font-bold text-lg">{post.author.name}</p>
+                        <p className="text-sm text-white/90">@{post.author.username}</p>
+                    </div>
+                </Link>
+                {renderContent(post.content)}
+                <div className="flex items-center gap-2">
+                    <Music className="h-4 w-4"/>
+                    <p className="text-sm font-medium w-48 truncate">{post.author.name} - Original Sound</p>
+                </div>
+            </div>
+
+            {/* Right side: Action buttons */}
+            <div className="flex flex-col items-center space-y-6">
+                <LikesDialog post={post} likeCount={likeCount}>
+                    <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
+                </LikesDialog>
+                <CommentsSheet post={post}>
+                    <div role="button" className="w-full">
+                        <ActionButton icon={MessageCircle} label={formatNumber(post.comments.length)} />
+                    </div>
+                </CommentsSheet>
+                <ShareDialog postUrl={postUrl}>
+                     <div role="button" className="w-full">
+                        <ActionButton icon={Share2} label={formatNumber(post.shares)} />
+                    </div>
+                </ShareDialog>
+                <Button variant="ghost" size="icon" className="h-12 w-12"><MoreHorizontal /></Button>
+            </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function ActionButton({ icon: Icon, label, isLiked, ...props }: { icon: React.ElementType, label: string, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
+  return (
+    <Button variant="ghost" className="flex flex-col items-center h-auto text-white p-0 gap-1" {...props}>
+      <Icon className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
+      <span className="text-sm font-bold drop-shadow-md">{label}</span>
+    </Button>
+  );
+}

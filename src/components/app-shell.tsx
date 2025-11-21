@@ -15,6 +15,7 @@ import {
   Music,
   Settings,
   LogOut,
+  Video,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,7 @@ import { Separator } from './ui/separator';
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/music', label: 'Music', icon: Music },
+  { href: '/reels', label: 'Reels', icon: Video },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/friends', label: 'Friends', icon: Users },
 ];
@@ -58,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview'];
+  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels'];
   const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
@@ -151,6 +153,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
+                                </Button>
+                            </Link>
+                             <Link href="/reels" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <Video /> Reels
                                 </Button>
                             </Link>
                             <Link href="/friends" onClick={() => setIsMobileMenuOpen(false)}>

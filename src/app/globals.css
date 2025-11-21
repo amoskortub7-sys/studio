@@ -82,6 +82,9 @@
   body {
     @apply bg-background text-foreground;
   }
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @layer utilities {
@@ -119,7 +122,3 @@
     animation: skew 3s ease-in-out infinite;
   }
 }
-
-    
-
-    
