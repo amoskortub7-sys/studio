@@ -115,6 +115,28 @@ export function PostCard({ post }: { post: Post }) {
                       <span>{post.shares.toLocaleString()} shares</span>
                   </div>
               </div>
+               <Separator className="bg-white/20 my-2"/>
+               <div className="grid w-full grid-cols-3 text-white/90">
+                    <ActionButton icon={Heart} label="Like" isBackgroundPost />
+                    <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <div role="button" className="w-full">
+                          <ActionButton icon={Share2} label="Share" isBackgroundPost />
+                        </div>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={handleCopyLink}>
+                          <LinkIcon className="mr-2 h-4 w-4" />
+                          Copy Link
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Send className="mr-2 h-4 w-4" />
+                          Share to Direct Message
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
             </footer>
           </div>
       ) : (
@@ -321,9 +343,15 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, label }: { icon: React.ElementType, label: string }) {
+function ActionButton({ icon: Icon, label, isBackgroundPost }: { icon: React.ElementType, label: string, isBackgroundPost?: boolean }) {
   return (
-    <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground">
+    <Button 
+      variant="ghost" 
+      className={cn(
+        "w-full",
+        isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground"
+      )}
+    >
       <Icon className="h-5 w-5" />
       <span className="ml-2 hidden sm:inline-block">{label}</span>
     </Button>
