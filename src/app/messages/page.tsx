@@ -4,9 +4,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Phone, Send, Video, Search, MessageSquarePlus, Check, CheckCheck } from 'lucide-react';
+import { Phone, Send, Video, Search, MessageSquarePlus, Check, CheckCheck, X } from 'lucide-react';
 import { mockConversations, mockUsers } from '@/lib/data';
-import type { Conversation, Message } from '@/lib/data';
+import type { Conversation, Message, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 
 export default function MessagesPage() {
   const router = useRouter();
@@ -71,25 +72,42 @@ export default function MessagesPage() {
 }
 
 function ConversationList({ onSelectConvo, selectedConvoId }: { onSelectConvo: (convo: Conversation) => void; selectedConvoId?: string; }) {
+  const [searchQuery, setSearchQuery] = React.useState('');
+
+  const filteredConversations = mockConversations.filter(convo =>
+    convo.participant.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r">
       <div className="flex h-full flex-col">
         <header className="border-b p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between mb-4">
                 <h2 className="font-headline text-2xl font-bold">Chats</h2>
                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon">
-                        <Search className="h-5 w-5 text-muted-foreground"/>
-                    </Button>
-                    <Button variant="ghost" size="icon">
+                    <NewMessageDialog onSelectUser={(user) => {
+                      const convo = mockConversations.find(c => c.participant.id === user.id);
+                      if (convo) onSelectConvo(convo);
+                    }}>
+                       <Button variant="ghost" size="icon">
                         <MessageSquarePlus className="h-5 w-5 text-muted-foreground"/>
-                    </Button>
+                      </Button>
+                    </NewMessageDialog>
                 </div>
+            </div>
+             <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search conversations..." 
+                    className="pl-9"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
             </div>
         </header>
         <ScrollArea className="flex-1">
           <div className="p-2">
-            {mockConversations.map((convo) => (
+            {filteredConversations.map((convo) => (
               <ConversationItem
                 key={convo.id}
                 convo={convo}
@@ -289,4 +307,55 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
         return <CheckCheck className="h-4 w-4 text-blue-500" />;
     }
     return null;
+}
+
+function NewMessageDialog({ onSelectUser, children }: { onSelectUser: (user: User) => void, children: React.ReactNode }) {
+    const [search, setSearch] = React.useState('');
+    const currentUser = mockUsers[0];
+    const friends = mockUsers.filter(u => u.id !== currentUser.id);
+
+    const filteredFriends = friends.filter(friend => 
+        friend.name.toLowerCase().includes(search.toLowerCase()) ||
+        friend.username.toLowerCase().includes(search.toLowerCase())
+    );
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>New Message</DialogTitle>
+                </DialogHeader>
+                 <div className="relative mt-4">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search friends..." 
+                        className="pl-9"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </div>
+                 <ScrollArea className="h-96 mt-4">
+                    <div className="flex flex-col gap-2 p-1">
+                        {filteredFriends.map(user => (
+                            <DialogClose key={user.id} asChild>
+                                <button className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" onClick={() => onSelectUser(user)}>
+                                    <UserAvatar user={user} />
+                                    <div className="text-left">
+                                        <p className="font-semibold">{user.name}</p>
+                                        <p className="text-sm text-gray-400">@{user.username}</p>
+                                    </div>
+                                </button>
+                            </DialogClose>
+                        ))}
+                         {filteredFriends.length === 0 && (
+                            <div className="text-center text-muted-foreground py-10">
+                                <p>No friends found.</p>
+                            </div>
+                        )}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    )
 }
