@@ -329,8 +329,14 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
 
-// Mock data for followers and following for the current user (user-1)
-export const currentUserFollowers = [mockUsers[2], mockUsers[3]];
-export const currentUserFollowing = [mockUsers[1], mockUsers[2], mockUsers[4]];
-export const currentUserFollowBack = [mockUsers[1], mockUsers[4]]; // Users that don't follow the current user back
+// Mock data for the Friends page
+// For the current user (user-1, Alex Doe)
 
+// People Alex may know (not following, not followers)
+export const mockSuggestions: User[] = [mockUsers[4]]; // Leo Garcia
+
+// People who follow Alex
+export const mockFollowers: User[] = [mockUsers[2], mockUsers[3]]; // Chris Lee, Mia Wong
+
+// People Alex is friends with (mutuals)
+export const mockFriends: User[] = [mockUsers[1]]; // Jane Smith

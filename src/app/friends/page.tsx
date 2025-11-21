@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { User, mockUsers, currentUserFollowers, currentUserFollowing, currentUserFollowBack } from '@/lib/data';
+import { User, mockSuggestions, mockFollowers, mockFriends } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
@@ -18,34 +18,34 @@ export default function FriendsPage() {
       <header className="mb-6">
         <h1 className="font-headline text-3xl font-bold">Friends</h1>
       </header>
-      <Tabs defaultValue="followers" className="w-full">
+      <Tabs defaultValue="suggestions" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
           <TabsTrigger value="followers">Followers</TabsTrigger>
-          <TabsTrigger value="following">Following</TabsTrigger>
-          <TabsTrigger value="follow_back">Follow Back</TabsTrigger>
+          <TabsTrigger value="friends">Friends</TabsTrigger>
         </TabsList>
+        <TabsContent value="suggestions" className="mt-6">
+          <UserListCard
+            users={mockSuggestions}
+            actionType="follow"
+            title="Suggestions"
+            description="People you might know."
+          />
+        </TabsContent>
         <TabsContent value="followers" className="mt-6">
           <UserListCard
-            users={currentUserFollowers}
-            actionType="remove"
+            users={mockFollowers}
+            actionType="follow_back"
             title="Followers"
             description="Users who are following you."
           />
         </TabsContent>
-        <TabsContent value="following" className="mt-6">
+        <TabsContent value="friends" className="mt-6">
           <UserListCard
-            users={currentUserFollowing}
+            users={mockFriends}
             actionType="unfollow"
-            title="Following"
-            description="Users you are following."
-          />
-        </TabsContent>
-        <TabsContent value="follow_back" className="mt-6">
-          <UserListCard
-            users={currentUserFollowBack}
-            actionType="follow"
-            title="Follow Back"
-            description="People you might know."
+            title="Friends"
+            description="People you follow and who follow you back."
           />
         </TabsContent>
       </Tabs>
@@ -55,7 +55,7 @@ export default function FriendsPage() {
 
 interface UserListCardProps {
   users: User[];
-  actionType: 'follow' | 'unfollow' | 'remove';
+  actionType: 'follow' | 'unfollow' | 'follow_back';
   title: string;
   description: string;
 }
@@ -69,14 +69,22 @@ function UserListCard({ users, actionType, title, description }: UserListCardPro
       user.username.toLowerCase().includes(searchQuery.toLowerCase())
   );
   
-  const getButton = (type: UserListCardProps['actionType']) => {
+  const getButton = (type: UserListCardProps['actionType'], user: User) => {
+    // For followers tab, some might already be followed back (and are friends)
+    if (type === 'follow_back') {
+      const isFollowing = mockFriends.some(friend => friend.id === user.id);
+      return isFollowing
+        ? <Button size="sm" variant="outline">Following</Button>
+        : <Button size="sm">Follow Back</Button>;
+    }
+
     switch (type) {
       case 'follow':
         return <Button size="sm">Follow</Button>;
       case 'unfollow':
         return <Button size="sm" variant="outline">Following</Button>;
-      case 'remove':
-        return <Button size="sm" variant="secondary">Remove</Button>;
+      default:
+        return null;
     }
   }
 
@@ -110,7 +118,7 @@ function UserListCard({ users, actionType, title, description }: UserListCardPro
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>
                         </div>
-                        {getButton(actionType)}
+                        {getButton(actionType, user)}
                     </div>
                 ))
             ) : (
