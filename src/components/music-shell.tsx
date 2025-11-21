@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { MiniPlayer } from './music/mini-player';
 import { useMusicPlayer } from './music/music-player-provider';
+import { AppShell } from '../app-shell';
 
 const musicNavItems = [
   { href: '/music/discover', label: 'Discover', icon: Compass },
@@ -33,10 +34,12 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-6 w-6" />
-        </Button>
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-4">
+        <Link href="/" passHref>
+          <Button variant="ghost" size="icon">
+            <ArrowLeft className="h-6 w-6" />
+          </Button>
+        </Link>
         <h1 className="text-xl font-bold">Music</h1>
         <div className="ml-auto flex items-center gap-2">
             <Link href="/music/search">
@@ -51,7 +54,7 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
       
       {currentSong && <MiniPlayer />}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t bg-background/95 backdrop-blur-sm">
         <div className="grid h-16 grid-cols-5 items-center p-2">
           {musicNavItems.map((item) => {
             const isActive = pathname.startsWith(item.href);

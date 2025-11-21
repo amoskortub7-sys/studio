@@ -3,6 +3,7 @@ import './globals.css';
 import { cn } from '@/lib/utils';
 import { AppShell } from '@/components/app-shell';
 import { Toaster } from '@/components/ui/toaster';
+import { AppProviders } from '@/components/app-providers';
 
 export const metadata: Metadata = {
   title: 'VIMore',
@@ -22,10 +23,12 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
       </head>
       <body className={cn('font-body antialiased')}>
-        <AppShell>
-          {children}
-        </AppShell>
-        <Toaster />
+        <AppProviders>
+          <AppShell>
+            {children}
+          </AppShell>
+          <Toaster />
+        </AppProviders>
       </body>
     </html>
   );

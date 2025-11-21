@@ -1,4 +1,3 @@
-import { MusicPlayerProvider } from '@/components/music/music-player-provider';
 import { MusicShell } from '@/components/music-shell';
 
 export default function MusicLayout({
@@ -6,9 +5,5 @@ export default function MusicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <MusicPlayerProvider>
-      <MusicShell>{children}</MusicShell>
-    </MusicPlayerProvider>
-  );
+  return <MusicShell>{children}</MusicShell>;
 }

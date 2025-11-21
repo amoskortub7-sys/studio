@@ -29,23 +29,26 @@ interface MusicPlayerContextType extends MusicPlayerState {
   isLiked: (songId: string) => boolean;
   setPlayerState: (state: Partial<MusicPlayerState>) => void;
   seek: (progress: number) => void;
+  stopAndClearPlayer: () => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
 
-export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<MusicPlayerState>({
-    currentSong: null,
-    playlist: [],
-    isPlaying: false,
-    isFullScreen: false,
-    isShuffled: false,
-    repeatMode: 'off',
-    likedSongs: new Set(),
-    trackProgress: 0,
-  });
+const initialState: MusicPlayerState = {
+  currentSong: null,
+  playlist: [],
+  isPlaying: false,
+  isFullScreen: false,
+  isShuffled: false,
+  repeatMode: 'off',
+  likedSongs: new Set(),
+  trackProgress: 0,
+};
 
-  const audioRef = useRef<HTMLAudioElement>(null);
+export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<MusicPlayerState>(initialState);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const originalPlaylistRef = useRef<Song[]>([]);
 
   const setPlayerState = (newState: Partial<MusicPlayerState>) => {
@@ -54,13 +57,15 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   
   useEffect(() => {
     if (typeof window !== "undefined" && !audioRef.current) {
-      // @ts-ignore
       audioRef.current = new Audio();
     }
   }, []);
   
   useEffect(() => {
-    if (state.isPlaying && audioRef.current) {
+    if (state.isPlaying && audioRef.current && state.currentSong) {
+        if(audioRef.current.src !== state.currentSong.src) {
+             audioRef.current.src = state.currentSong.src;
+        }
         audioRef.current.play().catch(e => console.error("Error playing audio:", e));
     } else if (audioRef.current) {
         audioRef.current.pause();
@@ -68,9 +73,6 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [state.isPlaying, state.currentSong]);
 
   const playSong = useCallback((song: Song, playlist?: Song[]) => {
-    if (audioRef.current) {
-        audioRef.current.src = song.src;
-    }
     const newPlaylist = playlist || [song];
     originalPlaylistRef.current = newPlaylist;
 
@@ -84,9 +86,19 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const playNext = useCallback(() => {
     if (!state.currentSong || state.playlist.length === 0) return;
     const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
-    const nextIndex = (currentIndex + 1) % state.playlist.length;
+    let nextIndex = (currentIndex + 1);
+    if (nextIndex >= state.playlist.length) {
+      if (state.repeatMode === 'playlist') {
+        nextIndex = 0;
+      } else {
+        // If not repeating, stop at the end.
+        // Or could clear player state. For now, just pause.
+        setPlayerState({ isPlaying: false });
+        return;
+      }
+    }
     playSong(state.playlist[nextIndex], originalPlaylistRef.current);
-  }, [state.currentSong, state.playlist, playSong]);
+  }, [state.currentSong, state.playlist, playSong, state.repeatMode]);
 
 
   useEffect(() => {
@@ -103,15 +115,8 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (state.repeatMode === 'song') {
             audio.currentTime = 0;
             audio.play();
-        } else if (state.repeatMode === 'playlist') {
+        } else {
             playNext();
-        } else { // 'off'
-            const currentIndex = state.playlist.findIndex(s => s.id === state.currentSong?.id);
-            if (currentIndex < state.playlist.length - 1) {
-                playNext();
-            } else {
-                setPlayerState({ isPlaying: false });
-            }
         }
     };
 
@@ -189,9 +194,17 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
   
   const isLiked = (songId: string) => state.likedSongs.has(songId);
+  
+  const stopAndClearPlayer = () => {
+    if(audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+    }
+    setState(initialState);
+  }
 
   return (
-    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek }}>
+    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
     </MusicPlayerContext.Provider>

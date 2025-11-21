@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { useMusicPlayer } from './music/music-player-provider';
+import { MiniPlayer } from './music/mini-player';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -50,9 +52,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { currentSong } = useMusicPlayer();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/music'];
+  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview'];
+  const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
@@ -92,6 +96,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
     </>
   );
+  
+  // Don't wrap music pages in the main shell
+  if (isMusicPage) {
+    return <main>{children}</main>;
+  }
 
   if (isMobile) {
     if (!showNav) {
@@ -124,6 +133,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
+        
+        {currentSong && <MiniPlayer />}
 
         <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
           <div className="grid h-16 grid-cols-5 items-center p-2">
@@ -217,7 +228,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
       </aside>
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        {children}
+        {currentSong && <MiniPlayer />}
+      </main>
     </div>
   );
 }
