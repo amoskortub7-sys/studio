@@ -153,20 +153,20 @@ export function PostCard({ post }: { post: Post }) {
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
               <footer className="relative flex-col items-start gap-2 z-10">
-                <LikesDialog post={post} likeCount={likeCount}>
-                  <div className="flex w-full items-center justify-between text-sm text-white/80">
+                <div className="flex w-full items-center justify-between text-sm text-white/80">
+                    <LikesDialog post={post} likeCount={likeCount}>
                       <div className="flex items-center gap-1">
                           <div className="p-1 rounded-full bg-white/90">
                               <Heart className="h-3 w-3 text-red-500 fill-current" />
                           </div>
                           <span>{formatNumber(likeCount)}</span>
                       </div>
-                      <div className="flex items-center gap-4">
-                          <span>{formatNumber(post.comments.length)} comments</span>
-                          <span>{formatNumber(post.shares)} shares</span>
-                      </div>
-                  </div>
-                </LikesDialog>
+                    </LikesDialog>
+                    <div className="flex items-center gap-4">
+                        <span>{formatNumber(post.comments.length)} comments</span>
+                        <span>{formatNumber(post.shares)} shares</span>
+                    </div>
+                </div>
                 <Separator className="bg-white/20 my-2"/>
                 <div className="grid w-full grid-cols-3 text-white/90">
                       <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
@@ -250,20 +250,20 @@ export function PostCard({ post }: { post: Post }) {
             </CardContent>
 
             <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-              <LikesDialog post={post} likeCount={likeCount}>
-                <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                        <div className="p-1 rounded-full bg-primary/90">
-                            <Heart className="h-3 w-3 text-primary-foreground fill-current" />
-                        </div>
-                        <span>{formatNumber(likeCount)}</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <span>{formatNumber(post.comments.length)} comments</span>
-                        <span>{formatNumber(post.shares)} shares</span>
-                    </div>
+              <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
+                <LikesDialog post={post} likeCount={likeCount}>
+                  <div className="flex items-center gap-1">
+                      <div className="p-1 rounded-full bg-primary/90">
+                          <Heart className="h-3 w-3 text-primary-foreground fill-current" />
+                      </div>
+                      <span>{formatNumber(likeCount)}</span>
+                  </div>
+                </LikesDialog>
+                <div className="flex items-center gap-4">
+                    <span>{formatNumber(post.comments.length)} comments</span>
+                    <span>{formatNumber(post.shares)} shares</span>
                 </div>
-              </LikesDialog>
+              </div>
               <Separator />
               <div className="grid w-full grid-cols-3 text-muted-foreground">
                   <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
@@ -534,7 +534,7 @@ function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: num
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <button className="w-full text-left">{children}</button>
+                <button className="text-left">{children}</button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
                 <DialogHeader>
