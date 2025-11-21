@@ -192,7 +192,7 @@ export default function ProfilePage() {
       };
       mockPosts.unshift(newPost);
     }
-  }
+  };
 
   return (
     <>
@@ -248,10 +248,10 @@ export default function ProfilePage() {
                     {user.pronouns && (
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
                     )}
-                    <div className="mt-2 text-sm flex justify-center gap-4">
+                    <div className="mt-2 flex justify-center gap-4 text-sm">
                         <UserListDialog title="Followers" users={userFollowers}>
                             <button className="hover:underline">
-                                strong>{formatNumber(followersCount)}</strong> followers
+                                <strong>{formatNumber(followersCount)}</strong> followers
                             </button>
                         </UserListDialog>
                         <UserListDialog title="Following" users={userFollowing}>
@@ -587,4 +587,3 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
     </Dialog>
   )
 }
-
