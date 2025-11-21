@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -116,7 +117,7 @@ export function ImageLightbox({ isOpen, onClose, images, startIndex = 0, imageHi
 
 
                 {/* Footer Actions */}
-                 <footer className="absolute bottom-0 left-0 right-0 z-20 flex justify-center p-6">
+                 <footer className="absolute bottom-0 left-0 right-0 z-20 flex justify-center p-6" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-4 rounded-full bg-black/50 p-3 backdrop-blur-sm text-white">
                         <Button variant="ghost" className="rounded-full gap-2">
                             <Heart className="h-6 w-6"/>
