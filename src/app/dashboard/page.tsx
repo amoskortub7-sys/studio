@@ -3,8 +3,7 @@
 
 import * as React from 'react';
 import Image from 'next/image';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
   LineChart,
   Line,
@@ -15,7 +14,6 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  Donut,
   PieChart,
   Pie,
   Cell,
@@ -29,7 +27,6 @@ import {
   Video,
   CheckCircle,
   MessageSquare,
-  Gift,
   Lightbulb,
   Loader2,
   BookOpen,
@@ -56,8 +53,9 @@ import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
 import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import Link from 'next/link';
+import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type MetricKey = keyof Omit<CreatorAnalyticsData, 'date'>;
 
@@ -93,7 +91,6 @@ const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'
 
 export default function DashboardPage() {
   const [timeRange, setTimeRange] = React.useState<'28d' | '7d'>('28d');
-  const [mainChartMetric, setMainChartMetric] = React.useState<MetricKey>('views');
   const { toast } = useToast();
 
   const analyticsData = React.useMemo(() => {
@@ -153,157 +150,133 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="container mx-auto max-w-6xl py-4 sm:py-6">
+    <div className="container mx-auto max-w-5xl py-4 sm:py-6">
       <header className="mb-6">
         <h1 className="font-headline text-4xl font-bold">Creator Dashboard</h1>
         <p className="mt-2 text-lg text-muted-foreground">Your performance and tools for growth.</p>
       </header>
-      <Tabs defaultValue="performance" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="performance">Performance</TabsTrigger>
-          <TabsTrigger value="inspiration">Inspiration</TabsTrigger>
-        </TabsList>
+      
+      <div className="space-y-6">
+        <div className="grid gap-6 lg:grid-cols-2">
+            <AIPostSuggestionsCard />
+            <AICreativeChallengeCard />
+        </div>
 
-        <TabsContent value="performance" className="mt-6 space-y-6">
-          <div className="flex justify-end">
-            <Select value={timeRange} onValueChange={(val) => setTimeRange(val as '28d' | '7d')}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Time range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="28d">Last 28 days</SelectItem>
-                <SelectItem value="7d">Last 7 days</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {(Object.keys(metricDetails) as MetricKey[]).map((key) => {
-              const { label } = metricDetails[key];
-              const value = summary.currentPeriod[key];
-              const prevValue = summary.previousPeriod[key];
-              const change = getPercentageChange(value, prevValue);
+        <Accordion type="single" collapsible className="w-full space-y-4" defaultValue='item-1'>
+            <AccordionItem value="item-1">
+                <AccordionTrigger className="text-xl font-bold rounded-lg bg-card p-6">
+                    Performance
+                </AccordionTrigger>
+                <AccordionContent className="p-2 pt-4">
+                     <div className="flex justify-end mb-4">
+                        <Select value={timeRange} onValueChange={(val) => setTimeRange(val as '28d' | '7d')}>
+                          <SelectTrigger className="w-[180px]">
+                            <SelectValue placeholder="Time range" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="28d">Last 28 days</SelectItem>
+                            <SelectItem value="7d">Last 7 days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        {(Object.keys(metricDetails) as MetricKey[]).map((key) => {
+                          const { label } = metricDetails[key];
+                          const value = summary.currentPeriod[key];
+                          const prevValue = summary.previousPeriod[key];
+                          const change = getPercentageChange(value, prevValue);
 
-              return (
-                <MetricCard
-                  key={key}
-                  label={label}
-                  value={formatNumber(value)}
-                  change={change}
-                  metric={key}
-                  isSelected={mainChartMetric === key}
-                  onSelect={() => setMainChartMetric(key)}
-                />
-              );
-            })}
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>{metricDetails[mainChartMetric].label} Trend</CardTitle>
-            </CardHeader>
-            <CardContent className="h-96">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={analyticsData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={(str) => new Date(str).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                    style={{ fontSize: '12px' }}
-                    tickMargin={10}
-                  />
-                  <YAxis
-                    tickFormatter={(val) => formatNumber(val)}
-                    style={{ fontSize: '12px' }}
-                  />
-                  <Tooltip
-                     contentStyle={{
-                        backgroundColor: "hsl(var(--background))",
-                        borderColor: "hsl(var(--border))"
-                     }}
-                     labelFormatter={(label) => new Date(label).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                  />
-                  <Line type="monotone" dataKey={mainChartMetric} name={metricDetails[mainChartMetric].label} stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-          
-          <div className="grid gap-6 lg:grid-cols-2">
-            <AudienceCard />
-            <TrafficSourceCard />
-          </div>
+                          return (
+                            <MetricCard
+                              key={key}
+                              label={label}
+                              value={formatNumber(value)}
+                              change={change}
+                              metric={key}
+                            />
+                          );
+                        })}
+                      </div>
 
-           <div className="grid gap-6 lg:grid-cols-2">
-              <TopContentCard posts={topPosts} />
-              <BestTimeToPostCard />
-           </div>
-
-        </TabsContent>
-        
-        <TabsContent value="inspiration" className="mt-6 space-y-6">
-            <div className="grid gap-6 lg:grid-cols-2">
-                <AIPostSuggestionsCard />
-                <AICreativeChallengeCard />
-            </div>
-
-            <Accordion type="single" collapsible className="w-full" defaultValue="item-1">
-                <AccordionItem value="item-1">
-                    <AccordionTrigger className="text-lg font-semibold">Your Weekly Checklist</AccordionTrigger>
-                    <AccordionContent>
-                        <ul className="space-y-3 p-2">
-                           {weeklyQuests.map((quest) => (
-                               <li key={quest.text} className={cn("flex items-center gap-3 text-sm", quest.completed && "text-muted-foreground line-through")}>
-                                   <CheckCircle className={cn("h-5 w-5", quest.completed ? "text-green-500" : "text-muted-foreground/50")} />
-                                   <span>{quest.text}</span>
-                               </li>
-                           ))}
-                        </ul>
-                    </AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="item-2">
-                    <AccordionTrigger className="text-lg font-semibold">Creator Guide</AccordionTrigger>
-                    <AccordionContent>
-                        <div className="space-y-2 p-2">
-                            {guideArticles.map(article => (
-                                <GuideArticle key={article.id} article={article} />
-                            ))}
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-                 <AccordionItem value="item-3">
-                    <AccordionTrigger className="text-lg font-semibold">Trending Content</AccordionTrigger>
-                    <AccordionContent>
-                       <div className="space-y-4 p-2">
-                           {mockTrendingItems.map(item => (
-                               <Link key={item.id} href={item.url} className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3">
-                                   <div className="p-3 bg-secondary rounded-md">
-                                        {item.type === 'sound' ? <Music className="h-5 w-5 text-secondary-foreground" /> : <Hash className="h-5 w-5 text-secondary-foreground" />}
-                                   </div>
-                                   <div>
-                                       <p className="font-semibold text-sm">{item.title}</p>
-                                       <p className="text-xs text-muted-foreground">{formatNumber(item.postsCount)} posts</p>
-                                   </div>
-                               </Link>
-                           ))}
+                       <div className="grid gap-6 lg:grid-cols-2 mt-6">
+                          <AudienceCard />
+                          <TrafficSourceCard />
                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-            </Accordion>
-        </TabsContent>
-
-      </Tabs>
+                       <div className="grid gap-6 lg:grid-cols-2 mt-6">
+                          <TopContentCard posts={topPosts} />
+                          <BestTimeToPostCard />
+                       </div>
+                </AccordionContent>
+            </AccordionItem>
+            
+             <AccordionItem value="item-2">
+                <AccordionTrigger className="text-xl font-bold rounded-lg bg-card p-6">
+                    Creator Tools & Inspiration
+                </AccordionTrigger>
+                <AccordionContent className="p-2 pt-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Your Weekly Checklist</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                             <ul className="space-y-3 p-2">
+                               {weeklyQuests.map((quest) => (
+                                   <li key={quest.text} className={cn("flex items-center gap-3 text-sm", quest.completed && "text-muted-foreground line-through")}>
+                                       <CheckCircle className={cn("h-5 w-5", quest.completed ? "text-green-500" : "text-muted-foreground/50")} />
+                                       <span>{quest.text}</span>
+                                   </li>
+                               ))}
+                            </ul>
+                        </CardContent>
+                    </Card>
+                    <div className="grid md:grid-cols-2 gap-6">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Creator Guide</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="space-y-2">
+                                    {guideArticles.map(article => (
+                                        <GuideArticle key={article.id} article={article} />
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Trending Now</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                               <div className="space-y-4">
+                                   {mockTrendingItems.map(item => (
+                                       <Link key={item.id} href={item.url} className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -mx-3">
+                                           <div className="p-3 bg-secondary rounded-md">
+                                                {item.type === 'sound' ? <Music className="h-5 w-5 text-secondary-foreground" /> : <Hash className="h-5 w-5 text-secondary-foreground" />}
+                                           </div>
+                                           <div>
+                                               <p className="font-semibold text-sm">{item.title}</p>
+                                               <p className="text-xs text-muted-foreground">{formatNumber(item.postsCount)} posts</p>
+                                           </div>
+                                       </Link>
+                                   ))}
+                               </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </AccordionContent>
+            </AccordionItem>
+        </Accordion>
+      </div>
     </div>
   );
 }
 
-function MetricCard({ label, value, change, metric, isSelected, onSelect }: { label: string, value: string, change: number, metric: MetricKey, isSelected: boolean, onSelect: () => void }) {
+function MetricCard({ label, value, change, metric }: { label: string, value: string, change: number, metric: MetricKey }) {
   const isPositive = change >= 0;
   return (
-    <Card 
-        className={cn("cursor-pointer transition-all", isSelected && "ring-2 ring-primary bg-accent")}
-        onClick={onSelect}
-    >
+    <Card>
       <CardHeader>
-        <CardTitle className="text-lg font-medium flex items-center gap-2 text-muted-foreground">
+        <CardTitle className="text-base font-medium flex items-center gap-2 text-muted-foreground">
           {React.createElement(metricDetails[metric].icon, {className: "h-5 w-5"})}
           {label}
         </CardTitle>
@@ -329,7 +302,6 @@ function AIPostSuggestionsCard() {
         setIsLoading(true);
         setSuggestions([]);
         try {
-            // Use real trending data now
             const trendingTopics = mockTrendingItems.map(item => `${item.type}: ${item.title}`).join(', ');
             const result = await generatePostSuggestions({
                 interests: user.bio,
@@ -558,46 +530,48 @@ function BestTimeToPostCard() {
     <Card>
       <CardHeader>
         <CardTitle>Best Times to Post</CardTitle>
-        <DialogDescription>Follower activity based on the last 28 days.</DialogDescription>
+        <CardDescription>Follower activity based on the last 28 days.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-8 gap-1 text-xs text-center font-mono text-muted-foreground">
-          <div />
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => <div key={day}>{day}</div>)}
+        <TooltipProvider>
+            <div className="grid grid-cols-8 gap-1 text-xs text-center font-mono text-muted-foreground">
+              <div />
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => <div key={day}>{day}</div>)}
 
-          {mockHeatmapData.map((row, rowIndex) => (
-            <React.Fragment key={rowIndex}>
-              <div className="flex items-center">{row.time}</div>
-              {row.activity.map((activity, dayIndex) => (
-                <Tooltip key={dayIndex}>
-                   <TooltipTrigger asChild>
-                    <div
-                      className="aspect-square rounded-sm"
-                      style={{ 
-                          backgroundColor: `hsl(var(--primary))`,
-                          opacity: activity / 100,
-                      }}
-                    />
-                   </TooltipTrigger>
-                   <TooltipContent>
-                       <p>{activity}% activity</p>
-                   </TooltipContent>
-                </Tooltip>
+              {mockHeatmapData.map((row, rowIndex) => (
+                <React.Fragment key={rowIndex}>
+                  <div className="flex items-center text-xs">{row.time}</div>
+                  {row.activity.map((activity, dayIndex) => (
+                    <UITooltip key={dayIndex}>
+                       <TooltipTrigger asChild>
+                        <div
+                          className="aspect-square rounded-sm"
+                          style={{ 
+                              backgroundColor: `hsl(var(--primary))`,
+                              opacity: activity / 100,
+                          }}
+                        />
+                       </TooltipTrigger>
+                       <TooltipContent>
+                           <p>{activity}% activity</p>
+                       </TooltipContent>
+                    </UITooltip>
+                  ))}
+                </React.Fragment>
               ))}
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="flex items-center gap-4 text-xs mt-4 text-muted-foreground justify-end">
-            <span>Less active</span>
-            <div className="flex items-center gap-1">
-                <div className="w-3 h-3 rounded-sm bg-primary opacity-20"/>
-                <div className="w-3 h-3 rounded-sm bg-primary opacity-40"/>
-                <div className="w-3 h-3 rounded-sm bg-primary opacity-60"/>
-                <div className="w-3 h-3 rounded-sm bg-primary opacity-80"/>
-                <div className="w-3 h-3 rounded-sm bg-primary opacity-100"/>
             </div>
-            <span>More active</span>
-        </div>
+            <div className="flex items-center gap-4 text-xs mt-4 text-muted-foreground justify-end">
+                <span>Less active</span>
+                <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded-sm bg-primary opacity-20"/>
+                    <div className="w-3 h-3 rounded-sm bg-primary opacity-40"/>
+                    <div className="w-3 h-3 rounded-sm bg-primary opacity-60"/>
+                    <div className="w-3 h-3 rounded-sm bg-primary opacity-80"/>
+                    <div className="w-3 h-3 rounded-sm bg-primary opacity-100"/>
+                </div>
+                <span>More active</span>
+            </div>
+        </TooltipProvider>
       </CardContent>
     </Card>
   )
