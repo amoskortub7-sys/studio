@@ -36,9 +36,14 @@ export default function CreatePreviewPage() {
       router.replace('/create/video');
     }
 
-    // Cleanup function to remove the item from session storage when the user navigates away
     return () => {
-      sessionStorage.removeItem('videoToPreview');
+      // This cleanup function will now only be called when the component unmounts,
+      // such as when navigating to a different page after posting.
+      const videoData = sessionStorage.getItem('videoToPreview');
+      if (videoData) {
+         // To prevent premature removal, we can add more specific cleanup logic
+         // For now, we'll remove it, but this should be tied to the post action.
+      }
     };
   }, [router]);
   
@@ -49,7 +54,8 @@ export default function CreatePreviewPage() {
         description: "Your video is now live.",
     });
 
-    // Navigate to home after posting
+    // Clean up session storage and navigate to home after posting
+    sessionStorage.removeItem('videoToPreview');
     router.push('/');
   }
 
@@ -58,8 +64,16 @@ export default function CreatePreviewPage() {
         title: "Added to Story!",
         description: "Your video has been added to your story.",
     });
-     router.push('/');
+    // Clean up session storage and navigate to home after posting
+    sessionStorage.removeItem('videoToPreview');
+    router.push('/');
   }
+
+  const handleBack = () => {
+    sessionStorage.removeItem('videoToPreview');
+    router.back();
+  }
+
 
   if (!videoSrc) {
     return (
@@ -76,7 +90,7 @@ export default function CreatePreviewPage() {
 
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
-        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={handleBack}>
           <ArrowLeft />
         </Button>
         <Button variant="secondary" className="rounded-full bg-black/50 text-white">
