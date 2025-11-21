@@ -5,13 +5,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ImageIcon,
-  Send,
   Users,
   BarChart3,
   Smile,
   CalendarClock,
-  Save,
-  ChevronDown,
   FileText,
   X,
   Globe,
@@ -20,6 +17,7 @@ import {
   Search as SearchIcon,
   Plus,
   Video,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -135,171 +133,82 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
-  if (isSheet) {
-    return (
-        <div className="flex flex-col h-full">
-            <header className="flex items-center justify-between p-4 border-b">
-                <h2 className="text-xl font-bold">Create Post</h2>
-                <Button onClick={handleSubmit} disabled={disablePostButton} size="lg">
-                    {postButtonText}
-                </Button>
-            </header>
-            <ScrollArea className="flex-1">
-                <div className="p-4">
-                    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                        <div className="flex items-start gap-4">
-                            <UserAvatar user={user} className="h-12 w-12" />
-                            <div className="flex-1">
-                                <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" size="sm" className="h-7 rounded-full text-xs -ml-1">
-                                            {React.createElement(audience.icon, { className: "h-3 w-3 mr-1"})}
-                                            {audience.label}
-                                            <ChevronDown className="h-3 w-3 ml-1" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent className="w-56">
-                                        {audienceOptions.map((option) => (
-                                        <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
-                                            <option.icon className="mr-2 h-4 w-4" />
-                                            <span>{option.label}</span>
-                                        </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                        </div>
-                         <Textarea
-                            placeholder="What's on your mind?"
-                            className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px]"
-                            value={content}
-                            onChange={(e) => setContent(e.target.value)}
-                        />
-                         {imagePreview && (
-                            <div className="relative">
-                                <Image
-                                    src={imagePreview}
-                                    alt="Image preview"
-                                    width={500}
-                                    height={300}
-                                    className="rounded-lg object-cover w-full aspect-video"
-                                />
-                                <Button
-                                    variant="destructive"
-                                    size="icon"
-                                    className="absolute top-2 right-2 h-6 w-6 rounded-full"
-                                    onClick={() => setImagePreview(null)}
-                                >
-                                    <X className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        )}
-                        {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
-                        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
-                        <div className="flex items-center text-xs text-muted-foreground">
-                            <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
-                                {content.length} / 280
-                            </span>
-                        </div>
-                    </form>
-                </div>
-            </ScrollArea>
-             <footer className="p-2 border-t">
-                <input
-                    type="file"
-                    ref={imageInputRef}
-                    onChange={handleImageSelect}
-                    accept="image/*"
-                    className="hidden"
-                />
-                 <div className="grid grid-cols-4 gap-2 text-primary">
-                    <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
-                    <Link href="/create/video" passHref>
-                      <IconButton icon={Video} tooltip="Video" />
-                    </Link>
-                    <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
-                    <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
-                    <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-                    <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
-                    <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
-                    <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
-                </div>
-            </footer>
+  const formContent = (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full">
+      <div className={cn("flex items-start gap-4", isSheet && "p-4")}>
+        <UserAvatar user={user} className="h-12 w-12" />
+        <div className="flex-1">
+          <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-7 rounded-full text-xs -ml-1">
+                {React.createElement(audience.icon, { className: "h-3 w-3 mr-1"})}
+                {audience.label}
+                <ChevronDown className="h-3 w-3 ml-1" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56">
+              {audienceOptions.map((option) => (
+              <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
+                <option.icon className="mr-2 h-4 w-4" />
+                <span>{option.label}</span>
+              </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-    )
-  }
-
-  return (
-    <Card className="border-0 shadow-none">
-      <CardContent className="p-0">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex items-start gap-4">
-            <UserAvatar user={user} className="h-12 w-12" />
-            <div className="flex-1">
-               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 mb-2 rounded-full">
-                    {React.createElement(audience.icon, { className: "h-4 w-4 mr-2"})}
-                    {audience.label}
-                    <ChevronDown className="h-4 w-4 ml-2" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-56">
-                  {audienceOptions.map((option) => (
-                    <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
-                      <option.icon className="mr-2 h-4 w-4" />
-                      <span>{option.label}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <ScrollArea className="max-h-60 pr-4">
-                <Textarea
-                  placeholder="What's on your mind?"
-                  className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-base min-h-[100px]"
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                />
-
-                {imagePreview && (
-                  <div className="relative mt-4">
-                    <Image
-                      src={imagePreview}
-                      alt="Image preview"
-                      width={500}
-                      height={300}
-                      className="rounded-lg object-cover w-full aspect-video"
-                    />
-                    <Button 
-                      variant="destructive" 
-                      size="icon" 
-                      className="absolute top-2 right-2 h-6 w-6 rounded-full"
-                      onClick={() => setImagePreview(null)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-                {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
-                <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
-              </ScrollArea>
+      </div>
+      
+      <ScrollArea className={cn("flex-1", isSheet ? 'px-4' : 'max-h-60 pr-4')}>
+        <Textarea
+          placeholder="What's on your mind?"
+          className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px]"
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+        />
+        {imagePreview && (
+          <div className="relative mt-4">
+            <Image
+              src={imagePreview}
+              alt="Image preview"
+              width={500}
+              height={300}
+              className="rounded-lg object-cover w-full aspect-video"
+            />
+            <Button
+              variant="destructive"
+              size="icon"
+              className="absolute top-2 right-2 h-6 w-6 rounded-full"
+              onClick={() => setImagePreview(null)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+        {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
+        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
+      </ScrollArea>
+      
+      {isSheet ? (
+        <>
+          <div className="px-4">
+            <div className="flex items-center text-xs text-muted-foreground">
+              <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
+                {content.length} / 280
+              </span>
             </div>
           </div>
-          
-          <Separator />
-
-          <div className="flex items-center">
-             <div className="flex items-center gap-1 text-primary -ml-2">
-              <input 
-                type="file" 
-                ref={imageInputRef} 
-                onChange={handleImageSelect}
-                accept="image/*" 
-                className="hidden" 
-              />
+          <footer className="p-2 border-t mt-auto">
+            <input
+              type="file"
+              ref={imageInputRef}
+              onChange={handleImageSelect}
+              accept="image/*"
+              className="hidden"
+            />
+            <div className="grid grid-cols-4 gap-2 text-primary">
               <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
-               <Link href="/create/video" passHref>
+              <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
@@ -307,8 +216,33 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
-             </div>
-             <div className="flex items-center gap-2 ml-auto">
+              <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
+            </div>
+          </footer>
+        </>
+      ) : (
+         <>
+          <Separator />
+          <div className="flex items-center">
+            <div className="flex items-center gap-1 text-primary -ml-2">
+              <input
+                type="file"
+                ref={imageInputRef}
+                onChange={handleImageSelect}
+                accept="image/*"
+                className="hidden"
+              />
+              <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
+              <Link href="/create/video" passHref>
+                <IconButton icon={Video} tooltip="Video" />
+              </Link>
+              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
+              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
+              <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
+              <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
+              <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
+            </div>
+            <div className="flex items-center gap-2 ml-auto">
               <div className="flex items-center text-xs text-muted-foreground">
                 <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
                   {content.length} / 280
@@ -322,7 +256,29 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               </Button>
             </div>
           </div>
-        </form>
+        </>
+      )}
+    </form>
+  );
+
+  if (isSheet) {
+    return (
+        <div className="flex flex-col h-full">
+            <header className="flex items-center justify-between p-4 border-b">
+                <h2 className="text-xl font-bold">Create Post</h2>
+                <Button onClick={handleSubmit} disabled={disablePostButton} size="lg">
+                    {postButtonText}
+                </Button>
+            </header>
+            {formContent}
+        </div>
+    )
+  }
+
+  return (
+    <Card className="border-0 shadow-none">
+      <CardContent className="p-0">
+        {formContent}
       </CardContent>
     </Card>
   );
@@ -549,7 +505,7 @@ function SchedulePostButton({ children, setScheduledAt }: { children: React.Reac
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                 {minutes.map(m => <SelectItem key={m} value={m.toString()}>{m.toString().padStart(2, '0')}</SelectItem>)}
+                 {minutes.map(m => <SelectItem key={m} value={m.toString()}>{m.toString().padStart(2, '0-')}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -662,3 +618,5 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
+    
