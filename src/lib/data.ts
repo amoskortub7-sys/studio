@@ -139,7 +139,10 @@ export type Message = {
 
 export type Conversation = {
   id: string;
-  participant: User;
+  type: 'direct' | 'group';
+  name?: string; // Group name
+  avatar?: ImagePlaceholder; // Group avatar
+  participants: User[];
   messages: Message[];
   unreadCount: number;
   isPinned?: boolean;
@@ -522,28 +525,37 @@ yesterday.setDate(yesterday.getDate() - 1);
 const twoDaysAgo = new Date(now);
 twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
+const currentUser = mockUsers[0];
+
 const messagesUser2: Message[] = [
-    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(yesterday.setHours(10, 0)), status: 'read', reactions: [{userId: 'user-1', emoji: '❤️'}] },
-    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read', reactions: [] },
-    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read', reactions: [] },
-    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(yesterday.setHours(10, 2)), status: 'delivered', reactions: [] },
+    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(new Date(yesterday).setHours(10, 0)), status: 'read', reactions: [{userId: 'user-1', emoji: '❤️'}] },
+    { id: 'msg-1-2', sender: currentUser, content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
+    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
+    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(new Date(yesterday).setHours(10, 2)), status: 'delivered', reactions: [] },
 ];
 
 const messagesUser3: Message[] = [
-    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(twoDaysAgo.setHours(14, 30)), status: 'read', reactions: [] },
-    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(twoDaysAgo.setHours(15, 0)), status: 'read', reactions: [] },
+    { id: 'msg-2-1', sender: currentUser, content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(new Date(twoDaysAgo).setHours(14, 30)), status: 'read', reactions: [] },
+    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(new Date(twoDaysAgo).setHours(15, 0)), status: 'read', reactions: [] },
 ];
 
 const messagesUser4: Message[] = [
-    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(twoDaysAgo.setHours(9, 0)), status: 'read', reactions: [] },
+    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(new Date(twoDaysAgo).setHours(9, 0)), status: 'read', reactions: [] },
+];
+
+const groupMessages: Message[] = [
+  { id: 'group-msg-1', sender: mockUsers[1], content: 'Hey everyone! Project meeting tomorrow at 10am?', timestamp: new Date(new Date(now).setHours(9, 30)), status: 'read', reactions: [] },
+  { id: 'group-msg-2', sender: mockUsers[2], content: 'Sounds good to me!', timestamp: new Date(new Date(now).setHours(9, 32)), status: 'read', reactions: [{ userId: 'user-1', emoji: '👍' }] },
+  { id: 'group-msg-3', sender: currentUser, content: 'I can make it. See you all then.', timestamp: new Date(new Date(now).setHours(9, 35)), status: 'delivered', reactions: [] },
 ];
 
 
 export let mockConversations: Conversation[] = [
-    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false },
-    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
-    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false },
-    { id: 'convo-4', participant: mockUsers[4], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
+    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false },
+    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false },
+    { id: 'convo-2', type: 'direct', participants: [currentUser, mockUsers[2]], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
+    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false },
+    { id: 'convo-4', type: 'direct', participants: [currentUser, mockUsers[4]], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
 ];
 
 // --- My Library Mock Data ---

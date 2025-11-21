@@ -24,7 +24,10 @@ import {
     Reply,
     ArrowDown,
     Paperclip,
-    Image as ImageIcon,
+    ImageIcon,
+    ArrowLeft,
+    Users,
+    UserPlus,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage } from '@/lib/data';
 import type { Conversation, Message, User } from '@/lib/data';
@@ -49,6 +52,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
 
 
 export default function MessagesPage() {
@@ -58,16 +62,24 @@ export default function MessagesPage() {
   const selectedConversationId = searchParams.get('conversationId');
 
   const [conversations, setConversations] = React.useState(mockConversations);
+  const currentUser = mockUsers[0];
 
   const selectedConvo = React.useMemo(() => {
     return conversations.find(c => c.id === selectedConversationId);
   }, [selectedConversationId, conversations]);
+  
+  const getParticipant = (convo: Conversation) => {
+    if (convo.type === 'direct') {
+      return convo.participants.find(p => p.id !== currentUser.id)!;
+    }
+    return undefined;
+  };
 
-  const handleSelectConvo = (convo: Conversation) => {
+  const handleSelectConvo = (convoId: string) => {
     if (isMobile) {
-      router.push(`/messages?conversationId=${convo.id}`);
+      router.push(`/messages?conversationId=${convoId}`);
     } else {
-      router.replace(`/messages?conversationId=${convo.id}`);
+      router.replace(`/messages?conversationId=${convoId}`);
     }
   };
   
@@ -78,25 +90,33 @@ export default function MessagesPage() {
   const handleUpdateConversation = (updatedConvo: Conversation) => {
     setConversations(prev => prev.map(c => c.id === updatedConvo.id ? updatedConvo : c));
   }
+  
+  const handleCreateConversation = (newConvo: Conversation) => {
+    setConversations(prev => [newConvo, ...prev]);
+    handleSelectConvo(newConvo.id);
+  }
 
   if (isMobile && selectedConvo) {
-    return <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation}/>;
+    return <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant}/>;
   }
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
-      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", isChatView ? "hidden" : "block")}>
+      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConvo && isMobile && "hidden")}>
         <ConversationList 
           conversations={conversations}
           onSelectConvo={handleSelectConvo}
           onUpdateConversation={handleUpdateConversation}
           selectedConvoId={selectedConvo?.id}
+          currentUser={currentUser}
+          getParticipant={getParticipant}
+          onCreateConversation={handleCreateConversation}
         />
       </div>
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={handleUpdateConversation} />
+          <ChatView conversation={selectedConvo} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} />
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -111,12 +131,16 @@ export default function MessagesPage() {
   );
 }
 
-function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpdateConversation }: { conversations: Conversation[], onSelectConvo: (convo: Conversation) => void; selectedConvoId?: string; onUpdateConversation: (convo: Conversation) => void;}) {
+function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpdateConversation, currentUser, getParticipant, onCreateConversation }: { conversations: Conversation[], onSelectConvo: (convoId: string) => void; selectedConvoId?: string; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; onCreateConversation: (convo: Conversation) => void;}) {
   const [searchQuery, setSearchQuery] = React.useState('');
 
-  const filteredConversations = conversations.filter(convo =>
-    convo.participant.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredConversations = conversations.filter(convo => {
+    if (convo.type === 'group') {
+      return convo.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    }
+    const participant = getParticipant(convo);
+    return participant?.name.toLowerCase().includes(searchQuery.toLowerCase());
+  });
   
   const pinned = filteredConversations.filter(c => c.isPinned);
   const unpinned = filteredConversations.filter(c => !c.isPinned);
@@ -128,9 +152,21 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
             <div className="flex items-center justify-between mb-4">
                 <h2 className="font-headline text-2xl font-bold">Chats</h2>
                  <div className="flex items-center gap-2">
-                    <NewMessageDialog onSelectUser={(user) => {
-                      const convo = mockConversations.find(c => c.participant.id === user.id);
-                      if (convo) onSelectConvo(convo);
+                    <NewMessageDialog onSelectUsers={(users) => {
+                      if (users.length === 1) {
+                         const existingConvo = mockConversations.find(c => c.type === 'direct' && c.participants.some(p => p.id === users[0].id));
+                         if (existingConvo) onSelectConvo(existingConvo.id);
+                      } else if (users.length > 1) {
+                        const newGroup: Conversation = {
+                          id: `group-${Date.now()}`,
+                          type: 'group',
+                          name: `Group with ${users.map(u => u.name.split(' ')[0]).join(', ')}`,
+                          participants: [currentUser, ...users],
+                          messages: [],
+                          unreadCount: 0,
+                        };
+                        onCreateConversation(newGroup);
+                      }
                     }}>
                        <Button variant="ghost" size="icon">
                         <MessageSquarePlus className="h-5 w-5 text-muted-foreground"/>
@@ -158,8 +194,9 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
                         key={convo.id}
                         convo={convo}
                         isSelected={selectedConvoId === convo.id}
-                        onClick={() => onSelectConvo(convo)}
+                        onClick={() => onSelectConvo(convo.id)}
                         onUpdateConversation={onUpdateConversation}
+                        getParticipant={getParticipant}
                       />
                     ))}
                 </div>
@@ -169,8 +206,9 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
                 key={convo.id}
                 convo={convo}
                 isSelected={selectedConvoId === convo.id}
-                onClick={() => onSelectConvo(convo)}
+                onClick={() => onSelectConvo(convo.id)}
                 onUpdateConversation={onUpdateConversation}
+                getParticipant={getParticipant}
               />
             ))}
           </div>
@@ -180,16 +218,35 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
   );
 }
 
-function ConversationItem({ convo, isSelected, onClick, onUpdateConversation }: { convo: Conversation, isSelected: boolean, onClick: () => void, onUpdateConversation: (convo: Conversation) => void; }) {
+function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, getParticipant }: { convo: Conversation, isSelected: boolean, onClick: () => void; onUpdateConversation: (convo: Conversation) => void; getParticipant: (convo: Conversation) => User | undefined;}) {
   const lastMessage = convo.messages[convo.messages.length - 1];
+  const participant = getParticipant(convo);
+  const isGroup = convo.type === 'group';
+  
+  const name = isGroup ? convo.name : participant?.name;
+  const avatarUser = isGroup ? undefined : participant;
+  const avatarImage = isGroup ? convo.avatar : participant?.avatar;
 
-  const truncateMessage = (message: string | undefined) => {
+  const truncateMessage = (message: Message | undefined) => {
     if (!message) return 'No messages yet';
-    const words = message.split(' ');
-    if (words.length > 5) {
-      return words.slice(0, 5).join(' ') + '...';
+    
+    let content = message.content;
+    let prefix = '';
+    
+    if (isGroup && message.sender) {
+      prefix = `${message.sender.name.split(' ')[0]}: `;
     }
-    return message;
+
+    if (message.image) {
+        content = "Sent an image";
+    }
+
+    const fullPreview = `${prefix}${content}`;
+    const words = fullPreview.split(' ');
+    if (words.length > 8) {
+      return words.slice(0, 8).join(' ') + '...';
+    }
+    return fullPreview;
   };
 
   const formatTimestamp = (date: Date) => {
@@ -200,12 +257,14 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation }: 
 
   const { toast } = useToast();
 
-  const handleTogglePin = () => {
+  const handleTogglePin = (e: React.MouseEvent) => {
+    e.stopPropagation();
     onUpdateConversation({ ...convo, isPinned: !convo.isPinned });
     toast({ title: convo.isPinned ? 'Unpinned conversation' : 'Pinned conversation' });
   };
   
-  const handleToggleMute = () => {
+  const handleToggleMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
     onUpdateConversation({ ...convo, isMuted: !convo.isMuted });
     toast({ title: convo.isMuted ? 'Unmuted conversation' : 'Muted conversation' });
   };
@@ -220,20 +279,22 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation }: 
             isSelected ? 'bg-secondary' : 'hover:bg-accent'
           )}
         >
-          <UserAvatar user={convo.participant} isOnline={convo.participant.isOnline} />
+          {isGroup ? (
+              <Avatar className="h-10 w-10">
+                {avatarImage && <AvatarImage src={avatarImage.imageUrl} alt={name} data-ai-hint={avatarImage.imageHint} />}
+                <AvatarFallback>{name?.charAt(0)}</AvatarFallback>
+              </Avatar>
+            ) : (
+             avatarUser && <UserAvatar user={avatarUser} isOnline={avatarUser.isOnline} />
+          )}
+
           <div className="flex-1 overflow-hidden">
             <p className="font-semibold truncate flex items-center gap-2">
-                {convo.participant.name}
+                {name}
                 {convo.isMuted && <BellOff className="h-4 w-4 text-muted-foreground"/>}
             </p>
             <p className={cn("text-sm truncate", convo.unreadCount > 0 ? "font-bold text-foreground" : "text-muted-foreground")}>
-                 {lastMessage?.image ? (
-                    <span className="flex items-center gap-1"><ImageIcon className="h-4 w-4"/> Image</span>
-                ) : lastMessage?.content ? (
-                    truncateMessage(lastMessage.content)
-                ) : (
-                    'No messages yet'
-                )}
+                 {truncateMessage(lastMessage)}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
@@ -262,11 +323,10 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation }: 
   );
 }
 
-function ChatView({ conversation, onBack, onUpdateConversation }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; }) {
+function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined;}) {
     const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const [isTyping, setIsTyping] = React.useState(false);
-    const currentUser = mockUsers[0];
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
     const [replyTo, setReplyTo] = React.useState<Message | null>(null);
     const { toast } = useToast();
@@ -276,6 +336,9 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
     const [isSearching, setIsSearching] = React.useState(false);
     const [searchIndex, setSearchIndex] = React.useState(0);
     const searchResultsRef = React.useRef<HTMLElement[]>([]);
+    
+    const participant = getParticipant(conversation);
+    const isGroup = conversation.type === 'group';
 
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
@@ -297,12 +360,12 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
         // Simulate typing from other user and read receipts
         setTimeout(() => {
           setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'delivered'} : m));
-          setIsTyping(true);
+          if (!isGroup) setIsTyping(true);
         }, 500);
         
         setTimeout(() => {
            setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'read'} : m));
-           setIsTyping(false);
+           if (!isGroup) setIsTyping(false);
         }, 2000);
     }
     
@@ -405,8 +468,11 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
         
         return (
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
-                {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className="w-8"/> }
+                {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className={cn("w-8", !isOwn && 'group-hover:w-8')} /> }
                 <div className="flex flex-col gap-1 items-start" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
+                     {isGroup && isFirstInGroup && !isOwn && (
+                        <p className="text-xs text-muted-foreground ml-2">{msg.sender.name}</p>
+                    )}
                     {msg.replyTo && (
                         <div className="text-xs text-muted-foreground bg-secondary/80 border-l-2 border-primary/50 pl-2 pr-3 py-1 rounded-md max-w-xs truncate">
                            Replying to <strong>{msg.replyTo.sender.id === currentUser.id ? 'yourself' : msg.replyTo.sender.name.split(' ')[0]}</strong>: "{msg.replyTo.content}"
@@ -459,11 +525,13 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
     }
 
   const handleBlock = () => {
-    toast({ variant: 'destructive', title: `Blocked ${conversation.participant.name}`, description: "You will no longer receive messages from them." });
+    if (!participant) return;
+    toast({ variant: 'destructive', title: `Blocked ${participant.name}`, description: "You will no longer receive messages from them." });
   }
 
   const handleReport = () => {
-    toast({ title: `Reported ${conversation.participant.name}`, description: "Thank you for your report." });
+    if (!participant) return;
+    toast({ title: `Reported ${participant.name}`, description: "Thank you for your report." });
   }
   
   const handleChatSearch = (e: React.FormEvent) => {
@@ -485,18 +553,10 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
       <header className="flex items-center gap-3 border-b p-4 bg-card">
         {onBack && (
             <Button variant="ghost" size="icon" onClick={onBack}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                <ArrowLeft />
             </Button>
         )}
-        <Link href={`/profile/${conversation.participant.username}`}>
-            <UserAvatar user={conversation.participant} isOnline={conversation.participant.isOnline} />
-        </Link>
-        <div className="flex-1">
-            <Link href={`/profile/${conversation.participant.username}`} className="hover:underline">
-                <p className="font-semibold">{conversation.participant.name}</p>
-            </Link>
-            <p className="text-xs text-muted-foreground">{isTyping ? 'typing...' : conversation.participant.isOnline ? 'Online' : formatDistanceToNow(new Date().setHours(new Date().getHours() - 3), { addSuffix: true })}</p>
-        </div>
+        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} />
         <div className="ml-auto flex items-center gap-2">
             <AnimatePresence>
             {isSearching && (
@@ -526,11 +586,18 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                     <DropdownMenuItem asChild><Link href={`/call?type=video&userId=${conversation.participant.id}`}><Video className="mr-2 h-4 w-4"/> Video Call</Link></DropdownMenuItem>
-                     <DropdownMenuItem asChild><Link href={`/call?type=audio&userId=${conversation.participant.id}`}><Phone className="mr-2 h-4 w-4"/> Audio Call</Link></DropdownMenuItem>
-                     <DropdownMenuSeparator/>
-                     <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
-                     <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
+                    {!isGroup && participant && (
+                        <>
+                            <DropdownMenuItem asChild><Link href={`/call?type=video&userId=${participant.id}`}><Video className="mr-2 h-4 w-4"/> Video Call</Link></DropdownMenuItem>
+                            <DropdownMenuItem asChild><Link href={`/call?type=audio&userId=${participant.id}`}><Phone className="mr-2 h-4 w-4"/> Audio Call</Link></DropdownMenuItem>
+                            <DropdownMenuSeparator/>
+                            <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
+                            <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
+                        </>
+                    )}
+                    {isGroup && (
+                         <DropdownMenuItem><UserPlus className="mr-2 h-4 w-4"/> Add Member</DropdownMenuItem>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -540,9 +607,9 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
           {messageGroups.map((group, index) => renderMessageGroup(group, index))}
            {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
-                <UserAvatar user={conversation.participant} className="w-24 h-24 mb-4" />
+                <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
                 <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
-                <p>with {conversation.participant.name}</p>
+                <p>with {participant?.name}</p>
             </div>
           )}
         </div>
@@ -592,6 +659,69 @@ function ChatView({ conversation, onBack, onUpdateConversation }: { conversation
   );
 }
 
+function ChatHeader({ conversation, participant, currentUser }: { conversation: Conversation; participant: User | undefined; currentUser: User;}) {
+    const isGroup = conversation.type === 'group';
+    
+    if (isGroup) {
+        return (
+            <GroupMembersDialog conversation={conversation}>
+                <button className="flex items-center gap-3 text-left">
+                     {conversation.avatar ? (
+                         <Image src={conversation.avatar.imageUrl} alt={conversation.name || 'Group'} width={40} height={40} className="rounded-full h-10 w-10" />
+                     ) : (
+                        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center"><Users className="h-5 w-5"/></div>
+                     )}
+                    <div>
+                        <p className="font-semibold">{conversation.name}</p>
+                        <p className="text-xs text-muted-foreground">{conversation.participants.length} members</p>
+                    </div>
+                </button>
+            </GroupMembersDialog>
+        );
+    }
+    
+    if (participant) {
+        return (
+            <Link href={`/profile/${participant.username}`} className="flex items-center gap-3">
+                <UserAvatar user={participant} isOnline={participant.isOnline} />
+                <div className="flex-1">
+                    <p className="font-semibold">{participant.name}</p>
+                    <p className="text-xs text-muted-foreground">{participant.isOnline ? 'Online' : formatDistanceToNow(new Date().setHours(new Date().getHours() - 3), { addSuffix: true })}</p>
+                </div>
+            </Link>
+        )
+    }
+    
+    return null;
+}
+
+function GroupMembersDialog({ conversation, children }: { conversation: Conversation, children: React.ReactNode }) {
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{conversation.name}</DialogTitle>
+                    <p className="text-sm text-muted-foreground">{conversation.participants.length} Members</p>
+                </DialogHeader>
+                <ScrollArea className="h-96 mt-4">
+                    <div className="flex flex-col gap-2 p-1">
+                        {conversation.participants.map(user => (
+                            <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent">
+                                <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
+                                <div className="text-left">
+                                    <Link href={`/profile/${user.username}`} className="font-semibold hover:underline">{user.name}</Link>
+                                    <p className="text-sm text-gray-400">@{user.username}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 function ReadReceipt({ status }: { status: Message['status'] }) {
     if (status === 'sent') {
         return <Check className="h-4 w-4 text-muted-foreground/70" />;
@@ -605,8 +735,9 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
     return null;
 }
 
-function NewMessageDialog({ onSelectUser, children }: { onSelectUser: (user: User) => void, children: React.ReactNode }) {
+function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: User[]) => void, children: React.ReactNode }) {
     const [search, setSearch] = React.useState('');
+    const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
     const currentUser = mockUsers[0];
     const friends = mockUsers.filter(u => u.id !== currentUser.id);
 
@@ -614,6 +745,14 @@ function NewMessageDialog({ onSelectUser, children }: { onSelectUser: (user: Use
         friend.name.toLowerCase().includes(search.toLowerCase()) ||
         friend.username.toLowerCase().includes(search.toLowerCase())
     );
+
+    const handleToggleUser = (user: User) => {
+      setSelectedUsers(prev =>
+        prev.some(u => u.id === user.id)
+          ? prev.filter(u => u.id !== user.id)
+          : [...prev, user]
+      );
+    };
 
     return (
         <Dialog>
@@ -634,15 +773,19 @@ function NewMessageDialog({ onSelectUser, children }: { onSelectUser: (user: Use
                  <ScrollArea className="h-96 mt-4">
                     <div className="flex flex-col gap-2 p-1">
                         {filteredFriends.map(user => (
-                            <DialogClose key={user.id} asChild>
-                                <button className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" onClick={() => onSelectUser(user)}>
-                                    <UserAvatar user={user} isOnline={user.isOnline}/>
-                                    <div className="text-left">
-                                        <p className="font-semibold">{user.name}</p>
-                                        <p className="text-sm text-gray-400">@{user.username}</p>
-                                    </div>
-                                </button>
-                            </DialogClose>
+                           <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" onClick={() => handleToggleUser(user)}>
+                              <Checkbox 
+                                id={`user-select-${user.id}`}
+                                checked={selectedUsers.some(u => u.id === user.id)}
+                              />
+                              <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer">
+                                  <UserAvatar user={user} isOnline={user.isOnline}/>
+                                  <div className="text-left">
+                                      <p className="font-semibold">{user.name}</p>
+                                      <p className="text-sm text-gray-400">@{user.username}</p>
+                                  </div>
+                              </label>
+                           </div>
                         ))}
                          {filteredFriends.length === 0 && (
                             <div className="text-center text-muted-foreground py-10">
@@ -651,6 +794,11 @@ function NewMessageDialog({ onSelectUser, children }: { onSelectUser: (user: Use
                         )}
                     </div>
                 </ScrollArea>
+                <DialogClose asChild>
+                    <Button onClick={() => onSelectUsers(selectedUsers)} disabled={selectedUsers.length === 0}>
+                        Start Chat
+                    </Button>
+                </DialogClose>
             </DialogContent>
         </Dialog>
     )
