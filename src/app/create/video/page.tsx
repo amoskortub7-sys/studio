@@ -22,6 +22,7 @@ import {
     Bot,
     Plus,
     FilterX,
+    Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -29,23 +30,25 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
 
 const effects = [
-  { name: 'Beauty Mode', icon: Palette },
+  { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
   { name: 'Bling Effect', icon: Star },
   { name: 'Vintage Cam', icon: Camera },
   { name: 'Color Filters', icon: Sun },
-  { name: 'Anime Eyes', icon: Heart },
-  { name: 'Big Head', icon: Bot },
+  { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
+  { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
   { name: 'Wacky Mirror', icon: Wind },
-  { name: 'Sad Face', icon: Drama },
-  { name: 'Goofy Mouth', icon: Ghost },
-  { name: 'AR Makeup', icon: Palette },
-  { name: '3D Objects', icon: Plus },
+  { name: 'Sad Face', icon: Drama, isAi: true, prompt: 'Subtly alter the person\'s expression to look sad and pouty.' },
+  { name: 'Goofy Mouth', icon: Ghost, isAi: true, prompt: 'Give the person a comically large, goofy smile.' },
+  { name: 'AR Makeup', icon: Palette, isAi: true, prompt: 'Apply glamorous, artistic makeup to the person in the photo.' },
+  { name: '3D Objects', icon: Plus, isAi: true, prompt: 'Add floating, vibrant 3D geometric shapes around the person in the photo.' },
   { name: 'Rain Effect', icon: Wind },
 ];
 
-type EffectName = (typeof effects)[number]['name'] | null;
+type Effect = (typeof effects)[number];
+type EffectName = Effect['name'] | null;
 
 
 export default function CreateVideoPage() {
@@ -63,7 +66,8 @@ export default function CreateVideoPage() {
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
   const [isFlashOn, setIsFlashOn] = React.useState(false);
   const [recordedChunks, setRecordedChunks] = React.useState<Blob[]>([]);
-  const [activeEffect, setActiveEffect] = React.useState<EffectName>(null);
+  const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
+  const [isProcessingAi, setIsProcessingAi] = React.useState(false);
 
 
   // Cleanup stream on component unmount
@@ -224,6 +228,54 @@ export default function CreateVideoPage() {
     }
   };
 
+  const handleAiEffectCapture = async () => {
+    if (!videoRef.current || !activeEffect || !activeEffect.isAi || !activeEffect.prompt) {
+      return;
+    }
+
+    setIsProcessingAi(true);
+
+    const video = videoRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setIsProcessingAi(false);
+      toast({ variant: 'destructive', title: 'Could not process image' });
+      return;
+    }
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const photoDataUri = canvas.toDataURL('image/jpeg');
+
+    try {
+      const result = await applyVideoEffect({
+        photoDataUri,
+        effectPrompt: activeEffect.prompt,
+      });
+
+      // AI models can return images as webp, which isn't supported as a video codec.
+      // We'll treat it as a static image and pass it to the preview page.
+      // A more advanced solution would convert it, but this is a good start.
+      const isVideo = result.imageDataUri.includes('video');
+      const param = isVideo ? 'videoUrl' : 'imageUrl';
+
+      router.push(`/create/preview?${param}=${encodeURIComponent(result.imageDataUri)}`);
+    } catch (error) {
+      console.error('AI Effect failed:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Effect Failed',
+        description: 'The AI effect could not be applied. Please try again.',
+      });
+    } finally {
+      setIsProcessingAi(false);
+    }
+  };
+
+  const isAiEffectActive = !!activeEffect?.isAi;
+
 
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col">
@@ -252,17 +304,17 @@ export default function CreateVideoPage() {
         <video 
             ref={videoRef} 
             className={cn("w-full h-full object-cover transition-transform duration-300", {
-                'sepia contrast-125': activeEffect === 'Vintage Cam',
-                'animate-hue-rotate': activeEffect === 'Color Filters',
-                'scale-150': activeEffect === 'Big Head',
-                'animate-skew': activeEffect === 'Wacky Mirror',
+                'sepia contrast-125': activeEffect?.name === 'Vintage Cam',
+                'animate-hue-rotate': activeEffect?.name === 'Color Filters',
+                'scale-150': activeEffect?.name === 'Big Head',
+                'animate-skew': activeEffect?.name === 'Wacky Mirror',
             })}
             autoPlay 
             playsInline 
             muted
         />
-        {activeEffect === 'Bling Effect' && <BlingOverlay />}
-        {activeEffect === 'Rain Effect' && <RainOverlay />}
+        {activeEffect?.name === 'Bling Effect' && <BlingOverlay />}
+        {activeEffect?.name === 'Rain Effect' && <RainOverlay />}
 
          { !hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
@@ -280,6 +332,12 @@ export default function CreateVideoPage() {
                 {formatTime(elapsedTime)}
             </div>
         )}
+        {isProcessingAi && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                <p className="mt-4 text-lg">Applying AI effect...</p>
+            </div>
+        )}
       </div>
 
       {/* Right Sidebar Controls */}
@@ -293,6 +351,7 @@ export default function CreateVideoPage() {
 
       {/* Footer */}
       <footer className="w-full p-4 z-10 flex flex-col items-center gap-4">
+        { !isAiEffectActive && (
         <div className="flex items-center gap-4 text-sm font-medium">
           {[15, 60, 180].map(d => (
             <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400', 'disabled:opacity-50')} disabled={recordingStatus !== 'idle'}>
@@ -300,6 +359,7 @@ export default function CreateVideoPage() {
             </button>
           ))}
         </div>
+        )}
 
         <div className="w-full flex items-center justify-center gap-4">
             <div className="w-24 flex justify-center">
@@ -307,12 +367,23 @@ export default function CreateVideoPage() {
                 <Button variant="outline" size="lg" onClick={handleRetake} className="bg-transparent text-white border-white">Retake</Button>
               )}
             </div>
-            <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
-                {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
-                {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
-            </button>
+
+            { isAiEffectActive ? (
+                 <button onClick={handleAiEffectCapture} disabled={!hasCameraPermission || isProcessingAi} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                    <div className="h-full w-full rounded-full bg-primary/50 flex items-center justify-center">
+                        <Camera className="h-8 w-8 text-white"/>
+                    </div>
+                 </button>
+            ) : (
+                <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                    {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
+                    {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
+                </button>
+            )}
+
+
              <div className="w-24 flex justify-center">
-              {recordingStatus === 'idle' && (
+              {recordingStatus === 'idle' && !isAiEffectActive && (
                 <Button variant="outline" onClick={handleUploadClick} className="bg-white/90 text-black">Upload</Button>
               )}
               {recordingStatus === 'recorded' && (
@@ -335,7 +406,7 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
   )
 }
 
-function EffectsButton({ children, onSelectEffect, activeEffect }: { children: React.ReactNode; onSelectEffect: (effect: EffectName) => void; activeEffect: EffectName }) {
+function EffectsButton({ children, onSelectEffect, activeEffect }: { children: React.ReactNode; onSelectEffect: (effect: Effect | null) => void; activeEffect: Effect | null }) {
     const isEffectActive = !!activeEffect;
     
     return (
@@ -353,21 +424,26 @@ function EffectsButton({ children, onSelectEffect, activeEffect }: { children: R
                     )}
                 </DialogHeader>
                 <ScrollArea className="h-96">
-                    <div className="grid grid-cols-4 gap-4 p-4">
+                    <div className="grid grid-cols-3 gap-4 p-4 text-center">
                         {effects.map((effect) => (
                             <DialogClose key={effect.name} asChild>
                                 <button 
-                                    onClick={() => onSelectEffect(effect.name as EffectName)} 
+                                    onClick={() => onSelectEffect(effect)} 
                                     className={cn(
                                         "flex flex-col items-center gap-2 text-xs hover:scale-105 transition-transform",
-                                        activeEffect === effect.name && "scale-105"
+                                        activeEffect?.name === effect.name && "scale-105"
                                     )}
                                 >
                                     <div className={cn(
-                                        "w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center",
-                                        activeEffect === effect.name && "border-2 border-primary"
+                                        "w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center relative",
+                                        activeEffect?.name === effect.name && "border-2 border-primary"
                                     )}>
                                         <effect.icon className="w-8 h-8 text-primary" />
+                                        {effect.isAi && (
+                                            <div className="absolute top-1 right-1 text-white bg-primary/80 rounded-full">
+                                                <Sparkles className="w-3 h-3" />
+                                            </div>
+                                        )}
                                     </div>
                                     <span>{effect.name}</span>
                                 </button>

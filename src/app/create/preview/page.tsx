@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 import {
   ArrowLeft,
   Music,
@@ -41,20 +42,20 @@ export default function CreatePreviewPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-  const videoContainerRef = React.useRef<HTMLDivElement>(null);
+  const mediaContainerRef = React.useRef<HTMLDivElement>(null);
   const videoSrc = searchParams.get('videoUrl');
+  const imageSrc = searchParams.get('imageUrl');
 
   const [texts, setTexts] = React.useState<TextOverlay[]>([]);
   const [stickers, setStickers] = React.useState<StickerOverlay[]>([]);
 
 
   React.useEffect(() => {
-    if (!videoSrc) {
+    if (!videoSrc && !imageSrc) {
       router.replace('/create/video');
       return;
     }
-  }, [videoSrc, router]);
+  }, [videoSrc, imageSrc, router]);
 
   // Cleanup object URL on unmount
   React.useEffect(() => {
@@ -62,6 +63,7 @@ export default function CreatePreviewPage() {
       if (videoSrc) {
         URL.revokeObjectURL(videoSrc);
       }
+      // Data URIs (from AI) don't need to be revoked
     };
   }, [videoSrc]);
 
@@ -108,23 +110,21 @@ export default function CreatePreviewPage() {
 
   const handlePost = () => {
     toast({
-        title: "Video Posted!",
-        description: "Your video is now live.",
+        title: "Posted!",
+        description: "Your content is now live.",
     });
     router.push('/');
   }
 
   const handleAddToStory = () => {
-     if (!videoSrc) return;
+     if (!videoSrc && !imageSrc) return;
 
     const currentUser = mockUsers[0];
     const newStoryPage: StoryPage = {
       id: `page-${Date.now()}`,
-      // Since the video is a blob URL, we can't easily use it as an image.
-      // We'll use the user's avatar as a placeholder thumbnail.
-      // In a real app, we'd generate a thumbnail from the video.
-      image: currentUser.avatar,
-      video: videoSrc,
+      // In a real app, we'd generate a thumbnail. For now, use user avatar.
+      image: imageSrc ? {id: `img-${Date.now()}`, imageUrl: imageSrc, description: 'AI generated image', imageHint: 'ai generated'} : currentUser.avatar,
+      video: videoSrc ? videoSrc : undefined,
       duration: 10, 
     };
 
@@ -140,7 +140,7 @@ export default function CreatePreviewPage() {
 
     toast({
       title: 'Added to Story!',
-      description: 'Your video has been added to your story.',
+      description: 'Your content has been added to your story.',
     });
     router.push('/');
   }
@@ -150,7 +150,7 @@ export default function CreatePreviewPage() {
   }
 
 
-  if (!videoSrc) {
+  if (!videoSrc && !imageSrc) {
     return (
       <div className="h-screen w-screen bg-black flex items-center justify-center text-white">
         <p>Loading preview...</p>
@@ -160,9 +160,13 @@ export default function CreatePreviewPage() {
 
   return (
     <div className="relative h-screen w-screen bg-black text-white flex flex-col">
-      {/* Video Container */}
-      <div ref={videoContainerRef} className="relative w-full h-full flex items-center justify-center overflow-hidden">
-        <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
+      {/* Media Container */}
+      <div ref={mediaContainerRef} className="relative w-full h-full flex items-center justify-center overflow-hidden">
+        {videoSrc ? (
+            <video src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
+        ) : imageSrc ? (
+            <Image src={imageSrc} alt="Preview" layout="fill" objectFit="contain" />
+        ) : null}
         
         {/* Text Overlays */}
         {texts.map((text) => (
@@ -172,7 +176,7 @@ export default function CreatePreviewPage() {
               y={text.y}
               scale={text.scale}
               onDrag={(x, y) => updateTextPosition(text.id, x, y)}
-              boundsRef={videoContainerRef}
+              boundsRef={mediaContainerRef}
             >
                 <div className="relative group">
                     <span className="text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
@@ -193,7 +197,7 @@ export default function CreatePreviewPage() {
                 y={sticker.y}
                 scale={sticker.scale}
                 onDrag={(x, y) => updateStickerPosition(sticker.id, x, y)}
-                boundsRef={videoContainerRef}
+                boundsRef={mediaContainerRef}
             >
                 <div className="relative group">
                     <span className="text-6xl cursor-pointer">
