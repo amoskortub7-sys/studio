@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -39,9 +40,9 @@ const prompt = ai.definePrompt({
 Trending News: {{{trendingNews}}}
 User Interests: {{{interests}}}
 
-Generate a list of engaging post suggestions that would be relevant to the user. Suggest at least 3 ideas.
+Generate a list of 3-5 engaging post suggestions that would be relevant to the user.
 
-Format the output as a JSON array of strings.`,
+Format the output as a JSON object with a 'suggestions' key containing an array of strings.`,
 });
 
 const generatePostSuggestionsFlow = ai.defineFlow(

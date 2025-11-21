@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { UserListDialog } from '@/components/user-list-dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
+import Link from 'next/link';
 
 
 export default function ProfilePage() {
@@ -268,12 +269,20 @@ export default function ProfilePage() {
                 {/* Actions */}
                 <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
                   {isCurrentUserProfile ? (
-                    <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
-                      <Button size="lg" className="flex-1">
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Edit Profile
-                      </Button>
-                    </EditProfileWrapper>
+                    <>
+                      <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
+                        <Button size="lg" className="flex-1">
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Edit Profile
+                        </Button>
+                      </EditProfileWrapper>
+                       <Link href="/dashboard" passHref>
+                        <Button size="lg" variant="secondary" className="flex-1">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          Dashboard
+                        </Button>
+                      </Link>
+                    </>
                   ) : (
                     <>
                       <Button size="lg" className="flex-1" variant={isFollowing ? 'secondary' : 'default'} onClick={handleFollowToggle}>

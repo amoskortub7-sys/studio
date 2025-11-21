@@ -176,6 +176,13 @@ type NewPlaylistFeedItem = {
 
 export type MusicFeedItem = NewAlbumFeedItem | NewPlaylistFeedItem;
 
+export type CreatorAnalyticsData = {
+    date: string;
+    views: number;
+    threeSecondViews: number;
+    interactions: number;
+    followerChange: number;
+};
 
 export let mockUsers: User[] = [
   {
@@ -590,4 +597,29 @@ export const mockFollowers: User[] = [mockUsers[2], mockUsers[3]]; // Chris Lee,
 // People Alex is friends with (mutuals)
 export const mockFriends: User[] = [mockUsers[1]]; // Jane Smith
 
+
+// --- Creator Analytics Mock Data ---
+
+function generateAnalyticsData(days: number): CreatorAnalyticsData[] {
+  const data: CreatorAnalyticsData[] = [];
+  const today = new Date();
+  for (let i = 0; i < days; i++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+    
+    // Simulate some trend and randomness
+    const trend = Math.cos(i / 10) * 50 + (days - i);
+    
+    data.push({
+      date: date.toISOString().split('T')[0],
+      views: Math.floor(trend * (Math.random() * 500 + 800)),
+      threeSecondViews: Math.floor(trend * (Math.random() * 300 + 400)),
+      interactions: Math.floor(trend * (Math.random() * 50 + 20)),
+      followerChange: Math.floor((Math.random() - 0.4) * trend / 20),
+    });
+  }
+  return data.reverse();
+}
+
+export const mockCreatorAnalytics: CreatorAnalyticsData[] = generateAnalyticsData(56);
     
