@@ -4,11 +4,11 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight } from '@/lib/data';
+import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight, ImagePlaceholder } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -53,8 +53,10 @@ export default function ProfilePage() {
     // This effect can help if we navigate between profiles, to reset the state
     const foundUser = mockUsers.find((u) => u.username === username);
     setUser(foundUser);
-    setFollowersCount(foundUser?.followers || 0);
-    setIsFollowing(mockFriends.some(f => f.id === foundUser?.id));
+    if (foundUser) {
+      setFollowersCount(foundUser.followers);
+      setIsFollowing(mockFriends.some(f => f.id === foundUser.id));
+    }
   }, [username]);
 
 
@@ -63,11 +65,12 @@ export default function ProfilePage() {
   }
   
   // Mock data for followers/following lists
-  const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, 5);
-  const userFollowing = mockFriends.filter(u => u.id !== user.id).slice(0, 8);
+  const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, user.followers);
+  const userFollowing = mockFriends.filter(u => u.id !== user.id).slice(0, user.following);
 
 
   const handleFollowToggle = () => {
+    if (isCurrentUserProfile) return;
     if (isFollowing) {
         // Unfollow logic
         const friendIndex = mockFriends.findIndex(f => f.id === user.id);
@@ -85,6 +88,7 @@ export default function ProfilePage() {
   };
 
   const handleMessage = () => {
+    if (isCurrentUserProfile) return;
     const conversation = mockConversations.find(c => c.participant.id === user.id);
     if (conversation) {
       router.push(`/messages?conversationId=${conversation.id}`);
@@ -144,7 +148,8 @@ export default function ProfilePage() {
     router.push(`/stories/${user.username}?storyId=${storyId}`);
   };
 
-  const handleProfileUpdate = (updatedUser: User) => {
+  const handleProfileUpdate = (updatedData: Partial<User> & { avatar?: ImagePlaceholder, coverPhoto?: ImagePlaceholder }) => {
+    const updatedUser = { ...user, ...updatedData };
     setUser(updatedUser);
     const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
     if (userIndex !== -1) {
@@ -166,7 +171,7 @@ export default function ProfilePage() {
           <Card className="overflow-hidden rounded-lg border shadow-sm">
             <CardContent className="p-0">
               {/* Cover Photo */}
-              <button className="relative h-48 w-full sm:h-60 block" onClick={() => openLightbox([user.coverPhoto.imageUrl], 0)}>
+              <div className="relative group h-48 w-full sm:h-60 block">
                 <Image 
                   src={user.coverPhoto.imageUrl}
                   alt={`${user.name}'s cover photo`}
@@ -175,14 +180,29 @@ export default function ProfilePage() {
                   data-ai-hint={user.coverPhoto.imageHint}
                   priority
                 />
-              </button>
+                 {isCurrentUserProfile && (
+                  <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
+                      <Button variant="outline" className="bg-black/50 border-white/50 text-white hover:bg-black/70 hover:text-white">
+                        <Camera className="mr-2 h-4 w-4" />
+                        Edit Cover Photo
+                      </Button>
+                    </EditProfileDialog>
+                  </div>
+                )}
+              </div>
               
               <div className="relative flex flex-col items-center p-4 pt-0">
                 {/* Avatar */}
-                <div className="absolute -top-16">
-                  <button onClick={() => openLightbox([user.avatar.imageUrl], 0)} className="block rounded-full">
-                    <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
-                  </button>
+                <div className="absolute -top-16 group">
+                   <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
+                   {isCurrentUserProfile && (
+                     <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
+                        <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
+                            <Camera className="h-8 w-8 text-white" />
+                        </div>
+                     </EditProfileDialog>
+                   )}
                 </div>
 
                 {/* Name, Bio, and Actions */}
@@ -210,7 +230,10 @@ export default function ProfilePage() {
                 <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
                   {isCurrentUserProfile ? (
                     <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
-                      <Button size="lg" className="flex-1">Edit Profile</Button>
+                      <Button size="lg" className="flex-1">
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit Profile
+                      </Button>
                     </EditProfileDialog>
                   ) : (
                     <>
@@ -396,7 +419,17 @@ function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHi
   )
 }
 
-function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (user: User) => void, children: React.ReactNode }) {
+interface EditProfileData {
+    name: string;
+    username: string;
+    bio: string;
+    pronouns: string;
+    website: string;
+    avatar: ImagePlaceholder;
+    coverPhoto: ImagePlaceholder;
+}
+
+function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: EditProfileData) => void, children: React.ReactNode }) {
   const { toast } = useToast();
   const [formData, setFormData] = React.useState({
     name: user.name,
@@ -406,29 +439,80 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
     website: user.website || '',
   });
 
+  const [avatarPreview, setAvatarPreview] = React.useState(user.avatar.imageUrl);
+  const [coverPreview, setCoverPreview] = React.useState(user.coverPhoto.imageUrl);
+  const avatarInputRef = React.useRef<HTMLInputElement>(null);
+  const coverInputRef = React.useRef<HTMLInputElement>(null);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({...prev, [name]: value}));
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        if (type === 'avatar') {
+          setAvatarPreview(result);
+        } else {
+          setCoverPreview(result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const updatedUser = {
-        ...user,
-        ...formData
-    };
-    onProfileUpdate(updatedUser);
+    onProfileUpdate({
+        ...formData,
+        avatar: { ...user.avatar, imageUrl: avatarPreview },
+        coverPhoto: { ...user.coverPhoto, imageUrl: coverPreview },
+    });
     toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Edit Profile</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Image Previews */}
+          <div className="space-y-4">
+            <div>
+              <Label>Cover Photo</Label>
+              <div className="relative mt-1 group aspect-video w-full rounded-lg border bg-muted">
+                 <Image src={coverPreview} alt="Cover preview" fill className="object-cover rounded-lg" />
+                 <div 
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-lg"
+                    onClick={() => coverInputRef.current?.click()}
+                 >
+                    <Pencil className="h-6 w-6 text-white"/>
+                 </div>
+              </div>
+            </div>
+            <div>
+              <Label>Profile Photo</Label>
+               <div className="relative mt-1 group w-24 h-24 rounded-full mx-auto">
+                 <Image src={avatarPreview} alt="Avatar preview" fill className="object-cover rounded-full" />
+                 <div 
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-full"
+                    onClick={() => avatarInputRef.current?.click()}
+                 >
+                    <Pencil className="h-6 w-6 text-white"/>
+                 </div>
+              </div>
+            </div>
+            <input type="file" accept="image/*" ref={avatarInputRef} onChange={(e) => handleFileChange(e, 'avatar')} className="hidden" />
+            <input type="file" accept="image/*" ref={coverInputRef} onChange={(e) => handleFileChange(e, 'cover')} className="hidden" />
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" value={formData.name} onChange={handleInputChange} />
