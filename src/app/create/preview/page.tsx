@@ -19,16 +19,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-interface TextOverlay {
-  id: number;
-  content: string;
+interface Overlay {
+    id: number;
+    x: number;
+    y: number;
+    scale: number;
+    content: string;
+}
+
+interface TextOverlay extends Overlay {
   color: string;
 }
 
-interface StickerOverlay {
-    id: number;
-    content: string;
-}
+interface StickerOverlay extends Overlay {}
 
 const textColors = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
 const stickerList = ['😂', '❤️', '🔥', '🎉', '🤯', '👍', '😎', '💯', '✨', '🙏', '🙌', '😘'];
@@ -39,6 +42,7 @@ export default function CreatePreviewPage() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const videoContainerRef = React.useRef<HTMLDivElement>(null);
   const videoSrc = searchParams.get('videoUrl');
 
   const [texts, setTexts] = React.useState<TextOverlay[]>([]);
@@ -63,19 +67,42 @@ export default function CreatePreviewPage() {
 
 
   const handleAddText = (content: string, color: string) => {
-    setTexts([...texts, { id: Date.now(), content, color }]);
+    const newText: TextOverlay = { 
+        id: Date.now(), 
+        content, 
+        color, 
+        x: 50, 
+        y: 50, 
+        scale: 1,
+    };
+    setTexts([...texts, newText]);
   };
   
   const removeText = (id: number) => {
     setTexts(texts.filter(t => t.id !== id));
   }
+
+  const updateTextPosition = (id: number, x: number, y: number) => {
+    setTexts(texts.map(t => t.id === id ? {...t, x, y} : t));
+  }
   
   const handleAddSticker = (content: string) => {
-      setStickers([...stickers, { id: Date.now(), content }]);
+      const newSticker: StickerOverlay = { 
+          id: Date.now(), 
+          content,
+          x: 50, 
+          y: 50, 
+          scale: 1,
+      };
+      setStickers([...stickers, newSticker]);
   }
 
   const removeSticker = (id: number) => {
       setStickers(stickers.filter(s => s.id !== id));
+  }
+
+  const updateStickerPosition = (id: number, x: number, y: number) => {
+      setStickers(stickers.map(s => s.id === id ? {...s, x, y} : s));
   }
 
 
@@ -134,27 +161,49 @@ export default function CreatePreviewPage() {
   return (
     <div className="relative h-screen w-screen bg-black text-white flex flex-col">
       {/* Video Container */}
-      <div className="relative w-full h-full flex items-center justify-center">
+      <div ref={videoContainerRef} className="relative w-full h-full flex items-center justify-center overflow-hidden">
         <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
         
         {/* Text Overlays */}
         {texts.map((text) => (
-            <div key={text.id} className="absolute text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
-                {text.content}
-                 <button onClick={() => removeText(text.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5 z-20">
-                    <X className="w-3 h-3"/>
-                </button>
-            </div>
+            <DraggableResizable
+              key={text.id}
+              x={text.x}
+              y={text.y}
+              scale={text.scale}
+              onDrag={(x, y) => updateTextPosition(text.id, x, y)}
+              boundsRef={videoContainerRef}
+            >
+                <div className="relative group">
+                    <span className="text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+                        {text.content}
+                    </span>
+                    <button onClick={() => removeText(text.id)} className="absolute -top-3 -right-3 bg-red-500 rounded-full p-0.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <X className="w-3 h-3"/>
+                    </button>
+                </div>
+            </DraggableResizable>
         ))}
         
         {/* Sticker Overlays */}
         {stickers.map((sticker) => (
-            <div key={sticker.id} className="absolute text-6xl cursor-pointer">
-                <span>{sticker.content}</span>
-                 <button onClick={() => removeSticker(sticker.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5 z-20">
-                    <X className="w-3 h-3"/>
-                </button>
-            </div>
+            <DraggableResizable
+                key={sticker.id}
+                x={sticker.x}
+                y={sticker.y}
+                scale={sticker.scale}
+                onDrag={(x, y) => updateStickerPosition(sticker.id, x, y)}
+                boundsRef={videoContainerRef}
+            >
+                <div className="relative group">
+                    <span className="text-6xl cursor-pointer">
+                        {sticker.content}
+                    </span>
+                    <button onClick={() => removeSticker(sticker.id)} className="absolute -top-3 -right-3 bg-red-500 rounded-full p-0.5 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <X className="w-3 h-3"/>
+                    </button>
+                </div>
+            </DraggableResizable>
         ))}
       </div>
 
@@ -164,9 +213,7 @@ export default function CreatePreviewPage() {
         <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={handleBack}>
           <ArrowLeft />
         </Button>
-        <Button variant="secondary" className="rounded-full bg-black/50 text-white">
-          <Music className="mr-2 h-4 w-4" /> Add sound
-        </Button>
+        <div /> 
         <div />
       </header>
 
@@ -193,6 +240,90 @@ export default function CreatePreviewPage() {
     </div>
   );
 }
+
+// --- Draggable Component ---
+interface DraggableResizableProps {
+    children: React.ReactNode;
+    x: number;
+    y: number;
+    scale: number;
+    onDrag: (x: number, y: number) => void;
+    boundsRef: React.RefObject<HTMLElement>;
+}
+
+function DraggableResizable({ children, x, y, onDrag, boundsRef }: DraggableResizableProps) {
+    const isDraggingRef = React.useRef(false);
+    const dragStartPosRef = React.useRef({ x: 0, y: 0 });
+    const elementStartPosRef = React.useRef({ x: 0, y: 0 });
+    const elementRef = React.useRef<HTMLDivElement>(null);
+
+    const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
+        isDraggingRef.current = true;
+        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+        dragStartPosRef.current = { x: clientX, y: clientY };
+        elementStartPosRef.current = { x, y };
+        e.preventDefault();
+        e.stopPropagation();
+    };
+
+    const handleDragMove = React.useCallback((e: MouseEvent | TouchEvent) => {
+        if (!isDraggingRef.current || !boundsRef.current) return;
+
+        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+        const deltaX = clientX - dragStartPosRef.current.x;
+        const deltaY = clientY - dragStartPosRef.current.y;
+        
+        const newX = elementStartPosRef.current.x + (deltaX / boundsRef.current.clientWidth) * 100;
+        const newY = elementStartPosRef.current.y + (deltaY / boundsRef.current.clientHeight) * 100;
+
+        // Clamp position within bounds (0 to 100%)
+        const clampedX = Math.max(0, Math.min(100, newX));
+        const clampedY = Math.max(0, Math.min(100, newY));
+
+        onDrag(clampedX, clampedY);
+    }, [onDrag, boundsRef]);
+
+    const handleDragEnd = React.useCallback(() => {
+        isDraggingRef.current = false;
+    }, []);
+
+    React.useEffect(() => {
+        document.addEventListener('mousemove', handleDragMove);
+        document.addEventListener('touchmove', handleDragMove);
+        document.addEventListener('mouseup', handleDragEnd);
+        document.addEventListener('touchend', handleDragEnd);
+
+        return () => {
+            document.removeEventListener('mousemove', handleDragMove);
+            document.removeEventListener('touchmove', handleDragMove);
+            document.removeEventListener('mouseup', handleDragEnd);
+            document.removeEventListener('touchend', handleDragEnd);
+        };
+    }, [handleDragMove, handleDragEnd]);
+
+
+    return (
+        <div
+            ref={elementRef}
+            className="absolute cursor-move"
+            style={{
+                left: `${x}%`,
+                top: `${y}%`,
+                transform: 'translate(-50%, -50%)',
+                touchAction: 'none'
+            }}
+            onMouseDown={handleDragStart}
+            onTouchStart={handleDragStart}
+        >
+            {children}
+        </div>
+    );
+}
+
+// --- Other Components ---
 
 function IconButton({ icon: Icon, ...props }: { icon: React.ElementType } & React.ComponentProps<'button'>) {
   return (
