@@ -143,6 +143,8 @@ export type Message = {
   replyTo?: Message;
 };
 
+export type ConversationTheme = 'default' | 'blue' | 'green' | 'purple' | 'orange';
+
 export type Conversation = {
   id: string;
   type: 'direct' | 'group';
@@ -153,6 +155,7 @@ export type Conversation = {
   unreadCount: number;
   isPinned?: boolean;
   isMuted?: boolean;
+  theme?: ConversationTheme;
 };
 
 type NewAlbumFeedItem = {
@@ -558,10 +561,10 @@ const groupMessages: Message[] = [
 
 
 export let mockConversations: Conversation[] = [
-    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false },
-    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false },
+    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: 'green' },
+    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false, theme: 'blue' },
     { id: 'convo-2', type: 'direct', participants: [currentUser, mockUsers[2]], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
-    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false },
+    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false, theme: 'purple' },
     { id: 'convo-4', type: 'direct', participants: [currentUser, mockUsers[4]], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
 ];
 

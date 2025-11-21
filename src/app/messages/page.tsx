@@ -32,9 +32,10 @@ import {
     Trash2,
     Play,
     Pause,
+    Palette,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage } from '@/lib/data';
-import type { Conversation, Message, User, VoiceMemo } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo, ConversationTheme } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -331,7 +332,8 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 }
 
 function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined;}) {
-    const [messages, setMessages] = React.useState(conversation.messages);
+    const [currentConversation, setCurrentConversation] = React.useState(conversation);
+    const [messages, setMessages] = React.useState(currentConversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const [isTyping, setIsTyping] = React.useState(false);
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
@@ -347,8 +349,13 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const [searchIndex, setSearchIndex] = React.useState(0);
     const searchResultsRef = React.useRef<HTMLElement[]>([]);
     
-    const participant = getParticipant(conversation);
-    const isGroup = conversation.type === 'group';
+    const participant = getParticipant(currentConversation);
+    const isGroup = currentConversation.type === 'group';
+
+    React.useEffect(() => {
+        setCurrentConversation(conversation);
+        setMessages(conversation.messages);
+    }, [conversation])
 
     const sendMessage = (messageData: Partial<Message>) => {
         const message: Message = {
@@ -360,12 +367,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             reactions: [],
             ...messageData,
         };
-        setMessages(prev => [...prev, message]);
+        const newMessages = [...messages, message];
+        setMessages(newMessages);
+        onUpdateConversation({ ...currentConversation, messages: newMessages });
+
 
         // Simulate typing and read receipts
         setTimeout(() => {
           setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'delivered'} : m));
-          if (!isGroup) setIsTyping(true);
         }, 500);
         
         setTimeout(() => {
@@ -572,6 +581,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     setIsSearching(true);
   }
 
+  const handleThemeChange = (theme: ConversationTheme) => {
+    const updatedConvo = { ...currentConversation, theme };
+    setCurrentConversation(updatedConvo);
+    onUpdateConversation(updatedConvo);
+  }
+
   React.useEffect(() => {
     if(isSearching && searchResultsRef.current.length > 0) {
         setSearchIndex(searchResultsRef.current.length - 1);
@@ -581,14 +596,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className={cn("flex h-screen flex-col", currentConversation.theme && `theme-${currentConversation.theme}`)}>
       <header className="flex items-center gap-3 border-b p-4 bg-card">
         {onBack && (
             <Button variant="ghost" size="icon" onClick={onBack}>
                 <ArrowLeft />
             </Button>
         )}
-        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} />
+        <ChatHeader conversation={currentConversation} participant={participant} currentUser={currentUser} />
         <div className="ml-auto flex items-center gap-2">
             <AnimatePresence>
             {isSearching && (
@@ -618,6 +633,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                       <ThemeSelector onThemeChange={handleThemeChange}>
+                         <button className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full">
+                           <Palette className="mr-2 h-4 w-4"/>
+                           <span>Change Theme</span>
+                         </button>
+                       </ThemeSelector>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator/>
                     {!isGroup && participant && (
                         <>
                             <DropdownMenuItem asChild><Link href={`/call?type=video&userId=${participant.id}`}><Video className="mr-2 h-4 w-4"/> Video Call</Link></DropdownMenuItem>
@@ -940,3 +964,30 @@ function VoiceMessageBubble({ voiceMemo }: { voiceMemo: VoiceMemo }) {
   );
 }
 
+function ThemeSelector({ children, onThemeChange }: { children: React.ReactNode, onThemeChange: (theme: ConversationTheme) => void }) {
+  const themes: {name: ConversationTheme, color: string}[] = [
+    { name: 'default', color: 'bg-primary' },
+    { name: 'blue', color: 'bg-blue-500' },
+    { name: 'green', color: 'bg-green-500' },
+    { name: 'purple', color: 'bg-purple-500' },
+    { name: 'orange', color: 'bg-orange-500' },
+  ];
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent className="w-auto p-2">
+        <div className="flex gap-2">
+          {themes.map(theme => (
+            <PopoverClose key={theme.name} asChild>
+              <button 
+                onClick={() => onThemeChange(theme.name)} 
+                className={cn('h-8 w-8 rounded-full border-2 border-transparent hover:border-foreground', theme.color)} 
+              />
+            </PopoverClose>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

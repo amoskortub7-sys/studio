@@ -31,8 +31,8 @@
     --chart-5: 27 87% 67%;
     --radius: 0.75rem;
 
-    --chat-outgoing: 200 95% 90%;
-    --chat-outgoing-foreground: 240 10% 3.9%;
+    --chat-outgoing: hsl(var(--primary));
+    --chat-outgoing-foreground: hsl(var(--primary-foreground));
   }
   .dark {
     --background: 240 10% 3.9%;
@@ -60,9 +60,19 @@
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --chat-outgoing: 200 30% 25%;
-    --chat-outgoing-foreground: 0 0% 98%;
+    --chat-outgoing: hsl(var(--primary));
+    --chat-outgoing-foreground: hsl(var(--primary-foreground));
   }
+
+  .theme-blue { --chat-outgoing: 221 83% 53%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-green { --chat-outgoing: 142 76% 36%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-purple { --chat-outgoing: 262 84% 59%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-orange { --chat-outgoing: 25 95% 53%; --chat-outgoing-foreground: 0 0% 100%; }
+
+  .dark .theme-blue { --chat-outgoing: 217 91% 60%; }
+  .dark .theme-green { --chat-outgoing: 142 71% 45%; }
+  .dark .theme-purple { --chat-outgoing: 263 70% 50%; }
+  .dark .theme-orange { --chat-outgoing: 25 90% 55%; }
 }
 
 @layer base {
