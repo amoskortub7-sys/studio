@@ -246,7 +246,7 @@ export const mockAlbums: Album[] = [
   createAlbum('album-6', 'Chromatic Dreams', mockArtists[0], getImage('album-art-6')),
 ];
 
-const allMockSongs = mockAlbums.flatMap(album => album.songs);
+export const allMockSongs: Song[] = mockAlbums.flatMap(album => album.songs);
 
 export const mockPlaylists: Playlist[] = [
     { 

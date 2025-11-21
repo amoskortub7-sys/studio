@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { mockAlbums, mockArtists, allMockSongs } from '@/lib/data';
 
 const MAX_FILES = 12;
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/mp3'];
@@ -92,16 +93,39 @@ export default function UploadPage() {
   
   const handlePublish = () => {
     setIsUploading(true);
-    console.log({
-        isAlbum,
-        albumName,
-        tracks,
-        coverArt,
-        allowAsSound,
-    });
-    
-    // Simulate upload process
+
+    // Simulate upload and data creation
     setTimeout(() => {
+        // In a real app, you would upload files to a service like Firebase Storage
+        // and get back URLs. For now, we'll use local object URLs.
+        const coverArtUrl = coverArt ? URL.createObjectURL(coverArt) : 'https://picsum.photos/seed/default/400/400';
+        
+        // Use a generic artist or create a new one
+        const artist = mockArtists[0]; 
+
+        const newAlbum: Omit<import('@/lib/data').Album, 'songs'> = {
+            id: `album-${Date.now()}`,
+            title: isAlbum ? albumName : tracks[0].name,
+            artist,
+            cover: { id: `cover-${Date.now()}`, imageUrl: coverArtUrl, description: 'Uploaded cover', imageHint: 'album cover' },
+        };
+        
+        const newSongs = tracks.map((track, i) => ({
+            id: `song-${Date.now()}-${i}`,
+            title: track.name,
+            artist,
+            album: newAlbum,
+            duration: '3:00', // Mock duration
+            src: URL.createObjectURL(track.file),
+            // Here you'd save the `allowAsSound` property
+        }));
+
+        const fullNewAlbum = { ...newAlbum, songs: newSongs };
+
+        // Add to our mock data
+        mockAlbums.unshift(fullNewAlbum);
+        newSongs.forEach(song => allMockSongs.unshift(song));
+        
         setIsUploading(false);
         toast({
             title: 'Upload Successful!',
