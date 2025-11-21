@@ -95,6 +95,12 @@
       "description": "A person sketching in a notebook with a pencil",
       "imageUrl": "https://images.unsplash.com/photo-1554167382-3e39b55f1f9c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxzYWx0YmFlfGVufDB8fHx8MTc2NDE3MDM1OHww&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "person sketching"
+    },
+    {
+      "id": "link-nextjs",
+      "description": "Logo for Next.js framework",
+      "imageUrl": "https://images.unsplash.com/photo-1633356122544-f134324a6cee?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxuZXh0anN8ZW58MHx8fHwxNzY0MTgxNjU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "nextjs logo"
     }
   ]
 }

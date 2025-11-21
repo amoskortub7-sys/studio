@@ -33,6 +33,13 @@ export type Poll = {
   totalVotes: number;
 }
 
+export type LinkPreview = {
+  url: string;
+  title: string;
+  description: string;
+  image: ImagePlaceholder;
+}
+
 export type Post = {
   id: string;
   author: User;
@@ -42,6 +49,7 @@ export type Post = {
   video?: string;
   poll?: Poll;
   background?: string;
+  linkPreview?: LinkPreview;
   likes: number;
   comments: number;
   shares: number;
@@ -170,6 +178,21 @@ export const mockPosts: Post[] = [
     shares: 23,
     createdAt: '1d ago',
   },
+   {
+    id: 'post-link',
+    author: mockUsers[1],
+    content: 'Check out this article on the new Next.js features. Some really interesting updates for developers!',
+    linkPreview: {
+      url: 'https://nextjs.org',
+      title: 'Next.js by Vercel - The React Framework for Production',
+      description: 'Production grade React applications that scale. The world’s leading companies use Next.js by Vercel to build static and dynamic websites and web applications.',
+      image: getImage('link-nextjs'),
+    },
+    likes: 88,
+    comments: 15,
+    shares: 9,
+    createdAt: '2d ago',
+  },
   {
     id: 'post-3',
     author: mockUsers[2],
@@ -223,3 +246,5 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4 },
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
+
+    

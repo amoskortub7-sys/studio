@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import * as React from 'react';
 import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
-import type { Post, Poll } from '@/lib/data';
+import type { Post, Poll, LinkPreview } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
@@ -160,6 +160,10 @@ export function PostCard({ post }: { post: Post }) {
         {!hasBackground && post.poll && (
             <PollDisplay poll={post.poll} postId={post.id} />
         )}
+        
+        {!hasBackground && post.linkPreview && (
+          <LinkPreviewCard preview={post.linkPreview} />
+        )}
       </CardContent>
 
       <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
@@ -222,7 +226,6 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
         value={selectedOption || undefined}
         onValueChange={handleOptionChange}
         className="mt-3 space-y-2"
-        disabled={false}
       >
         {poll.options.map((option, index) => {
           const isSelected = selectedOption === option.text;
@@ -280,3 +283,28 @@ function ActionButton({ icon: Icon, label }: { icon: React.ElementType, label: s
     </Button>
   );
 }
+
+function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
+  return (
+    <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg border overflow-hidden hover:bg-accent transition-colors">
+      <div className="flex flex-col sm:flex-row">
+        <div className="relative w-full sm:w-1/3 aspect-video sm:aspect-square">
+           <Image
+            src={preview.image.imageUrl}
+            alt={preview.title}
+            fill
+            className="object-cover"
+            data-ai-hint={preview.image.imageHint}
+          />
+        </div>
+        <div className="p-4 flex-1">
+          <p className="text-sm font-semibold">{preview.title}</p>
+          <p className="text-xs text-muted-foreground line-clamp-2">{preview.description}</p>
+          <p className="text-xs text-muted-foreground mt-2 uppercase">{new URL(preview.url).hostname}</p>
+        </div>
+      </div>
+    </a>
+  );
+}
+
+    
