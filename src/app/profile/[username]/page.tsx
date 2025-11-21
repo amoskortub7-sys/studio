@@ -1,15 +1,14 @@
 
-
 'use client';
 
 import Image from 'next/image';
-import { useParams, notFound } from 'next/navigation';
+import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, StoryHighlight, User } from '@/lib/data';
+import { mockPosts, mockUsers, mockStories, StoryHighlight, User, mockFollowers, mockFriends, mockConversations } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -24,22 +23,72 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from '@/components/image-lightbox';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 export default function ProfilePage() {
   const params = useParams();
+  const router = useRouter();
   const { toast } = useToast();
   const username = params.username as string;
   
   const [isLightboxOpen, setIsLightboxOpen] = React.useState(false);
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
-
-  const user = mockUsers.find((u) => u.username === username);
+  
+  // Use React state to manage user data to see updates immediately
+  const [user, setUser] = React.useState(() => mockUsers.find((u) => u.username === username));
   const currentUser = mockUsers[0];
+  const isCurrentUserProfile = user?.id === currentUser.id;
+
+  // State for relationship management
+  const [isFollowing, setIsFollowing] = React.useState(() => mockFriends.some(f => f.id === user?.id));
+  const [followersCount, setFollowersCount] = React.useState(user?.followers || 0);
+
+  React.useEffect(() => {
+    // This effect can help if we navigate between profiles, to reset the state
+    const foundUser = mockUsers.find((u) => u.username === username);
+    setUser(foundUser);
+    setFollowersCount(foundUser?.followers || 0);
+    setIsFollowing(mockFriends.some(f => f.id === foundUser?.id));
+  }, [username]);
+
 
   if (!user) {
     notFound();
   }
+
+  const handleFollowToggle = () => {
+    if (isFollowing) {
+        // Unfollow logic
+        const friendIndex = mockFriends.findIndex(f => f.id === user.id);
+        if(friendIndex > -1) mockFriends.splice(friendIndex, 1);
+        setIsFollowing(false);
+        setFollowersCount(prev => prev - 1);
+        toast({ title: `Unfollowed ${user.name}` });
+    } else {
+        // Follow logic
+        mockFriends.push(user);
+        setIsFollowing(true);
+        setFollowersCount(prev => prev + 1);
+        toast({ title: `You are now following ${user.name}` });
+    }
+  };
+
+  const handleMessage = () => {
+    const conversation = mockConversations.find(c => c.participant.id === user.id);
+    if (conversation) {
+      router.push(`/messages?conversationId=${conversation.id}`);
+    } else {
+        toast({
+            variant: 'destructive',
+            title: 'No conversation found',
+            description: 'Start a conversation from the messages page.',
+        });
+    }
+  };
   
   const userPosts = mockPosts.filter((post) => post.author.id === user.id);
   const pinnedPost = userPosts.find(post => post.isPinned);
@@ -47,13 +96,13 @@ export default function ProfilePage() {
   const videoPosts = userPosts.filter(post => post.video);
   const imagePosts = userPosts.filter(post => post.images && post.images.length > 0);
 
-  const isCurrentUserProfile = user.id === currentUser.id;
 
   const handleBlock = () => {
     toast({
       title: `Blocked ${user.name}`,
       description: "You will no longer see their posts or profile.",
     });
+    router.push('/');
   };
 
   const handleReport = () => {
@@ -69,6 +118,32 @@ export default function ProfilePage() {
     setIsLightboxOpen(true);
   };
   const closeLightbox = () => setIsLightboxOpen(false);
+  
+  const handleHighlightClick = (highlight: StoryHighlight) => {
+    // This is a simulation. A real app would need a more robust way to find/construct the story.
+    const storyId = `story-highlight-${highlight.id}`;
+    const story: Story = {
+      id: storyId,
+      user: user,
+      pages: highlight.pages,
+      createdAt: "Highlights"
+    }
+
+    // Add to mock data if it doesn't exist, to make it viewable
+    if (!mockStories.find(s => s.id === storyId)) {
+        mockStories.unshift(story);
+    }
+    
+    router.push(`/stories/${user.username}?storyId=${storyId}`);
+  };
+
+  const handleProfileUpdate = (updatedUser: User) => {
+    setUser(updatedUser);
+    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
+    if (userIndex !== -1) {
+        mockUsers[userIndex] = updatedUser;
+    }
+  }
 
   return (
     <>
@@ -110,7 +185,7 @@ export default function ProfilePage() {
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
                     )}
                     <p className="mt-2 text-sm">
-                        <strong>{formatNumber(user.followers)}</strong> followers
+                        <strong>{formatNumber(followersCount)}</strong> followers
                         <span className="mx-1">·</span>
                         <strong>{formatNumber(user.following)}</strong> following
                     </p>
@@ -120,13 +195,16 @@ export default function ProfilePage() {
                 {/* Actions */}
                 <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
                   {isCurrentUserProfile ? (
+                    <EditProfileDialog user={user} onProfileUpdate={handleProfileUpdate}>
                       <Button size="lg" className="flex-1">Edit Profile</Button>
+                    </EditProfileDialog>
                   ) : (
                     <>
-                      <Button size="lg" className="flex-1">
-                          <UserPlus className="mr-2 h-5 w-5" /> Follow
+                      <Button size="lg" className="flex-1" variant={isFollowing ? 'secondary' : 'default'} onClick={handleFollowToggle}>
+                          {isFollowing ? <UserCheck className="mr-2 h-5 w-5" /> : <UserPlus className="mr-2 h-5 w-5" />}
+                          {isFollowing ? 'Following' : 'Follow'}
                       </Button>
-                      <Button size="lg" variant="secondary" className="flex-1">
+                      <Button size="lg" variant="secondary" className="flex-1" onClick={handleMessage}>
                           <MessageCircle className="mr-2 h-5 w-5" /> Message
                       </Button>
                     </>
@@ -148,6 +226,11 @@ export default function ProfilePage() {
                               </DropdownMenuItem>
                           </>
                           )}
+                           {isCurrentUserProfile && (
+                              <DropdownMenuItem>
+                                  Settings
+                              </DropdownMenuItem>
+                          )}
                       </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -155,7 +238,7 @@ export default function ProfilePage() {
                 {user.highlights && user.highlights.length > 0 && (
                   <div className="w-full">
                     <Separator className="mt-6 mb-4" />
-                    <StoryHighlights highlights={user.highlights} />
+                    <StoryHighlights highlights={user.highlights} onHighlightClick={handleHighlightClick}/>
                   </div>
                 )}
               </div>
@@ -271,7 +354,7 @@ export default function ProfilePage() {
 }
 
 
-function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
+function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHighlight[], onHighlightClick: (highlight: StoryHighlight) => void }) {
   return (
     <div>
         <h2 className="font-bold text-lg text-left">Story Highlights</h2>
@@ -280,7 +363,7 @@ function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
             <div className="flex gap-4 pb-4">
                 {highlights.map(highlight => (
                     <div key={highlight.id} className="flex flex-col items-center gap-2 text-center w-20 shrink-0">
-                        <button className="h-20 w-20 rounded-full border-2 border-border overflow-hidden flex items-center justify-center">
+                        <button onClick={() => onHighlightClick(highlight)} className="h-20 w-20 rounded-full border-2 border-border overflow-hidden flex items-center justify-center">
                             <Image
                                 src={highlight.cover.imageUrl}
                                 alt={highlight.title}
@@ -296,5 +379,67 @@ function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
             <ScrollBar orientation="horizontal" />
         </ScrollArea>
     </div>
+  )
+}
+
+function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (user: User) => void, children: React.ReactNode }) {
+  const { toast } = useToast();
+  const [formData, setFormData] = React.useState({
+    name: user.name,
+    username: user.username,
+    bio: user.bio,
+    pronouns: user.pronouns || '',
+    website: user.website || '',
+  });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({...prev, [name]: value}));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updatedUser = {
+        ...user,
+        ...formData
+    };
+    onProfileUpdate(updatedUser);
+    toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
+  };
+  
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit Profile</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" name="name" value={formData.name} onChange={handleInputChange} />
+          </div>
+           <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" name="username" value={formData.username} onChange={handleInputChange} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="bio">Bio</Label>
+            <Textarea id="bio" name="bio" value={formData.bio} onChange={handleInputChange} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pronouns">Pronouns</Label>
+            <Input id="pronouns" name="pronouns" value={formData.pronouns} onChange={handleInputChange} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="website">Website</Label>
+            <Input id="website" name="website" value={formData.website} onChange={handleInputChange} />
+          </div>
+          <DialogClose asChild>
+            <Button type="submit">Save Changes</Button>
+          </DialogClose>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
