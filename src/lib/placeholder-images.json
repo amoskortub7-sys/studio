@@ -9,13 +9,13 @@
     {
       "id": "profile2",
       "description": "Portrait of Jane Smith",
-      "imageUrl": "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHx3b21hbiUyMHBvcnRyYWl0fGVufDB8fHx8MTc2MzY1NzY3NHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHx3b21hbiUyMHBvcnRyYWl0fGVufDB8fHx8fDE3NjM2NTc2NzR8MA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "woman portrait"
     },
     {
       "id": "profile3",
       "description": "Portrait of Chris Lee",
-      "imageUrl": "https://images.unsplash.com/photo-1656338997878-279d71d48f6e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxtYW4lMjBzbWlsaW5nfGVufDB8fHx8MTc2MzU4MDgwMXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1656338997878-279d71d48f6e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxtYW4lMjBzbWlsaW5nfGVufDB8fHx8fDE3NjM1ODAwODF8MA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "man smiling"
     },
     {
@@ -131,6 +131,60 @@
       "description": "Cover photo for Leo Garcia",
       "imageUrl": "https://images.unsplash.com/photo-1511379938547-c1f69419868d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtdXNpYyUyMHZpYmVzfGVufDB8fHx8fDE3NjQxODU1MTN8MA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "music vibes"
+    },
+    {
+      "id": "album-art-1",
+      "description": "Abstract colorful geometric album art",
+      "imageUrl": "https://images.unsplash.com/photo-1688649425405-3c358azzi61a2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGFsYnVtJTIwY292ZXJ8ZW58MHx8fHwxNzE5NDkwOTU5fDA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "abstract album cover"
+    },
+    {
+      "id": "album-art-2",
+      "description": "Serene landscape with mountains and a lake at sunrise",
+      "imageUrl": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxsYW5kc2NhcGUlMjBhbGJ1bSUyMGNvdmVyfGVufDB8fHx8MTcxOTQ5MDk1OXww&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "landscape album cover"
+    },
+    {
+      "id": "album-art-3",
+      "description": "Minimalist black and white design with a single shape",
+      "imageUrl": "https://images.unsplash.com/photo-1519642918688-7e43b19245d8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwYWxidW0lMjBjb3ZlcnxlbnwwfHx8fDE3MTk0OTEwMTZ8MA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "minimalist album cover"
+    },
+    {
+      "id": "album-art-4",
+      "description": "Vintage-style portrait with film grain",
+      "imageUrl": "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx2aW50YWdlJTIwYWxidW0lMjBjb3ZlcnxlbnwwfHx8fDE3MTk0OTEwMTZ8MA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "vintage album cover"
+    },
+    {
+      "id": "album-art-5",
+      "description": "Futuristic cityscape with neon lights",
+      "imageUrl": "https://images.unsplash.com/photo-1534430480872-3498386e7856?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxmdXR1cmlzdGljJTIwYWxidW0lMjBjb3ZlcnxlbnwwfHx8fDE3MTk0OTEwMTZ8MA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "futuristic album cover"
+    },
+    {
+      "id": "album-art-6",
+      "description": "Psychedelic pattern with swirling colors",
+      "imageUrl": "https://images.unsplash.com/photo-1558525384-3d7a3a6964a2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwc3ljaGVkZWxpYyUyMGFsYnVtJTIwY292ZXJ8ZW58MHx8fHwxNzE5NDkxMTA3fDA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "psychedelic album cover"
+    },
+    {
+      "id": "playlist-1",
+      "description": "A vibrant image of people dancing at a party",
+      "imageUrl": "https://images.unsplash.com/photo-1524368535928-5b5e00ddc76b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjaGlsbCUyMHZpYmVzJTIwbXVzaWN8ZW58MHx8fHwxNzE5NDkxMjgzfDA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "chill vibes"
+    },
+    {
+      "id": "playlist-2",
+      "description": "A person running on a trail at sunset",
+      "imageUrl": "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx3b3Jrb3V0JTIwYmFuZ2Vyc3xlbnwwfHx8fDE3MTk0OTEyODN8MA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "workout music"
+    },
+    {
+      "id": "playlist-3",
+      "description": "A cozy room with a record player and a cup of coffee",
+      "imageUrl": "https://images.unsplash.com/photo-1589156229692-054944436573?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxsb2ZpJTIwYmVhdHN8ZW58MHx8fHwxNzE5NDkxMjg0fDA&ixlib=rb-4.0.3&q=80&w=400",
+      "imageHint": "lofi beats"
     }
   ]
 }

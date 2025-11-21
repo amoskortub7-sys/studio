@@ -23,6 +23,35 @@ export type User = {
   highlights?: StoryHighlight[];
 };
 
+export type Artist = {
+  id: string;
+  name: string;
+  avatar: ImagePlaceholder;
+};
+
+export type Album = {
+  id: string;
+  title: string;
+  artist: Artist;
+  cover: ImagePlaceholder;
+};
+
+export type Song = {
+  id: string;
+  title: string;
+  artist: Artist;
+  album: Album;
+  duration: string;
+};
+
+export type Playlist = {
+  id: string;
+  title: string;
+  description: string;
+  cover: ImagePlaceholder;
+  createdBy: string;
+};
+
 export type StoryHighlight = {
   id: string;
   title: string;
@@ -181,6 +210,39 @@ export const mockUsers: User[] = [
     following: 750,
   },
 ];
+
+export const mockArtists: Artist[] = [
+  { id: 'artist-1', name: 'Stardust Echoes', avatar: getImage('profile1') },
+  { id: 'artist-2', name: 'Neon Bloom', avatar: getImage('profile2') },
+  { id: 'artist-3', name: 'Solaris', avatar: getImage('profile3') },
+  { id: 'artist-4', name: 'Midnight Passenger', avatar: getImage('profile4') },
+];
+
+export const mockAlbums: Album[] = [
+  { id: 'album-1', title: 'Galactic Tides', artist: mockArtists[0], cover: getImage('album-art-1') },
+  { id: 'album-2', title: 'Electric Petals', artist: mockArtists[1], cover: getImage('album-art-2') },
+  { id: 'album-3', title: 'Helios', artist: mockArtists[2], cover: getImage('album-art-3') },
+  { id: 'album-4', title: 'Nocturnes', artist: mockArtists[3], cover: getImage('album-art-4') },
+  { id: 'album-5', title: 'Future Memories', artist: mockArtists[1], cover: getImage('album-art-5') },
+  { id: 'album-6', title: 'Chromatic Dreams', artist: mockArtists[0], cover: getImage('album-art-6') },
+];
+
+export const mockRecentlyPlayed: (Album | Playlist)[] = [
+    mockAlbums[0],
+    { id: 'playlist-1', title: 'Chill Vibes', description: 'Your favorite tracks to relax and unwind.', cover: getImage('playlist-1'), createdBy: 'VIMore' },
+    mockAlbums[2],
+    { id: 'playlist-2', title: 'Workout Bangers', description: 'High-energy tracks to power your workout.', cover: getImage('playlist-2'), createdBy: 'VIMore' },
+    mockAlbums[3],
+    { id: 'playlist-3', title: 'Lofi Beats', description: 'Instrumental beats for study, work, or focus.', cover: getImage('playlist-3'), createdBy: 'VIMore' },
+];
+
+
+export const mockMadeForYou: Playlist[] = [
+    { id: 'playlist-1', title: 'Chill Vibes', description: 'Your favorite tracks to relax and unwind.', cover: getImage('playlist-1'), createdBy: 'VIMore' },
+    { id: 'playlist-2', title: 'Workout Bangers', description: 'High-energy tracks to power your workout.', cover: getImage('playlist-2'), createdBy: 'VIMore' },
+    { id: 'playlist-3', title: 'Lofi Beats', description: 'Instrumental beats for study, work, or focus.', cover: getImage('playlist-3'), createdBy: 'VIMore' },
+];
+
 
 export const mockStories: Story[] = [
   {
