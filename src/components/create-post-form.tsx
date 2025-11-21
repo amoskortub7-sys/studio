@@ -329,9 +329,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen} disabled={!isTextOnlyPost}>
-                <IconButton icon={Palette} tooltip="Background" disabled={!isTextOnlyPost}/>
-              </BackgroundSelectorButton>
+              {isTextOnlyPost && (
+                <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
+                    <IconButton icon={Palette} tooltip="Background"/>
+                </BackgroundSelectorButton>
+              )}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
@@ -358,9 +360,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen} disabled={!isTextOnlyPost}>
-                <IconButton icon={Palette} tooltip="Background" disabled={!isTextOnlyPost} />
-              </BackgroundSelectorButton>
+              {isTextOnlyPost && (
+                <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
+                    <IconButton icon={Palette} tooltip="Background" />
+                </BackgroundSelectorButton>
+              )}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
@@ -793,3 +797,5 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
+    
