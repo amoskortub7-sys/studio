@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 type UserAvatarProps = {
   user: User;
   className?: string;
+  isOnline?: boolean;
 };
 
-export function UserAvatar({ user, className }: UserAvatarProps) {
+export function UserAvatar({ user, className, isOnline = user.isOnline }: UserAvatarProps) {
   const initial = user.name.charAt(0);
   
   return (
@@ -20,7 +21,7 @@ export function UserAvatar({ user, className }: UserAvatarProps) {
         />
         <AvatarFallback>{initial}</AvatarFallback>
       </Avatar>
-      {user.isOnline && (
+      {isOnline && (
         <span className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-green-500 ring-2 ring-background" />
       )}
     </div>

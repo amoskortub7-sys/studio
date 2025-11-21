@@ -133,6 +133,7 @@ export type Message = {
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
+  replyTo?: Message;
 };
 
 export type Conversation = {
@@ -140,6 +141,8 @@ export type Conversation = {
   participant: User;
   messages: Message[];
   unreadCount: number;
+  isPinned?: boolean;
+  isMuted?: boolean;
 };
 
 type NewAlbumFeedItem = {
@@ -536,10 +539,10 @@ const messagesUser4: Message[] = [
 
 
 export let mockConversations: Conversation[] = [
-    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2, unreadCount: 1 },
-    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3, unreadCount: 0 },
-    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4, unreadCount: 0 },
-    { id: 'convo-4', participant: mockUsers[4], messages: [], unreadCount: 0 },
+    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false },
+    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
+    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false },
+    { id: 'convo-4', participant: mockUsers[4], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
 ];
 
 // --- My Library Mock Data ---
