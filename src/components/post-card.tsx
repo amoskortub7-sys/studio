@@ -25,6 +25,7 @@ import { mockUsers } from '@/lib/data';
 import { Textarea } from './ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { ScrollArea } from './ui/scroll-area';
+import { ImageLightbox } from './image-lightbox';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -63,6 +64,7 @@ export function PostCard({ post }: { post: Post }) {
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isCommentSectionOpen, setIsCommentSectionOpen] = React.useState(false);
+  const [lightboxImageUrl, setLightboxImageUrl] = React.useState<string | null>(null);
 
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
@@ -81,50 +83,168 @@ export function PostCard({ post }: { post: Post }) {
     setIsLiked(!isLiked);
   }
 
+  const openLightbox = (url: string) => setLightboxImageUrl(url);
+  const closeLightbox = () => setLightboxImageUrl(null);
+
   return (
-    <Card className={cn(
-      "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
-      hasBackground && 'border-0 bg-transparent shadow-none'
-    )}>
-      {hasBackground ? (
-          <div
-            className={cn(
-                'relative w-full aspect-square flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden',
-                post.background?.startsWith('bg-gradient') ? post.background : ''
-            )}
-            style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
-          >
-            <div className="absolute inset-0 bg-black/20" />
-            <header className="relative flex-row items-center gap-3 flex z-10">
-                <Link href={`/profile/${post.author.username}`}>
-                    <UserAvatar user={post.author} className="h-10 w-10" />
-                </Link>
-                <div className="flex-1">
-                  <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                    <p className="font-semibold text-white/90">
-                        {post.author.name}
-                        {post.coAuthors && post.coAuthors.length > 0 && (
-                            <span className="ml-1 font-normal text-white/70">
-                                with {post.coAuthors.map(author => author.name).join(', ')}
-                            </span>
-                        )}
-                    </p>
+    <>
+      <ImageLightbox 
+        isOpen={!!lightboxImageUrl}
+        imageUrl={lightboxImageUrl || ''}
+        onClose={closeLightbox}
+      />
+      <Card className={cn(
+        "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
+        hasBackground && 'border-0 bg-transparent shadow-none'
+      )}>
+        {hasBackground ? (
+            <div
+              className={cn(
+                  'relative w-full aspect-square flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden',
+                  post.background?.startsWith('bg-gradient') ? post.background : ''
+              )}
+              style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+            >
+              <div className="absolute inset-0 bg-black/20" />
+              <header className="relative flex-row items-center gap-3 flex z-10">
+                  <Link href={`/profile/${post.author.username}`}>
+                      <UserAvatar user={post.author} className="h-10 w-10" />
                   </Link>
-                  <p className="text-xs text-white/70">{post.createdAt}</p>
-                </div>
-                <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
-                    <MoreHorizontal className="h-5 w-5" />
-                </Button>
-            </header>
-            <div className="relative flex-1 flex items-center justify-center">
-              <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
+                  <div className="flex-1">
+                    <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                      <p className="font-semibold text-white/90">
+                          {post.author.name}
+                          {post.coAuthors && post.coAuthors.length > 0 && (
+                              <span className="ml-1 font-normal text-white/70">
+                                  with {post.coAuthors.map(author => author.name).join(', ')}
+                              </span>
+                          )}
+                      </p>
+                    </Link>
+                    <p className="text-xs text-white/70">{post.createdAt}</p>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
+                      <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+              </header>
+              <div className="relative flex-1 flex items-center justify-center">
+                <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
+              </div>
+              <footer className="relative flex-col items-start gap-2 z-10">
+                <LikesDialog post={post} likeCount={likeCount}>
+                  <div className="flex w-full items-center justify-between text-sm text-white/80">
+                      <div className="flex items-center gap-1">
+                          <div className="p-1 rounded-full bg-white/90">
+                              <Heart className="h-3 w-3 text-red-500 fill-current" />
+                          </div>
+                          <span>{formatNumber(likeCount)}</span>
+                      </div>
+                      <div className="flex items-center gap-4">
+                          <span>{formatNumber(post.comments.length)} comments</span>
+                          <span>{formatNumber(post.shares)} shares</span>
+                      </div>
+                  </div>
+                </LikesDialog>
+                <Separator className="bg-white/20 my-2"/>
+                <div className="grid w-full grid-cols-3 text-white/90">
+                      <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
+                      <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <div role="button" className="w-full">
+                            <ActionButton icon={Share2} label="Share" isBackgroundPost />
+                          </div>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onClick={handleCopyLink}>
+                            <LinkIcon className="mr-2 h-4 w-4" />
+                            Copy Link
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Send className="mr-2 h-4 w-4" />
+                            Share to Direct Message
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                  </div>
+              </footer>
             </div>
-            <footer className="relative flex-col items-start gap-2 z-10">
-               <LikesDialog post={post} likeCount={likeCount}>
-                <div className="flex w-full items-center justify-between text-sm text-white/80">
+        ) : (
+          <>
+            <CardHeader className="flex-row items-center gap-3 p-4">
+              <Link href={`/profile/${post.author.username}`}>
+                  <UserAvatar user={post.author} className="h-10 w-10" />
+              </Link>
+              <div className="flex-1">
+                <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                    <p className="font-semibold">
+                      {post.author.name}
+                      {post.coAuthors && post.coAuthors.length > 0 && (
+                          <span className="ml-1 font-normal text-muted-foreground">
+                              with {post.coAuthors.map(author => author.name).join(', ')}
+                          </span>
+                      )}
+                    </p>
+                </Link>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <p>{post.createdAt}</p>
+                  {post.isPinned && <Pin className="w-3 h-3" />}
+                </div>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-9 w-9">
+                      <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
+                  <DropdownMenuItem>Mute post</DropdownMenuItem>
+                  <DropdownMenuItem>Block user</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </CardHeader>
+            
+            <CardContent className="px-4 pb-2 pt-0">
+              <p className="mb-4 whitespace-pre-wrap">
+                {renderContent(post.content, isExpanded)}
+                {isLongPost && (
+                    <button 
+                        onClick={() => setIsExpanded(!isExpanded)} 
+                        className="text-primary font-semibold ml-1 hover:underline"
+                    >
+                        {isExpanded ? 'See less' : 'See more'}
+                    </button>
+                )}
+              </p>
+
+              {post.video && (
+                  <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                      <video src={post.video} className="w-full h-full object-cover" controls playsInline />
+                  </div>
+              )}
+
+              {post.images && post.images.length > 0 && (
+                <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                  <ImageGrid images={post.images} onImageClick={openLightbox} />
+                </div>
+              )}
+
+              {post.poll && (
+                  <PollDisplay poll={post.poll} postId={post.id} />
+              )}
+              
+              {post.linkPreview && (
+                <LinkPreviewCard preview={post.linkPreview} />
+              )}
+            </CardContent>
+
+            <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
+              <LikesDialog post={post} likeCount={likeCount}>
+                <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
                     <div className="flex items-center gap-1">
-                        <div className="p-1 rounded-full bg-white/90">
-                            <Heart className="h-3 w-3 text-red-500 fill-current" />
+                        <div className="p-1 rounded-full bg-primary/90">
+                            <Heart className="h-3 w-3 text-primary-foreground fill-current" />
                         </div>
                         <span>{formatNumber(likeCount)}</span>
                     </div>
@@ -134,158 +254,50 @@ export function PostCard({ post }: { post: Post }) {
                     </div>
                 </div>
               </LikesDialog>
-               <Separator className="bg-white/20 my-2"/>
-               <div className="grid w-full grid-cols-3 text-white/90">
-                    <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
-                    <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <div role="button" className="w-full">
-                          <ActionButton icon={Share2} label="Share" isBackgroundPost />
-                        </div>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuItem onClick={handleCopyLink}>
-                          <LinkIcon className="mr-2 h-4 w-4" />
-                          Copy Link
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Send className="mr-2 h-4 w-4" />
-                          Share to Direct Message
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            </footer>
-          </div>
-      ) : (
-        <>
-          <CardHeader className="flex-row items-center gap-3 p-4">
-            <Link href={`/profile/${post.author.username}`}>
-                <UserAvatar user={post.author} className="h-10 w-10" />
-            </Link>
-            <div className="flex-1">
-              <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                  <p className="font-semibold">
-                    {post.author.name}
-                    {post.coAuthors && post.coAuthors.length > 0 && (
-                        <span className="ml-1 font-normal text-muted-foreground">
-                            with {post.coAuthors.map(author => author.name).join(', ')}
-                        </span>
-                    )}
-                  </p>
-              </Link>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <p>{post.createdAt}</p>
-                {post.isPinned && <Pin className="w-3 h-3" />}
-              </div>
-            </div>
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9">
-                    <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                 <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
-                 <DropdownMenuItem>Mute post</DropdownMenuItem>
-                 <DropdownMenuItem>Block user</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </CardHeader>
-          
-          <CardContent className="px-4 pb-2 pt-0">
-            <p className="mb-4 whitespace-pre-wrap">
-              {renderContent(post.content, isExpanded)}
-              {isLongPost && (
-                  <button 
-                      onClick={() => setIsExpanded(!isExpanded)} 
-                      className="text-primary font-semibold ml-1 hover:underline"
-                  >
-                      {isExpanded ? 'See less' : 'See more'}
-                  </button>
-              )}
-            </p>
-
-            {post.video && (
-                 <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                     <video src={post.video} className="w-full h-full object-cover" controls playsInline />
-                </div>
-            )}
-
-            {post.images && post.images.length > 0 && (
-              <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                <ImageGrid images={post.images} />
-              </div>
-            )}
-
-            {post.poll && (
-                <PollDisplay poll={post.poll} postId={post.id} />
-            )}
-            
-            {post.linkPreview && (
-              <LinkPreviewCard preview={post.linkPreview} />
-            )}
-          </CardContent>
-
-          <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-            <LikesDialog post={post} likeCount={likeCount}>
-              <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                      <div className="p-1 rounded-full bg-primary/90">
-                          <Heart className="h-3 w-3 text-primary-foreground fill-current" />
+              <Separator />
+              <div className="grid w-full grid-cols-3 text-muted-foreground">
+                  <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
+                  <ActionButton icon={MessageCircle} label="Comment" onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <div role="button" className="w-full">
+                        <ActionButton icon={Share2} label="Share" />
                       </div>
-                      <span>{formatNumber(likeCount)}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                      <span>{formatNumber(post.comments.length)} comments</span>
-                      <span>{formatNumber(post.shares)} shares</span>
-                  </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onClick={handleCopyLink}>
+                        <LinkIcon className="mr-2 h-4 w-4" />
+                        Copy Link
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <Send className="mr-2 h-4 w-4" />
+                        Share to Direct Message
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
-            </LikesDialog>
-            <Separator />
-             <div className="grid w-full grid-cols-3 text-muted-foreground">
-                <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
-                <ActionButton icon={MessageCircle} label="Comment" onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <div role="button" className="w-full">
-                      <ActionButton icon={Share2} label="Share" />
-                    </div>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem onClick={handleCopyLink}>
-                      <LinkIcon className="mr-2 h-4 w-4" />
-                      Copy Link
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <Send className="mr-2 h-4 w-4" />
-                      Share to Direct Message
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-          </CardFooter>
-        </>
-      )}
-       {isCommentSectionOpen && <CommentSection post={post} />}
-    </Card>
+            </CardFooter>
+          </>
+        )}
+        {isCommentSectionOpen && <CommentSection post={post} />}
+      </Card>
+    </>
   );
 }
 
-function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
+function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onImageClick: (url: string) => void; }) {
   const count = images.length;
 
   const renderImage = (image: ImagePlaceholder, className?: string) => (
-    <div key={image.id} className={cn("relative w-full h-full", className)}>
+    <button key={image.id} className={cn("relative w-full h-full", className)} onClick={() => onImageClick(image.imageUrl)}>
       <Image
         src={image.imageUrl}
         alt={image.description}
         fill
-        className="object-cover cursor-pointer hover:opacity-90 transition-opacity"
+        className="object-cover hover:opacity-90 transition-opacity"
         data-ai-hint={image.imageHint}
       />
-    </div>
+    </button>
   );
 
   if (count === 1) {
@@ -327,7 +339,7 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
             {renderImage(images[2])}
             <div className="relative">
                 {renderImage(images[3])}
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-bold cursor-pointer">
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-bold cursor-pointer" onClick={() => onImageClick(images[3].imageUrl)}>
                     +{count - 4}
                 </div>
             </div>
@@ -552,5 +564,3 @@ function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: num
         </Dialog>
     )
 }
-
-    
