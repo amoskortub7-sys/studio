@@ -170,9 +170,7 @@ export function VideoPost({ post }: { post: Post }) {
                     <Button variant="ghost" className="h-auto p-0" onClick={handleLike}>
                         <Heart className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
                     </Button>
-                    <LikesDialog post={post} likeCount={likeCount}>
-                        <span className="text-sm font-bold drop-shadow-md cursor-pointer">{formatNumber(likeCount)}</span>
-                    </LikesDialog>
+                    <span className="text-sm font-bold drop-shadow-md">{formatNumber(likeCount)}</span>
                 </div>
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
