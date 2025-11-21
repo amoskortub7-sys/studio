@@ -1,6 +1,7 @@
 
 'use client';
 
+import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { mockPlaylists } from '@/lib/data';
@@ -9,9 +10,10 @@ import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 
-export default function PlaylistPage({ params }: { params: { playlistId: string } }) {
+export default function PlaylistPage({ params }: { params: Promise<{ playlistId: string }> }) {
   const { playSong } = useMusicPlayer();
-  const playlist = mockPlaylists.find((p) => p.id === params.playlistId);
+  const { playlistId } = React.use(params);
+  const playlist = mockPlaylists.find((p) => p.id === playlistId);
 
   if (!playlist) {
     notFound();
