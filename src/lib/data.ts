@@ -14,6 +14,7 @@ export type User = {
   coverPhoto: ImagePlaceholder;
   bio: string;
   role: 'user' | 'artist';
+  isOnline?: boolean;
   pronouns?: string;
   work?: string;
   education?: string;
@@ -124,13 +125,15 @@ export type Message = {
   id: string;
   sender: User;
   content: string;
-  timestamp: string;
+  timestamp: Date;
+  status: 'sent' | 'delivered' | 'read';
 };
 
 export type Conversation = {
   id: string;
   participant: User;
   messages: Message[];
+  unreadCount: number;
 };
 
 type NewAlbumFeedItem = {
@@ -161,6 +164,7 @@ export const mockUsers: User[] = [
     coverPhoto: getImage('cover1'),
     bio: 'Photographer & wanderer. Capturing moments from around the world.',
     role: 'artist',
+    isOnline: true,
     pronouns: 'he/him',
     work: 'Freelance Photographer',
     education: 'University of Arts',
@@ -182,6 +186,7 @@ export const mockUsers: User[] = [
     coverPhoto: getImage('cover2'),
     bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
     role: 'artist',
+    isOnline: true,
     pronouns: 'she/her',
     work: 'Software Engineer at Genkit',
     education: 'MIT',
@@ -199,6 +204,7 @@ export const mockUsers: User[] = [
     coverPhoto: getImage('cover3'),
     bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
     role: 'artist',
+    isOnline: false,
     pronouns: 'he/him',
     work: 'Owner at "The Foodie\'s Corner"',
     education: 'The Culinary Institute of America',
@@ -219,6 +225,7 @@ export const mockUsers: User[] = [
     coverPhoto: getImage('cover4'),
     bio: 'Artist and designer. Creating visual stories.',
     role: 'artist',
+    isOnline: true,
     pronouns: 'they/them',
     work: 'Graphic Designer at Studio Ghibli',
     education: 'Rhode Island School of Design',
@@ -235,6 +242,7 @@ export const mockUsers: User[] = [
     coverPhoto: getImage('cover5'),
     bio: 'Musician and sound engineer. Living life in stereo.',
     role: 'artist',
+    isOnline: false,
     pronouns: 'he/him',
     work: 'Audio Engineer at Abbey Road Studios',
     education: 'Berklee College of Music',
@@ -498,26 +506,34 @@ export const mockPosts: Post[] = [
   }
 ];
 
+const now = new Date();
+const yesterday = new Date(now);
+yesterday.setDate(yesterday.getDate() - 1);
+const twoDaysAgo = new Date(now);
+twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+
 const messagesUser2: Message[] = [
-    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: '10:00 AM' },
-    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: '10:01 AM' },
-    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: '10:01 AM' },
+    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(yesterday.setHours(10, 0)), status: 'read' },
+    { id: 'msg-1-2', sender: mockUsers[0], content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read' },
+    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(yesterday.setHours(10, 1)), status: 'read' },
+    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(yesterday.setHours(10, 2)), status: 'delivered' },
 ];
 
 const messagesUser3: Message[] = [
-    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: 'Yesterday' },
-    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: 'Yesterday' },
+    { id: 'msg-2-1', sender: mockUsers[0], content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(twoDaysAgo.setHours(14, 30)), status: 'read' },
+    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(twoDaysAgo.setHours(15, 0)), status: 'read' },
 ];
 
 const messagesUser4: Message[] = [
-    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: '2 days ago' },
+    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(twoDaysAgo.setHours(9, 0)), status: 'read' },
 ];
 
+
 export const mockConversations: Conversation[] = [
-    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2 },
-    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3 },
-    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4 },
-    { id: 'convo-4', participant: mockUsers[4], messages: [] },
+    { id: 'convo-1', participant: mockUsers[1], messages: messagesUser2, unreadCount: 1 },
+    { id: 'convo-2', participant: mockUsers[2], messages: messagesUser3, unreadCount: 0 },
+    { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4, unreadCount: 0 },
+    { id: 'convo-4', participant: mockUsers[4], messages: [], unreadCount: 0 },
 ];
 
 // --- My Library Mock Data ---

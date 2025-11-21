@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Phone, Send, Video, Search, MessageSquarePlus } from 'lucide-react';
+import { Phone, Send, Video, Search, MessageSquarePlus, Check, CheckCheck } from 'lucide-react';
 import { mockConversations, mockUsers } from '@/lib/data';
 import type { Conversation, Message } from '@/lib/data';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
+import { format, isToday, isYesterday, formatDistanceToNow } from 'date-fns';
 
 export default function MessagesPage() {
   const router = useRouter();
@@ -57,7 +58,11 @@ export default function MessagesPage() {
           <ChatView conversation={selectedConvo} />
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
-            <p className="text-muted-foreground">Select a conversation to start chatting</p>
+            <div className="text-center">
+              <MessageSquarePlus className="mx-auto h-12 w-12 text-muted-foreground" />
+              <h3 className="mt-4 text-lg font-semibold">Select a conversation</h3>
+              <p className="text-muted-foreground">Start chatting with your friends.</p>
+            </div>
           </div>
         )}
       </div>
@@ -101,7 +106,6 @@ function ConversationList({ onSelectConvo, selectedConvoId }: { onSelectConvo: (
 
 function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation, isSelected: boolean, onClick: () => void }) {
   const lastMessage = convo.messages[convo.messages.length - 1];
-  const unreadCount = convo.id === 'convo-2' ? 2 : 0; // Mock unread count
 
   const truncateMessage = (message: string | undefined) => {
     if (!message) return 'No messages yet';
@@ -111,6 +115,12 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
     }
     return message;
   };
+
+  const formatTimestamp = (date: Date) => {
+    if (isToday(date)) return format(date, 'p');
+    if (isYesterday(date)) return 'Yesterday';
+    return format(date, 'P');
+  }
 
   return (
     <button
@@ -123,11 +133,13 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
       <UserAvatar user={convo.participant} />
       <div className="flex-1 overflow-hidden">
         <p className="font-semibold truncate">{convo.participant.name}</p>
-        <p className="text-sm text-muted-foreground">{truncateMessage(lastMessage?.content)}</p>
+        <p className={cn("text-sm", convo.unreadCount > 0 ? "font-bold text-foreground" : "text-muted-foreground")}>
+            {truncateMessage(lastMessage?.content)}
+        </p>
       </div>
       <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
-        <span>{lastMessage?.timestamp.split(' ')[0]}</span>
-        {unreadCount > 0 && <Badge variant="secondary" className="bg-green-500 text-white">{unreadCount}</Badge>}
+        <span>{lastMessage ? formatTimestamp(lastMessage.timestamp) : ''}</span>
+        {convo.unreadCount > 0 && <Badge variant="secondary" className="bg-primary text-primary-foreground">{convo.unreadCount}</Badge>}
       </div>
     </button>
   );
@@ -136,6 +148,7 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
 function ChatView({ conversation, onBack }: { conversation: Conversation; onBack?: () => void; }) {
     const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
+    const [isTyping, setIsTyping] = React.useState(false);
     const currentUser = mockUsers[0];
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
 
@@ -147,17 +160,64 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
             id: `msg-${Date.now()}`,
             sender: currentUser,
             content: newMessage,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            timestamp: new Date(),
+            status: 'sent'
         };
         setMessages([...messages, message]);
         setNewMessage('');
+
+        // Simulate typing from other user and read receipts
+        setTimeout(() => {
+          setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'delivered'} : m));
+          setIsTyping(true);
+        }, 500);
+        
+        setTimeout(() => {
+           setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'read'} : m));
+           setIsTyping(false);
+        }, 2000);
     }
 
     React.useEffect(() => {
         if (scrollAreaRef.current) {
-            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
+            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight });
         }
     }, [messages]);
+
+    const renderMessageBubble = (msg: Message, index: number) => {
+        const prevMessage = messages[index - 1];
+        const nextMessage = messages[index + 1];
+        const isOwn = msg.sender.id === currentUser.id;
+        
+        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || format(prevMessage.timestamp, 'p') !== format(msg.timestamp, 'p');
+        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || format(nextMessage.timestamp, 'p') !== format(msg.timestamp, 'p');
+
+        const bubbleClasses = cn(
+            'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm relative',
+            isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
+            isFirstInGroup && (isOwn ? 'rounded-tr-lg' : 'rounded-tl-lg'),
+            isLastInGroup && (isOwn ? 'rounded-br-lg' : 'rounded-bl-lg'),
+            !isFirstInGroup && (isOwn ? 'rounded-tr-sm' : 'rounded-tl-sm'),
+            !isLastInGroup && (isOwn ? 'rounded-br-sm' : 'rounded-bl-sm'),
+        );
+        
+        const showAvatar = isLastInGroup && !isOwn;
+        
+        return (
+            <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
+                {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className="w-8"/> }
+                <div className={bubbleClasses}>
+                    <p>{msg.content}</p>
+                    {isLastInGroup && (
+                        <div className="flex items-center gap-1 justify-end mt-1">
+                            <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
+                            {isOwn && <ReadReceipt status={msg.status} />}
+                        </div>
+                    )}
+                </div>
+            </div>
+        )
+    }
 
   return (
     <div className="flex h-screen flex-col">
@@ -170,9 +230,12 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
         <Link href={`/profile/${conversation.participant.username}`}>
             <UserAvatar user={conversation.participant} />
         </Link>
-        <Link href={`/profile/${conversation.participant.username}`} className="hover:underline">
-            <p className="font-semibold">{conversation.participant.name}</p>
-        </Link>
+        <div className="flex-1">
+            <Link href={`/profile/${conversation.participant.username}`} className="hover:underline">
+                <p className="font-semibold">{conversation.participant.name}</p>
+            </Link>
+            <p className="text-xs text-muted-foreground">{isTyping ? 'typing...' : conversation.participant.isOnline ? 'Online' : 'Offline'}</p>
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/call?type=video" passHref>
             <Button variant="ghost" size="icon">
@@ -186,29 +249,9 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
           </Link>
         </div>
       </header>
-      <ScrollArea ref={scrollAreaRef} className="flex-1">
-        <div className="p-4 sm:p-6 flex flex-col-reverse space-y-4 space-y-reverse min-h-full">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={cn(
-                'flex items-end gap-2',
-                msg.sender.id === currentUser.id ? 'justify-end' : 'justify-start'
-              )}
-            >
-              <div
-                className={cn(
-                  'max-w-xs rounded-lg px-3 py-2 text-sm sm:max-w-md shadow-sm',
-                  msg.sender.id === currentUser.id
-                    ? 'bg-chat-outgoing text-chat-outgoing-foreground'
-                    : 'bg-card'
-                )}
-              >
-                <p>{msg.content}</p>
-                <p className="text-right text-xs text-muted-foreground/70 mt-1">{msg.timestamp}</p>
-              </div>
-            </div>
-          ))}
+      <ScrollArea ref={scrollAreaRef} className="flex-1 bg-secondary/30">
+        <div className="p-4 sm:p-6 flex flex-col gap-1">
+          {messages.map((msg, index) => renderMessageBubble(msg, index))}
            {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
                 <UserAvatar user={conversation.participant} className="w-24 h-24 mb-4" />
@@ -218,11 +261,11 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
           )}
         </div>
       </ScrollArea>
-      <footer className="border-t p-2 sm:p-4 bg-secondary/50">
+      <footer className="border-t p-2 sm:p-4 bg-card">
         <form onSubmit={handleSendMessage} className="flex items-center gap-2">
           <Input 
             placeholder="Type a message..." 
-            className="flex-1 rounded-full bg-card"
+            className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
           />
@@ -233,4 +276,17 @@ function ChatView({ conversation, onBack }: { conversation: Conversation; onBack
       </footer>
     </div>
   );
+}
+
+function ReadReceipt({ status }: { status: Message['status'] }) {
+    if (status === 'sent') {
+        return <Check className="h-4 w-4 text-muted-foreground/70" />;
+    }
+    if (status === 'delivered') {
+        return <CheckCheck className="h-4 w-4 text-muted-foreground/70" />;
+    }
+    if (status === 'read') {
+        return <CheckCheck className="h-4 w-4 text-blue-500" />;
+    }
+    return null;
 }

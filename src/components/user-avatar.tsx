@@ -11,13 +11,18 @@ export function UserAvatar({ user, className }: UserAvatarProps) {
   const initial = user.name.charAt(0);
   
   return (
-    <Avatar className={cn("h-10 w-10", className)}>
-      <AvatarImage 
-        src={user.avatar.imageUrl}
-        alt={user.name}
-        data-ai-hint={user.avatar.imageHint}
-      />
-      <AvatarFallback>{initial}</AvatarFallback>
-    </Avatar>
+    <div className="relative">
+      <Avatar className={cn("h-10 w-10", className)}>
+        <AvatarImage 
+          src={user.avatar.imageUrl}
+          alt={user.name}
+          data-ai-hint={user.avatar.imageHint}
+        />
+        <AvatarFallback>{initial}</AvatarFallback>
+      </Avatar>
+      {user.isOnline && (
+        <span className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-green-500 ring-2 ring-background" />
+      )}
+    </div>
   );
 }
