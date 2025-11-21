@@ -126,11 +126,17 @@ export type MessageReaction = {
   emoji: string;
 };
 
+export type VoiceMemo = {
+  src: string;
+  duration: number; // in seconds
+};
+
 export type Message = {
   id: string;
   sender: User;
   content: string;
   image?: ImagePlaceholder;
+  voiceMemo?: VoiceMemo;
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
@@ -532,6 +538,7 @@ const messagesUser2: Message[] = [
     { id: 'msg-1-2', sender: currentUser, content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
     { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
     { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(new Date(yesterday).setHours(10, 2)), status: 'delivered', reactions: [] },
+    { id: 'msg-1-5', sender: currentUser, content: '', voiceMemo: { src: mockAudioSrc, duration: 8 }, timestamp: new Date(new Date(yesterday).setHours(10, 3)), status: 'read', reactions: [] },
 ];
 
 const messagesUser3: Message[] = [

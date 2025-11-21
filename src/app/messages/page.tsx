@@ -28,15 +28,19 @@ import {
     ArrowLeft,
     Users,
     UserPlus,
+    Mic,
+    Trash2,
+    Play,
+    Pause,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage } from '@/lib/data';
-import type { Conversation, Message, User } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { cn } from '@/lib/utils';
+import { cn, formatTime } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow, isSameDay } from 'date-fns';
@@ -69,12 +73,13 @@ export default function MessagesPage() {
     return conversations.find(c => c.id === selectedConversationId);
   }, [selectedConversationId, conversations]);
   
-  const getParticipant = (convo: Conversation) => {
-    if (convo.type === 'direct') {
-      return convo.participants.find(p => p.id !== currentUser.id)!;
+  const getParticipant = (convo: Conversation): User | undefined => {
+    if (convo.type === 'direct' && convo.participants) {
+      return convo.participants.find(p => p.id !== currentUser.id);
     }
     return undefined;
   };
+
 
   const handleSelectConvo = (convoId: string) => {
     if (isMobile) {
@@ -93,6 +98,19 @@ export default function MessagesPage() {
   }
   
   const handleCreateConversation = (newConvo: Conversation) => {
+    // Check if a conversation with these participants already exists for direct messages
+    if (newConvo.type === 'direct') {
+        const existingConvo = conversations.find(c => 
+            c.type === 'direct' &&
+            c.participants.length === 2 &&
+            c.participants.every(p => newConvo.participants.some(np => np.id === p.id))
+        );
+        if (existingConvo) {
+            handleSelectConvo(existingConvo.id);
+            return;
+        }
+    }
+
     setConversations(prev => [newConvo, ...prev]);
     handleSelectConvo(newConvo.id);
   }
@@ -153,22 +171,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
             <div className="flex items-center justify-between mb-4">
                 <h2 className="font-headline text-2xl font-bold">Chats</h2>
                  <div className="flex items-center gap-2">
-                    <NewMessageDialog onSelectUsers={(users) => {
-                      if (users.length === 1) {
-                         const existingConvo = mockConversations.find(c => c.type === 'direct' && c.participants.some(p => p.id === users[0].id));
-                         if (existingConvo) onSelectConvo(existingConvo.id);
-                      } else if (users.length > 1) {
-                        const newGroup: Conversation = {
-                          id: `group-${Date.now()}`,
-                          type: 'group',
-                          name: `Group with ${users.map(u => u.name.split(' ')[0]).join(', ')}`,
-                          participants: [currentUser, ...users],
-                          messages: [],
-                          unreadCount: 0,
-                        };
-                        onCreateConversation(newGroup);
-                      }
-                    }}>
+                    <NewMessageDialog onCreateConversation={onCreateConversation}>
                        <Button variant="ghost" size="icon">
                         <MessageSquarePlus className="h-5 w-5 text-muted-foreground"/>
                       </Button>
@@ -240,6 +243,9 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 
     if (message.image) {
         content = "Sent an image";
+    }
+    if (message.voiceMemo) {
+        content = "Sent a voice message";
     }
 
     const fullPreview = `${prefix}${content}`;
@@ -330,6 +336,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const [isTyping, setIsTyping] = React.useState(false);
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
     const [replyTo, setReplyTo] = React.useState<Message | null>(null);
+    const [isRecording, setIsRecording] = React.useState(false);
+    const recordingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+    const [recordingDuration, setRecordingDuration] = React.useState(0);
     const { toast } = useToast();
 
     // In-chat search state
@@ -341,24 +350,19 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const participant = getParticipant(conversation);
     const isGroup = conversation.type === 'group';
 
-    const handleSendMessage = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newMessage.trim()) return;
-
+    const sendMessage = (messageData: Partial<Message>) => {
         const message: Message = {
             id: `msg-${Date.now()}`,
             sender: currentUser,
-            content: newMessage,
+            content: '',
             timestamp: new Date(),
             status: 'sent',
             reactions: [],
-            replyTo: replyTo || undefined,
+            ...messageData,
         };
-        setMessages([...messages, message]);
-        setNewMessage('');
-        setReplyTo(null);
+        setMessages(prev => [...prev, message]);
 
-        // Simulate typing from other user and read receipts
+        // Simulate typing and read receipts
         setTimeout(() => {
           setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'delivered'} : m));
           if (!isGroup) setIsTyping(true);
@@ -368,6 +372,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
            setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'read'} : m));
            if (!isGroup) setIsTyping(false);
         }, 2000);
+    };
+
+
+    const handleSendText = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newMessage.trim()) return;
+        sendMessage({ content: newMessage, replyTo: replyTo || undefined });
+        setNewMessage('');
+        setReplyTo(null);
     }
     
     const handleReaction = (messageId: string, emoji: string) => {
@@ -392,17 +405,33 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     };
 
     const handleSendImage = () => {
-        const message: Message = {
-            id: `msg-${Date.now()}`,
-            sender: currentUser,
-            content: '',
-            image: getImage('post1'),
-            timestamp: new Date(),
-            status: 'sent',
-            reactions: [],
-        };
-        setMessages([...messages, message]);
+        sendMessage({ image: getImage('post1') });
     }
+    
+    const handleStartRecording = () => {
+      setIsRecording(true);
+      setRecordingDuration(0);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingDuration(prev => prev + 1);
+      }, 1000);
+    };
+
+    const handleStopRecording = (send: boolean) => {
+      setIsRecording(false);
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+      }
+      if (send && recordingDuration > 0) {
+        sendMessage({
+          voiceMemo: {
+            src: 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3',
+            duration: recordingDuration,
+          },
+        });
+      }
+      setRecordingDuration(0);
+    };
+
 
     React.useEffect(() => {
         if (scrollAreaRef.current) {
@@ -452,7 +481,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
         const bubbleClasses = cn(
             'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
-             !msg.image && 'px-3 py-2',
+             !msg.image && !msg.voiceMemo && 'px-3 py-2',
             isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
             isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
             isOwn ? (isLastInGroup ? 'rounded-br-sm' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-sm' : 'rounded-bl-sm'),
@@ -480,7 +509,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                         </div>
                     )}
                     <div className={bubbleClasses}>
-                        {msg.image ? (
+                        {msg.voiceMemo ? (
+                            <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
+                        ) : msg.image ? (
                             <Image 
                                 src={msg.image.imageUrl} 
                                 alt="Sent image" 
@@ -630,31 +661,52 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-4 w-4"/></Button>
             </div>
         )}
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                        <Paperclip className="h-5 w-5 text-muted-foreground" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-1">
-                    <div className="flex flex-col">
-                        <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
-                            <ImageIcon className="h-4 w-4" /> Photo or Video
-                        </Button>
-                    </div>
-                </PopoverContent>
-            </Popover>
-          <Input 
-            placeholder="Type a message..." 
-            className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-          />
-          <Button type="submit" size="icon" className="rounded-full shrink-0">
-            <Send className="h-4 w-4" />
-          </Button>
-        </form>
+        {isRecording ? (
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
+                <Trash2 className="h-5 w-5" />
+            </Button>
+            <div className="flex-1 flex items-center justify-center gap-2 text-sm font-mono bg-secondary rounded-full h-10">
+              <div className="h-2.5 w-2.5 bg-destructive rounded-full animate-pulse"/>
+              {formatTime(recordingDuration)}
+            </div>
+            <Button type="button" size="icon" className="rounded-full shrink-0" onClick={() => handleStopRecording(true)}>
+                <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSendText} className="flex items-center gap-2">
+              <Popover>
+                  <PopoverTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                          <Paperclip className="h-5 w-5 text-muted-foreground" />
+                      </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-1">
+                      <div className="flex flex-col">
+                          <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
+                              <ImageIcon className="h-4 w-4" /> Photo or Video
+                          </Button>
+                      </div>
+                  </PopoverContent>
+              </Popover>
+            <Input 
+              placeholder="Type a message..." 
+              className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+            />
+            {newMessage ? (
+              <Button type="submit" size="icon" className="rounded-full shrink-0">
+                <Send className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button type="button" size="icon" className="rounded-full shrink-0" onMouseDown={handleStartRecording} onMouseUp={() => handleStopRecording(true)} onTouchStart={handleStartRecording} onTouchEnd={() => handleStopRecording(true)}>
+                <Mic className="h-4 w-4" />
+              </Button>
+            )}
+          </form>
+        )}
       </footer>
     </div>
   );
@@ -736,7 +788,7 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
     return null;
 }
 
-function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: User[]) => void, children: React.ReactNode }) {
+function NewMessageDialog({ onCreateConversation, children }: { onCreateConversation: (conversation: Conversation) => void, children: React.ReactNode }) {
     const [search, setSearch] = React.useState('');
     const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
     const currentUser = mockUsers[0];
@@ -753,6 +805,35 @@ function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: 
           ? prev.filter(u => u.id !== user.id)
           : [...prev, user]
       );
+    };
+
+    const handleStartChat = () => {
+        if (selectedUsers.length === 0) return;
+        
+        let newConvo: Conversation;
+        if (selectedUsers.length > 1) {
+            // Create Group
+            newConvo = {
+                id: `group-${Date.now()}`,
+                type: 'group',
+                name: `Group with ${selectedUsers.map(u => u.name.split(' ')[0]).join(', ')}`,
+                participants: [currentUser, ...selectedUsers],
+                messages: [],
+                unreadCount: 0,
+            };
+        } else {
+            // Create Direct Message
+            newConvo = {
+                id: `dm-${Date.now()}`,
+                type: 'direct',
+                participants: [currentUser, selectedUsers[0]],
+                messages: [],
+                unreadCount: 0,
+            };
+        }
+        onCreateConversation(newConvo);
+        setSelectedUsers([]);
+        setSearch('');
     };
 
     return (
@@ -779,7 +860,7 @@ function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: 
                                 id={`user-select-${user.id}`}
                                 checked={selectedUsers.some(u => u.id === user.id)}
                               />
-                              <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer">
+                              <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
                                   <UserAvatar user={user} isOnline={user.isOnline}/>
                                   <div className="text-left">
                                       <p className="font-semibold">{user.name}</p>
@@ -796,7 +877,7 @@ function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: 
                     </div>
                 </ScrollArea>
                 <DialogClose asChild>
-                    <Button onClick={() => onSelectUsers(selectedUsers)} disabled={selectedUsers.length === 0}>
+                    <Button onClick={handleStartChat} disabled={selectedUsers.length === 0}>
                         Start Chat
                     </Button>
                 </DialogClose>
@@ -804,3 +885,58 @@ function NewMessageDialog({ onSelectUsers, children }: { onSelectUsers: (users: 
         </Dialog>
     )
 }
+
+function VoiceMessageBubble({ voiceMemo }: { voiceMemo: VoiceMemo }) {
+  const audioRef = React.useRef<HTMLAudioElement>(null);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [progress, setProgress] = React.useState(0);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => {
+      setProgress((audio.currentTime / audio.duration) * 100);
+    };
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setProgress(0);
+    };
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('ended', handleEnded);
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('ended', handleEnded);
+    };
+  }, []);
+
+  const togglePlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (isPlaying) {
+      audio.pause();
+    } else {
+      audio.play();
+    }
+    setIsPlaying(!isPlaying);
+  };
+
+  return (
+    <div className="flex items-center gap-3 w-64 p-2">
+      <audio ref={audioRef} src={voiceMemo.src} preload="metadata" />
+      <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full shrink-0" onClick={togglePlay}>
+        {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+      </Button>
+      <div className="flex-1 flex flex-col gap-1.5">
+        <div className="w-full bg-muted-foreground/30 h-1 rounded-full">
+            <div className="h-full bg-foreground rounded-full" style={{ width: `${progress}%` }} />
+        </div>
+        <span className="text-xs font-mono text-muted-foreground">{formatTime(voiceMemo.duration)}</span>
+      </div>
+    </div>
+  );
+}
+
