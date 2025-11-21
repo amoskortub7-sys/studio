@@ -11,7 +11,7 @@ import {
   Plus,
   Search,
   Menu,
-  Video,
+  Users,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -32,12 +32,14 @@ import {
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
+  { href: '/friends', label: 'Friends', icon: Users },
 ];
 
 
 const mobileNavItems = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
+  { href: '/friends', label: 'Friends', icon: Users },
 ];
 
 
@@ -121,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <nav className="fixed top-14 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
-          <div className="grid h-14 grid-cols-3 items-center p-2">
+          <div className="grid h-14 grid-cols-4 items-center p-2">
             {mobileNavItems.map((item) => {
               const isActive = pathname === item.href;
               return (
@@ -182,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
              <Link href={`/profile/${currentUser.username}`}>
                 <Button
-                    variant={pathname === '/profile' ? 'secondary' : 'ghost'}
+                    variant={pathname === `/profile/${currentUser.username}` ? 'secondary' : 'ghost'}
                     className="w-full justify-start gap-3 px-4 py-6 text-base"
                 >
                     <User className="h-5 w-5" />

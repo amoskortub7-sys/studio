@@ -329,4 +329,8 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
 
-    
+// Mock data for followers and following for the current user (user-1)
+export const currentUserFollowers = [mockUsers[2], mockUsers[3]];
+export const currentUserFollowing = [mockUsers[1], mockUsers[2], mockUsers[4]];
+export const currentUserFollowBack = [mockUsers[1], mockUsers[4]]; // Users that don't follow the current user back
+
