@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle, User } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle, User, Move } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
 import { mockUsers } from '@/lib/data';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { formatTime } from '@/lib/utils';
+import { Card, CardContent } from '@/components/ui/card';
 
 export default function CallPage() {
   const router = useRouter();
@@ -121,10 +122,10 @@ export default function CallPage() {
 
   if (status === 'connecting') {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background">
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-gray-900">
         <UserAvatar user={remoteUser} className="h-32 w-32 mb-4" />
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="text-lg text-muted-foreground">Connecting to {remoteUser.name}...</p>
+        <p className="text-lg text-white">Connecting to {remoteUser.name}...</p>
       </div>
     );
   }
@@ -147,51 +148,45 @@ export default function CallPage() {
   const showRemoteVideo = callType === 'video' && status === 'connected';
 
   return (
-    <div className="relative flex h-screen w-full items-center justify-center bg-gray-900 text-white">
-      {/* Remote feed */}
-      <div className="absolute inset-0">
-        {showRemoteVideo ? (
-             <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
-        ) : (
-            <div className="h-full w-full bg-gray-800" />
-        )}
-         <div className="absolute inset-0 bg-black/30" />
-         {(status === 'connected' && callType === 'audio') || (status === 'connected' && isCameraOff) ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                <UserAvatar user={remoteUser} className="h-48 w-48" />
-                <p className="text-xl font-semibold">
-                    {callType === 'video' && isCameraOff ? `${remoteUser.name}'s camera is off` : `Audio call with ${remoteUser.name}`}
-                </p>
-                 <p className="text-lg font-mono text-muted-foreground">{formatTime(callDuration)}</p>
-            </div>
-        ) : null}
-      </div>
-      
-      {/* Call Info Header */}
-      <div className="absolute top-0 left-0 right-0 p-4 z-10">
+    <div className="relative flex h-screen w-full flex-col bg-gray-900 text-white">
+      {/* Header */}
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4">
         <div className="text-center text-white">
-          <p className="text-2xl font-bold">{remoteUser.name}</p>
-          {status === 'connected' && <p className="text-lg font-mono text-muted-foreground">{formatTime(callDuration)}</p>}
+            <p className="text-xl font-bold">{remoteUser.name}</p>
         </div>
-      </div>
+        {status === 'connected' && 
+            <div className="flex items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-sm font-mono">
+                <div className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                {formatTime(callDuration)}
+            </div>
+        }
+      </header>
 
-
-      {/* Local video feed */}
-      {callType === 'video' && (
-        <div className="absolute bottom-24 right-6 h-48 w-36 overflow-hidden rounded-lg border-2 border-primary bg-black group">
-            <video ref={localVideoRef} autoPlay playsInline muted className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
-            {isCameraOff && (
-              <div className="flex h-full w-full items-center justify-center">
-                <VideoOff className="h-8 w-8 text-muted-foreground" />
-              </div>
+      {/* Main content */}
+      <main className="flex-1 flex items-center justify-center overflow-hidden p-4">
+        <div className="relative w-full h-full max-w-6xl max-h-[80vh] aspect-video">
+            {showRemoteVideo ? (
+                <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover rounded-xl bg-black" />
+            ) : (
+                <Card className="h-full w-full bg-gray-800/50 border-gray-700 flex flex-col items-center justify-center text-center">
+                    <CardContent className="flex flex-col items-center justify-center p-6">
+                        <UserAvatar user={remoteUser} className="h-40 w-40 mb-6" />
+                        <h2 className="text-3xl font-bold">{remoteUser.name}</h2>
+                        {callType === 'video' && isCameraOff ? (
+                            <p className="text-muted-foreground mt-2">Camera is off</p>
+                        ) : (
+                             <p className="text-muted-foreground mt-2">Audio Call</p>
+                        )}
+                    </CardContent>
+                </Card>
             )}
-            <div className="absolute bottom-1 left-1 text-xs bg-black/50 px-1 rounded">You</div>
-        </div>
-      )}
 
+            {callType === 'video' && <LocalVideoPreview videoRef={localVideoRef} isCameraOff={isCameraOff} />}
+        </div>
+      </main>
 
       {/* Call Controls */}
-      <div className="absolute bottom-0 left-0 right-0 flex justify-center p-6">
+      <footer className="absolute bottom-0 left-0 right-0 z-20 flex justify-center p-6">
         <div className="flex items-center gap-4 rounded-full bg-black/50 p-3 backdrop-blur-sm">
           <Button
             variant="ghost"
@@ -221,7 +216,101 @@ export default function CallPage() {
             <PhoneOff className="h-6 w-6" />
           </Button>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }
+
+
+// --- Draggable Local Video Preview ---
+interface LocalVideoPreviewProps {
+    videoRef: React.RefObject<HTMLVideoElement>;
+    isCameraOff: boolean;
+}
+
+function LocalVideoPreview({ videoRef, isCameraOff }: LocalVideoPreviewProps) {
+    const [position, setPosition] = React.useState({ x: 20, y: 20 });
+    const dragStartPosRef = React.useRef({ x: 0, y: 0 });
+    const elementStartPosRef = React.useRef({ x: 0, y: 0 });
+    const isDraggingRef = React.useRef(false);
+    const boundsRef = React.useRef<HTMLDivElement>(null);
+
+    const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
+        isDraggingRef.current = true;
+        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+        dragStartPosRef.current = { x: clientX, y: clientY };
+        elementStartPosRef.current = { x: position.x, y: position.y };
+        e.preventDefault();
+        e.stopPropagation();
+    };
+
+    const handleDragMove = React.useCallback((e: MouseEvent | TouchEvent) => {
+        if (!isDraggingRef.current || !boundsRef.current) return;
+
+        const parentRect = boundsRef.current.offsetParent?.getBoundingClientRect();
+        if (!parentRect) return;
+
+        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+        
+        const deltaX = clientX - dragStartPosRef.current.x;
+        const deltaY = clientY - dragStartPosRef.current.y;
+        
+        const newX = elementStartPosRef.current.x + deltaX;
+        const newY = elementStartPosRef.current.y + deltaY;
+
+        const clampedX = Math.max(0, Math.min(newX, parentRect.width - boundsRef.current.offsetWidth));
+        const clampedY = Math.max(0, Math.min(newY, parentRect.height - boundsRef.current.offsetHeight));
+
+        setPosition({ x: clampedX, y: clampedY });
+
+    }, [position]);
+
+    const handleDragEnd = React.useCallback(() => {
+        isDraggingRef.current = false;
+    }, []);
+    
+    React.useEffect(() => {
+        document.addEventListener('mousemove', handleDragMove);
+        document.addEventListener('touchmove', handleDragMove);
+        document.addEventListener('mouseup', handleDragEnd);
+        document.addEventListener('touchend', handleDragEnd);
+
+        return () => {
+            document.removeEventListener('mousemove', handleDragMove);
+            document.removeEventListener('touchmove', handleDragMove);
+            document.removeEventListener('mouseup', handleDragEnd);
+            document.removeEventListener('touchend', handleDragEnd);
+        };
+    }, [handleDragMove, handleDragEnd]);
+
+
+    return (
+        <div
+            ref={boundsRef}
+            className="absolute h-48 w-36 overflow-hidden rounded-lg border-2 border-primary bg-black group shadow-lg"
+            style={{ 
+                left: `${position.x}px`,
+                top: `${position.y}px`,
+                touchAction: 'none'
+            }}
+        >
+             <div 
+                className="absolute top-0 right-0 z-20 cursor-move p-2 text-white/50 group-hover:text-white"
+                onMouseDown={handleDragStart}
+                onTouchStart={handleDragStart}
+             >
+                <Move className="h-4 w-4" />
+             </div>
+            <video ref={videoRef} autoPlay playsInline muted className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
+            {isCameraOff && (
+              <div className="flex h-full w-full items-center justify-center">
+                <VideoOff className="h-8 w-8 text-muted-foreground" />
+              </div>
+            )}
+            <div className="absolute bottom-1 left-1 text-xs bg-black/50 px-1 rounded z-10">You</div>
+        </div>
+    );
+}
+
