@@ -16,7 +16,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
 } from 'recharts';
 import {
   ArrowLeft,
@@ -34,8 +33,18 @@ import {
   Sparkles,
   BarChart3,
   RefreshCw,
+  Award,
+  Users2,
+  VideoIcon,
+  MessageCircle,
+  Repeat,
+  Heart,
+  Calendar,
+  Crown,
+  Star,
+  Zap,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -55,11 +64,13 @@ import { UserAvatar } from '@/components/user-avatar';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { PostCard } from '@/components/post-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { getWeek } from 'date-fns';
+import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement"];
@@ -120,7 +131,13 @@ export default function DashboardPage() {
 
             <WeeklyChecklistCard />
             
-            <Accordion type="single" collapsible defaultValue="inspiration">
+            <Accordion type="single" collapsible defaultValue="badges">
+              <AccordionItem value="badges">
+                <AccordionTrigger className="text-xl font-bold">Badges</AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <BadgesCard />
+                </AccordionContent>
+              </AccordionItem>
               <AccordionItem value="inspiration">
                 <AccordionTrigger className="text-xl font-bold">Inspiration Tools</AccordionTrigger>
                 <AccordionContent className="pt-4 space-y-4">
@@ -128,7 +145,6 @@ export default function DashboardPage() {
                   <AICreativeChallengeCard />
                 </AccordionContent>
               </AccordionItem>
-
               <AccordionItem value="guide">
                 <AccordionTrigger className="text-xl font-bold">Creator Guide</AccordionTrigger>
                 <AccordionContent className="pt-4">
@@ -137,7 +153,6 @@ export default function DashboardPage() {
                   </div>
                 </AccordionContent>
               </AccordionItem>
-
               <AccordionItem value="trending">
                 <AccordionTrigger className="text-xl font-bold">Trending Content</AccordionTrigger>
                 <AccordionContent className="pt-4">
@@ -423,7 +438,7 @@ function TrafficSourcesCard() {
                             nameKey="name"
                             innerRadius={60}
                         />
-                         <ChartLegendContent nameKey="name" className="flex-wrap" />
+                         <ChartLegend content={<ChartLegendContent nameKey="name" className="flex-wrap" />} />
                     </PieChart>
                 </ChartContainer>
             </CardContent>
@@ -545,10 +560,52 @@ function WeeklyProgress({ challenges }: { challenges: Challenge[] }) {
 }
 
 function WeeklyChecklistCard() {
-  const [challenges, setChallenges] = React.useState<Challenge[]>(initialChallenges);
-  const [isLoading, setIsLoading] = React.useState(false);
+  const [challenges, setChallenges] = React.useState<Challenge[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const currentUser = mockUsers[0];
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    const getPerformanceTier = () => {
+        if (currentUser.followers < 1000) return 'Newbie';
+        if (currentUser.followers < 10000) return 'Growing';
+        return 'Pro';
+    };
+
+    const fetchChallenges = async () => {
+      setIsLoading(true);
+      try {
+        const tier = getPerformanceTier();
+        // Create a seed based on the current year and week number
+        const weekSeed = `${new Date().getFullYear()}-W${getWeek(new Date())}`;
+
+        const result = await generateWeeklyChallenges({ 
+            performanceTier: tier,
+            weekSeed,
+        });
+
+        const newChallenges = result.challenges.map((text, i) => ({
+          id: `ai-challenge-${Date.now()}-${i}`,
+          text,
+          isCompleted: false,
+        }));
+        setChallenges(newChallenges);
+      } catch (error) {
+        console.error(error);
+        toast({
+          variant: 'destructive',
+          title: 'Error Generating Challenges',
+          description: 'Could not connect to the AI service. Please try again later.',
+        });
+        setChallenges(initialChallenges); // Fallback to initial mock data on error
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchChallenges();
+  }, [currentUser.followers, toast]);
+
 
   const handleToggleChallenge = (id: string) => {
     setChallenges(prev =>
@@ -556,67 +613,112 @@ function WeeklyChecklistCard() {
     );
   };
   
-  const getPerformanceTier = () => {
-    if (currentUser.followers < 1000) return 'Newbie';
-    if (currentUser.followers < 10000) return 'Growing';
-    return 'Pro';
-  };
-
-  const handleGenerateChallenges = async () => {
-    setIsLoading(true);
-    try {
-      const tier = getPerformanceTier();
-      const result = await generateWeeklyChallenges({ performanceTier: tier });
-      const newChallenges = result.challenges.map((text, i) => ({
-        id: `ai-challenge-${Date.now()}-${i}`,
-        text,
-        isCompleted: false,
-      }));
-      setChallenges(newChallenges);
-      toast({ title: 'New weekly challenges generated!' });
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: 'Error Generating Challenges',
-        description: 'Could not connect to the AI service. Please try again.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2"><CheckCircle /> Weekly Checklist</CardTitle>
-        <Button variant="ghost" size="icon" onClick={handleGenerateChallenges} disabled={isLoading}>
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : <RefreshCw className="h-4 w-4" />}
-        </Button>
+        <p className="text-sm text-muted-foreground">Refreshes every Monday</p>
       </CardHeader>
       <CardContent>
-        <div className="space-y-3">
-          {challenges.map(challenge => (
-            <div key={challenge.id} className="flex items-center space-x-3">
-              <Checkbox
-                id={challenge.id}
-                checked={challenge.isCompleted}
-                onCheckedChange={() => handleToggleChallenge(challenge.id)}
-              />
-              <label
-                htmlFor={challenge.id}
-                className={cn(
-                  "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
-                  challenge.isCompleted && "line-through text-muted-foreground"
-                )}
-              >
-                {challenge.text}
-              </label>
+        {isLoading ? (
+            <div className="space-y-3">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-5 w-3/5" />
             </div>
-          ))}
-        </div>
+        ) : (
+            <div className="space-y-3">
+              {challenges.map(challenge => (
+                <div key={challenge.id} className="flex items-center space-x-3">
+                  <Checkbox
+                    id={challenge.id}
+                    checked={challenge.isCompleted}
+                    onCheckedChange={() => handleToggleChallenge(challenge.id)}
+                  />
+                  <label
+                    htmlFor={challenge.id}
+                    className={cn(
+                      "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+                      challenge.isCompleted && "line-through text-muted-foreground"
+                    )}
+                  >
+                    {challenge.text}
+                  </label>
+                </div>
+              ))}
+            </div>
+        )}
       </CardContent>
     </Card>
   );
 }
+
+const badgeIcons = {
+    'Creator I': Users2,
+    'Creator II': Crown,
+    'Creator III': Star,
+    'Collaborator': Users,
+    'Trendsetter': Zap,
+    'Engager': MessageCircle,
+    'Power Poster': Calendar,
+    'Reel Rookie': VideoIcon,
+    'Reel Pro': Video,
+    'Loyal': Heart,
+};
+
+function BadgesCard() {
+    const badges = mockBadges;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Your Badges</CardTitle>
+                <CardDescription>Celebrate your creator milestones.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <TooltipProvider>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                        {badges.map(badge => {
+                            const Icon = badgeIcons[badge.title as keyof typeof badgeIcons] || Award;
+                            const isUnlocked = badge.progress >= 100;
+                            return (
+                                <UiTooltip key={badge.id}>
+                                    <TooltipTrigger asChild>
+                                        <div className="flex flex-col items-center gap-2 text-center">
+                                            <div className={cn(
+                                                "relative flex h-20 w-20 items-center justify-center rounded-full border-4 bg-secondary",
+                                                isUnlocked ? "border-amber-400" : "border-muted"
+                                            )}>
+                                                <Icon className={cn("h-10 w-10", isUnlocked ? "text-amber-500" : "text-muted-foreground")} />
+                                                {!isUnlocked && <div className="absolute inset-0 rounded-full bg-black/40" />}
+                                            </div>
+                                            <p className={cn("text-xs font-semibold", !isUnlocked && "text-muted-foreground")}>{badge.title}</p>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p className="font-bold">{badge.title}</p>
+                                        <p className="text-sm text-muted-foreground">{badge.description}</p>
+                                        <Progress value={badge.progress} className="h-2 mt-2" />
+                                    </TooltipContent>
+                                </UiTooltip>
+                            )
+                        })}
+                    </div>
+                </TooltipProvider>
+            </CardContent>
+        </Card>
+    );
+}
+
+const Skeleton = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => {
+  return (
+    <div
+      className={cn("animate-pulse rounded-md bg-muted", className)}
+      {...props}
+    />
+  );
+};

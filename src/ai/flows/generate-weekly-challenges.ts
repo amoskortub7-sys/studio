@@ -12,6 +12,7 @@ import {z} from 'genkit';
 
 const GenerateWeeklyChallengesInputSchema = z.object({
   performanceTier: z.string().describe("The creator's current performance tier (e.g., 'Newbie', 'Growing', 'Pro')."),
+  weekSeed: z.string().describe("A unique seed for the week (e.g., '2024-W28') to ensure challenge consistency for the entire week."),
 });
 export type GenerateWeeklyChallengesInput = z.infer<typeof GenerateWeeklyChallengesInputSchema>;
 
@@ -33,15 +34,17 @@ const prompt = ai.definePrompt({
     prompt: `You are a growth coach for social media content creators. 
     
     Your task is to generate a list of 4 weekly challenges to help a creator grow. The difficulty of these challenges should be tailored to their current performance tier.
+    Use the provided weekSeed to ensure the generated challenges are the same for the entire week, but different from other weeks.
 
     Creator's Performance Tier: {{{performanceTier}}}
+    Week Seed: {{{weekSeed}}}
     
     Here are some difficulty guidelines:
     - Newbie: Focus on fundamentals. Simple, low-barrier tasks like "Post one video this week" or "Try out a trending filter."
     - Growing: Encourage consistency and exploration. Tasks like "Post 3 times this week," "Collaborate with a creator of similar size," or "Respond to 10 comments on your posts."
     - Pro: Push for strategic growth and engagement. Tasks like "Go live for at least 15 minutes," "Create a 3-part video series," or "Launch a poll to ask your audience what they want to see."
     
-    Generate 4 new, unique, and actionable challenges based on the creator's tier.`,
+    Generate 4 new, unique, and actionable challenges based on the creator's tier and the unique week seed.`,
 });
 
 

@@ -2,6 +2,7 @@
 
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
+import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video } from 'lucide-react';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -203,6 +204,14 @@ export type Challenge = {
   id: string;
   text: string;
   isCompleted: boolean;
+};
+
+export type Badge = {
+  id: string;
+  title: string;
+  description: string;
+  icon: React.ElementType;
+  progress: number;
 };
 
 export let mockUsers: User[] = [
@@ -686,4 +695,17 @@ export const mockHeatmapData = [
     { time: '3PM', activity: [70, 72, 75, 78, 80, 75, 70] },
     { time: '6PM', activity: [90, 95, 100, 98, 95, 92, 90] },
     { time: '9PM', activity: [50, 55, 60, 65, 70, 65, 60] },
+];
+
+export const mockBadges: Badge[] = [
+    { id: 'b1', title: 'Creator I', description: 'Reach 1,000 followers', icon: Users2, progress: 100 },
+    { id: 'b2', title: 'Creator II', description: 'Reach 10,000 followers', icon: Crown, progress: 18 },
+    { id: 'b3', title: 'Creator III', description: 'Reach 100,000 followers', icon: Star, progress: 1.8 },
+    { id: 'b4', title: 'Collaborator', description: 'Collaborate with 5 creators', icon: Users, progress: 40 },
+    { id: 'b5', title: 'Trendsetter', description: 'Start a trend with an original sound', icon: Zap, progress: 0 },
+    { id: 'b6', title: 'Engager', description: 'Receive 1,000 comments', icon: MessageCircle, progress: 78 },
+    { id: 'b7', title: 'Power Poster', description: 'Post content every day for 30 days', icon: Calendar, progress: 25 },
+    { id: 'b8', title: 'Reel Rookie', description: 'Post 10 reels', icon: VideoIcon, progress: 100 },
+    { id: 'b9', title: 'Reel Pro', description: 'Get 1,000,000 total reel views', icon: Video, progress: 55 },
+    { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
 ];
