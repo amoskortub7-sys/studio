@@ -4,7 +4,7 @@
 
 import Image from 'next/image';
 import { useParams, notFound } from 'next/navigation';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -141,6 +141,14 @@ export default function ProfilePage() {
                                 <div className="flex items-center gap-3">
                                     <Rss className="h-5 w-5 text-muted-foreground" />
                                     <span>{user.education}</span>
+                                </div>
+                            )}
+                            {user.website && (
+                                <div className="flex items-center gap-3">
+                                    <LinkIcon className="h-5 w-5 text-muted-foreground" />
+                                    <a href={user.website} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                        {user.website}
+                                    </a>
                                 </div>
                             )}
                          </div>

@@ -16,6 +16,7 @@ export type User = {
   work?: string;
   education?: string;
   homeTown?: string;
+  website?: string;
   relationshipStatus?: string;
   followers: number;
   following: number;
@@ -105,6 +106,7 @@ export const mockUsers: User[] = [
     work: 'Freelance Photographer',
     education: 'University of Arts',
     homeTown: 'San Francisco, CA',
+    website: 'https://unsplash.com',
     relationshipStatus: 'In a relationship',
     followers: 1200,
     following: 340,
@@ -124,6 +126,7 @@ export const mockUsers: User[] = [
     work: 'Software Engineer at Genkit',
     education: 'MIT',
     homeTown: 'Boston, MA',
+    website: 'https://github.com',
     relationshipStatus: 'Single',
     followers: 5800,
     following: 120,
