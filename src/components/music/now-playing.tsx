@@ -20,6 +20,9 @@ import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
 import { formatTime, cn } from '@/lib/utils';
 import { useMemo } from 'react';
+import { motion, useAnimation } from 'framer-motion';
+
+const DRAG_THRESHOLD = 100;
 
 export function NowPlaying() {
   const {
@@ -38,6 +41,8 @@ export function NowPlaying() {
     setPlayerState,
     seek,
   } = useMusicPlayer();
+  
+  const controls = useAnimation();
 
   const duration = useMemo(() => {
     if (!currentSong) return 0;
@@ -57,10 +62,26 @@ export function NowPlaying() {
     toggleLike(currentSong.id);
   }
 
+  const onDragEnd = (event: any, info: any) => {
+    if (info.offset.y > DRAG_THRESHOLD || info.velocity.y > 500) {
+      closeFullScreen();
+    } else {
+      controls.start({ y: 0 });
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col">
+    <motion.div 
+        className="fixed inset-0 z-50 bg-background flex flex-col cursor-grab active:cursor-grabbing"
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.5 }}
+        onDragEnd={onDragEnd}
+        animate={controls}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+    >
         {/* Header */}
-        <header className="flex items-center justify-between p-4">
+        <header className="flex items-center justify-between p-4 flex-shrink-0">
             <button onClick={closeFullScreen}>
                 <ChevronDown className="h-6 w-6" />
             </button>
@@ -74,18 +95,18 @@ export function NowPlaying() {
         </header>
 
         {/* Album Art */}
-        <div className="flex-1 flex items-center justify-center px-8">
+        <div className="flex-1 flex items-center justify-center px-8 min-h-0">
             <Image
                 src={currentSong.album.cover.imageUrl}
                 alt={currentSong.album.title}
                 width={500}
                 height={500}
-                className="rounded-lg shadow-2xl aspect-square w-full object-cover"
+                className="rounded-lg shadow-2xl aspect-square w-full h-auto max-h-full max-w-full object-cover"
             />
         </div>
 
         {/* Song Info & Actions */}
-        <div className="px-6 pt-4">
+        <div className="px-6 pt-4 flex-shrink-0">
             <div className="flex items-center justify-between">
                 <div className="flex-1 overflow-hidden">
                     <h2 className="text-2xl font-bold truncate">{currentSong.title}</h2>
@@ -98,7 +119,7 @@ export function NowPlaying() {
         </div>
 
         {/* Progress Bar */}
-         <div className="px-6 pt-4">
+         <div className="px-6 pt-4 flex-shrink-0">
             <Slider
                 value={[trackProgress]}
                 onValueChange={(value) => seek(value[0])}
@@ -112,7 +133,7 @@ export function NowPlaying() {
         </div>
 
         {/* Playback Controls */}
-        <div className="flex items-center justify-evenly p-4">
+        <div className="flex items-center justify-evenly p-4 flex-shrink-0">
              <button className={cn("p-2 rounded-full hover:bg-accent", isShuffled ? 'text-primary' : 'text-muted-foreground')} onClick={toggleShuffle}>
                 <Shuffle className="h-6 w-6" />
             </button>
@@ -131,7 +152,7 @@ export function NowPlaying() {
         </div>
         
         {/* Footer actions */}
-         <div className="flex items-center justify-between p-4 mb-4">
+         <div className="flex items-center justify-between p-4 mb-4 flex-shrink-0">
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <Mic className="h-5 w-5"/> Lyrics
             </button>
@@ -139,6 +160,6 @@ export function NowPlaying() {
                 <ListMusic className="h-5 w-5"/> Queue
             </button>
         </div>
-    </div>
+    </motion.div>
   );
 }
