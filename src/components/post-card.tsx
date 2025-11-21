@@ -9,7 +9,7 @@ import type { Post, Poll, LinkPreview, ImagePlaceholder, Comment, User } from '@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { Separator } from './ui/separator';
@@ -41,10 +41,12 @@ const renderContent = (content: string, isExpanded: boolean) => {
         <>
             {parts.map((part, index) => {
                 if (part.match(regex)) {
+                    const isHashtag = part.startsWith('#');
+                    const url = isHashtag ? `/search?q=${part.substring(1)}` : `/profile/${part.substring(1)}`;
                     return (
-                        <a key={index} href="#" className="text-primary hover:underline">
+                        <Link key={index} href={url} className="text-primary hover:underline">
                             {part}
-                        </a>
+                        </Link>
                     );
                 }
                 return part;
@@ -123,11 +125,11 @@ export function PostCard({ post }: { post: Post }) {
                         <div className="p-1 rounded-full bg-white/90">
                             <Heart className="h-3 w-3 text-red-500 fill-current" />
                         </div>
-                        <span>{likeCount.toLocaleString()}</span>
+                        <span>{formatNumber(likeCount)}</span>
                     </div>
                     <div className="flex items-center gap-4">
-                        <span>{post.comments.length.toLocaleString()} comments</span>
-                        <span>{post.shares.toLocaleString()} shares</span>
+                        <span>{formatNumber(post.comments.length)} comments</span>
+                        <span>{formatNumber(post.shares)} shares</span>
                     </div>
                 </div>
               </LikesDialog>
@@ -229,11 +231,11 @@ export function PostCard({ post }: { post: Post }) {
                       <div className="p-1 rounded-full bg-primary/90">
                           <Heart className="h-3 w-3 text-primary-foreground fill-current" />
                       </div>
-                      <span>{likeCount.toLocaleString()}</span>
+                      <span>{formatNumber(likeCount)}</span>
                   </div>
                   <div className="flex items-center gap-4">
-                      <span>{post.comments.length.toLocaleString()} comments</span>
-                      <span>{post.shares.toLocaleString()} shares</span>
+                      <span>{formatNumber(post.comments.length)} comments</span>
+                      <span>{formatNumber(post.shares)} shares</span>
                   </div>
               </div>
             </LikesDialog>
@@ -546,3 +548,5 @@ function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: num
         </Dialog>
     )
 }
+
+    

@@ -17,6 +17,8 @@ export type User = {
   education?: string;
   homeTown?: string;
   relationshipStatus?: string;
+  followers: number;
+  following: number;
 };
 
 export type StoryPage = {
@@ -95,6 +97,8 @@ export const mockUsers: User[] = [
     education: 'University of Arts',
     homeTown: 'San Francisco, CA',
     relationshipStatus: 'In a relationship',
+    followers: 1200,
+    following: 340,
   },
   {
     id: 'user-2',
@@ -108,6 +112,8 @@ export const mockUsers: User[] = [
     education: 'MIT',
     homeTown: 'Boston, MA',
     relationshipStatus: 'Single',
+    followers: 5800,
+    following: 120,
   },
   {
     id: 'user-3',
@@ -121,6 +127,8 @@ export const mockUsers: User[] = [
     education: 'The Culinary Institute of America',
     homeTown: 'New York, NY',
     relationshipStatus: 'Married',
+    followers: 18000,
+    following: 6100,
   },
   {
     id: 'user-4',
@@ -134,6 +142,8 @@ export const mockUsers: User[] = [
     education: 'Rhode Island School of Design',
     homeTown: 'Kyoto, Japan',
     relationshipStatus: 'Single',
+    followers: 25000,
+    following: 50,
   },
   {
     id: 'user-5',
@@ -147,6 +157,8 @@ export const mockUsers: User[] = [
     education: 'Berklee College of Music',
     homeTown: 'London, UK',
     relationshipStatus: 'In a relationship',
+    followers: 800,
+    following: 750,
   },
 ];
 
@@ -294,3 +306,5 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4 },
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
+
+    
