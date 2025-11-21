@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Menu,
+  Video,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -45,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories'];
+  const noNavOnPages = ['/call', '/stories', '/create/video'];
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
