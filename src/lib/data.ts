@@ -172,7 +172,7 @@ export const mockPosts: Post[] = [
     author: mockUsers[0],
     coAuthors: [mockUsers[3]],
     content: 'Chasing sunsets in Santorini. This place is magical! ✨',
-    images: [getImage('post1'), getImage('post4'), getImage('post5')],
+    images: [getImage('post1'), getImage('post4'), getImage('post5'), getImage('story2-1'), getImage('story2-2')],
     likes: 543,
     comments: 45,
     shares: 23,
@@ -246,5 +246,3 @@ export const mockConversations: Conversation[] = [
     { id: 'convo-3', participant: mockUsers[3], messages: messagesUser4 },
     { id: 'convo-4', participant: mockUsers[4], messages: [] },
 ];
-
-    

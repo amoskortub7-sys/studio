@@ -83,7 +83,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [content, setContent] = React.useState('');
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
-  const [imagePreview, setImagePreview] = React.useState<string | null>(null);
+  const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [audience, setAudience] = React.useState(audienceOptions[0]);
@@ -96,7 +96,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [background, setBackground] = React.useState<string>('bg-white');
   const [isBackgroundSelectorOpen, setIsBackgroundSelectorOpen] = React.useState(false);
 
-  const isTextOnlyPost = !imagePreview && !poll;
+  const isTextOnlyPost = imagePreviews.length === 0 && !poll;
   const hasBackground = isTextOnlyPost && background !== 'bg-white';
 
   React.useEffect(() => {
@@ -120,16 +120,38 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
 
   const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    const files = event.target.files;
+    if (files) {
+        if (files.length + imagePreviews.length > 5) {
+            toast({
+                variant: "destructive",
+                title: "Upload limit reached",
+                description: "You can only upload a maximum of 5 images.",
+            });
+            return;
+        }
+
+        const newPreviews: string[] = [];
+        Array.from(files).forEach(file => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                newPreviews.push(reader.result as string);
+                if (newPreviews.length === files.length) {
+                    setImagePreviews(prev => [...prev, ...newPreviews]);
+                }
+            };
+            reader.readAsDataURL(file);
+        });
     }
     setBackground('bg-white');
+    if (imageInputRef.current) {
+        imageInputRef.current.value = '';
+    }
   };
+
+  const removeImage = (index: number) => {
+    setImagePreviews(previews => previews.filter((_, i) => i !== index));
+  }
 
   const triggerImageUpload = () => {
     imageInputRef.current?.click();
@@ -137,7 +159,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const clearForm = () => {
     setContent('');
-    setImagePreview(null);
+    setImagePreviews([]);
     setTaggedUsers([]);
     setLocation('');
     setFeeling(null);
@@ -148,7 +170,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   }
 
   const handleSaveDraft = () => {
-    if (!content.trim() && !imagePreview && !poll) return;
+    if (!content.trim() && imagePreviews.length === 0 && !poll) return;
     toast({
       title: 'Draft saved!',
       description: 'Your post has been saved as a draft.',
@@ -159,7 +181,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !poll) return;
+    if (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !poll) return;
      if (isSafe === false) {
       toast({
         variant: 'destructive',
@@ -199,7 +221,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     }
   }
   
-  const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
+  const disablePostButton = (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   const formContent = (
@@ -250,24 +272,33 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
         </div>
 
         <ScrollArea className={cn("flex-1", isSheet ? '' : 'max-h-60 pr-4', hasBackground && 'hidden')}>
-            {imagePreview && (
-            <div className="relative mt-4">
-                <Image
-                src={imagePreview}
-                alt="Image preview"
-                width={500}
-                height={300}
-                className="rounded-lg object-cover w-full aspect-video"
-                />
-                <Button
-                variant="destructive"
-                size="icon"
-                className="absolute top-2 right-2 h-6 w-6 rounded-full"
-                onClick={() => setImagePreview(null)}
-                >
-                <X className="h-4 w-4" />
-                </Button>
-            </div>
+            {imagePreviews.length > 0 && (
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                    {imagePreviews.map((preview, index) => (
+                        <div key={index} className="relative">
+                            <Image
+                            src={preview}
+                            alt={`Image preview ${index + 1}`}
+                            width={150}
+                            height={150}
+                            className="rounded-lg object-cover w-full aspect-square"
+                            />
+                            <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-1 right-1 h-5 w-5 rounded-full"
+                            onClick={() => removeImage(index)}
+                            >
+                            <X className="h-3 w-3" />
+                            </Button>
+                        </div>
+                    ))}
+                    {imagePreviews.length < 5 && (
+                        <Button variant="outline" className="aspect-square w-full h-full" onClick={triggerImageUpload}>
+                            <Plus className="h-6 w-6" />
+                        </Button>
+                    )}
+                </div>
             )}
             {poll && <PostPoll poll={poll} onRemove={() => handleSetPoll(null)} />}
             <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
@@ -291,14 +322,15 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               onChange={handleImageSelect}
               accept="image/*"
               className="hidden"
+              multiple
             />
             <div className="grid grid-cols-5 gap-2 text-primary">
               <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
-                <IconButton icon={Palette} tooltip="Background" />
+              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen} disabled={!isTextOnlyPost}>
+                <IconButton icon={Palette} tooltip="Background" disabled={!isTextOnlyPost}/>
               </BackgroundSelectorButton>
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
@@ -320,13 +352,14 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 onChange={handleImageSelect}
                 accept="image/*"
                 className="hidden"
+                multiple
               />
               <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
-                <IconButton icon={Palette} tooltip="Background" />
+              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen} disabled={!isTextOnlyPost}>
+                <IconButton icon={Palette} tooltip="Background" disabled={!isTextOnlyPost} />
               </BackgroundSelectorButton>
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
@@ -734,10 +767,10 @@ function PostPoll({ poll, onRemove }: { poll: { question: string; options: strin
   )
 }
 
-function BackgroundSelectorButton({ children, onSelect, current, isOpen, onOpenChange }: { children: React.ReactNode, onSelect: (bg: string) => void, current: string, isOpen: boolean, onOpenChange: (open: boolean) => void }) {
+function BackgroundSelectorButton({ children, onSelect, current, isOpen, onOpenChange, disabled }: { children: React.ReactNode, onSelect: (bg: string) => void, current: string, isOpen: boolean, onOpenChange: (open: boolean) => void, disabled?: boolean }) {
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverTrigger asChild disabled={disabled}>{children}</PopoverTrigger>
       <PopoverContent className="w-auto p-2">
         <div className="flex items-center gap-2">
             {backgroundOptions.map(bg => (
@@ -760,5 +793,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-    

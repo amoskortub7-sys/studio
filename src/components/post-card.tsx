@@ -265,12 +265,10 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
 
   if (count === 3) {
     return (
-       <div className="grid grid-cols-2 grid-rows-1 gap-0.5" style={{aspectRatio: '16/9'}}>
-        {renderImage(images[0], "col-span-1 row-span-1")}
-        <div className="grid grid-rows-2 gap-0.5">
-          {renderImage(images[1])}
-          {renderImage(images[2])}
-        </div>
+       <div className="grid grid-rows-2 grid-cols-2 gap-0.5" style={{aspectRatio: '16/9'}}>
+        {renderImage(images[0], "col-span-2 row-span-1")}
+        {renderImage(images[1], "col-span-1 row-span-1")}
+        {renderImage(images[2], "col-span-1 row-span-1")}
       </div>
     );
   }
@@ -283,18 +281,24 @@ function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
     );
   }
 
-  // Layout for 5+ images: 2 large on top, 3 smaller on bottom
-  return (
-    <div className="grid grid-cols-6 grid-rows-2 gap-0.5" style={{aspectRatio: '16/9'}}>
-      {renderImage(images[0], "col-span-3 row-span-2")}
-      {renderImage(images[1], "col-span-3 row-span-2")}
-      {count > 4 && (
-        <div className="absolute bottom-0 right-0 bg-black/50 text-white flex items-center justify-center text-2xl font-bold col-span-2 row-span-1 cursor-pointer">
-          +{count - 4}
+  // Layout for 5+ images
+  if (count >= 5) {
+      return (
+        <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{ aspectRatio: '16/9' }}>
+            {renderImage(images[0])}
+            {renderImage(images[1])}
+            {renderImage(images[2])}
+            <div className="relative">
+                {renderImage(images[3])}
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-bold cursor-pointer">
+                    +{count - 4}
+                </div>
+            </div>
         </div>
-      )}
-    </div>
-  );
+      )
+  }
+
+  return null;
 }
 
 
