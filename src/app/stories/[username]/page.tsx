@@ -5,7 +5,7 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import { mockStories, mockUsers } from '@/lib/data';
 import type { Story, StoryPage } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
@@ -13,10 +13,13 @@ import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
 
 export default function StoryViewerPage() {
   const router = useRouter();
   const params = useParams();
+  const { toast } = useToast();
   const username = params.username as string;
 
   const storyIndex = mockStories.findIndex((s) => s.user.username === username);
@@ -26,6 +29,8 @@ export default function StoryViewerPage() {
   const [progress, setProgress] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
   const [direction, setDirection] = React.useState(0); // 0 = none, 1 = next, -1 = prev
+  const [reply, setReply] = React.useState('');
+  const [reactions, setReactions] = React.useState<{ id: number, emoji: string }[]>([]);
 
   const currentPage = currentStory?.pages[currentPageIndex];
 
@@ -109,6 +114,27 @@ export default function StoryViewerPage() {
     }
   };
 
+  const handleReply = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reply.trim()) return;
+    toast({
+      title: "Reply Sent!",
+      description: `Your message to ${currentStory?.user.name} has been sent.`,
+    });
+    setReply('');
+  }
+
+  const handleReaction = (emoji: string) => {
+    const newReaction = { id: Date.now(), emoji };
+    setReactions(prev => [...prev, newReaction]);
+    setTimeout(() => {
+      setReactions(prev => prev.filter(r => r.id !== newReaction.id));
+    }, 2000); // Remove reaction after animation
+     toast({
+      title: `Reacted with ${emoji}`,
+    });
+  }
+
   if (!currentStory || !currentPage) {
     React.useEffect(() => {
         router.push('/');
@@ -136,7 +162,7 @@ export default function StoryViewerPage() {
 
   return (
     <motion.div 
-      className="relative h-screen w-screen bg-black overflow-hidden"
+      className="relative h-screen w-screen bg-black overflow-hidden select-none"
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
@@ -181,9 +207,26 @@ export default function StoryViewerPage() {
            </motion.div>
         </AnimatePresence>
       </div>
+      
+      {/* Animated Reactions */}
+      <AnimatePresence>
+        {reactions.map(reaction => (
+          <motion.div
+            key={reaction.id}
+            initial={{ y: 0, x: '-50%', opacity: 1, scale: 0.5 }}
+            animate={{ y: -200, opacity: 0, scale: 2 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 2, ease: "easeOut" }}
+            className="absolute bottom-20 left-1/2 text-5xl"
+            style={{ textShadow: '0 0 10px rgba(0,0,0,0.5)' }}
+          >
+            {reaction.emoji}
+          </motion.div>
+        ))}
+      </AnimatePresence>
 
       {/* Story Controls and Header */}
-      <div className={cn("absolute inset-x-0 top-0 p-4 text-white z-20 transition-opacity duration-300", isPaused && "opacity-30")}>
+      <div className={cn("absolute inset-0 flex flex-col p-4 text-white z-20 transition-opacity duration-300", isPaused && "opacity-30")}>
         {/* Progress Bars */}
         <div className="flex gap-1">
           {currentStory.pages.map((page, index) => (
@@ -211,6 +254,28 @@ export default function StoryViewerPage() {
             <X />
           </Button>
         </div>
+
+        {/* Footer */}
+        <div className="mt-auto flex items-center gap-2" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+           <form onSubmit={handleReply} className="flex-1 flex items-center gap-2">
+             <Input 
+                placeholder={`Reply to ${currentStory.user.name}...`}
+                className="bg-black/50 border-white/50 rounded-full text-white placeholder:text-gray-300"
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+             />
+             {reply && (
+                <Button type="submit" variant="ghost" size="icon" className="text-white">
+                    <Send />
+                </Button>
+             )}
+           </form>
+           {['❤️', '😂', '🔥', '😮'].map(emoji => (
+             <button key={emoji} onClick={() => handleReaction(emoji)} className="text-2xl hover:scale-125 transition-transform">
+               {emoji}
+             </button>
+           ))}
+        </div>
       </div>
 
       {/* Navigation Areas */}
@@ -220,3 +285,5 @@ export default function StoryViewerPage() {
     </motion.div>
   );
 }
+
+    

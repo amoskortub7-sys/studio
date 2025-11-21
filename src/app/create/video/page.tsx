@@ -48,7 +48,6 @@ const effects = [
 ];
 
 type Effect = (typeof effects)[number];
-type EffectName = Effect['name'] | null;
 
 
 export default function CreateVideoPage() {
@@ -255,13 +254,8 @@ export default function CreateVideoPage() {
         effectPrompt: activeEffect.prompt,
       });
 
-      // AI models can return images as webp, which isn't supported as a video codec.
-      // We'll treat it as a static image and pass it to the preview page.
-      // A more advanced solution would convert it, but this is a good start.
-      const isVideo = result.imageDataUri.includes('video');
-      const param = isVideo ? 'videoUrl' : 'imageUrl';
-
-      router.push(`/create/preview?${param}=${encodeURIComponent(result.imageDataUri)}`);
+      const imageUrl = result.imageDataUri;
+      router.push(`/create/preview?imageUrl=${encodeURIComponent(imageUrl)}`);
     } catch (error) {
       console.error('AI Effect failed:', error);
       toast({
@@ -502,5 +496,7 @@ function RainOverlay() {
     </div>
   );
 }
+
+    
 
     
