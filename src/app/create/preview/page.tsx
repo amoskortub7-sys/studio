@@ -15,11 +15,24 @@ import {
   Blend,
   Plus,
   ChevronDown,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { UserAvatar } from '@/components/user-avatar';
 import { mockUsers } from '@/lib/data';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+
+
+interface TextOverlay {
+  id: number;
+  content: string;
+  color: string;
+}
+
+const textColors = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
 
 export default function CreatePreviewPage() {
   const router = useRouter();
@@ -28,22 +41,31 @@ export default function CreatePreviewPage() {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const videoSrc = searchParams.get('videoUrl');
 
+  const [texts, setTexts] = React.useState<TextOverlay[]>([]);
 
   React.useEffect(() => {
     if (!videoSrc) {
       router.replace('/create/video');
+      return;
     }
-    
-    // Cleanup function to revoke the object URL when the component unmounts
+
+    // This is the cleanup function. It runs when the component is unmounted.
     return () => {
       if (videoSrc) {
         URL.revokeObjectURL(videoSrc);
       }
     };
   }, [videoSrc, router]);
+
+  const handleAddText = (content: string, color: string) => {
+    setTexts([...texts, { id: Date.now(), content, color }]);
+  };
   
+  const removeText = (id: number) => {
+    setTexts(texts.filter(t => t.id !== id));
+  }
+
   const handlePost = () => {
-    // In a real app, this would involve uploading the video and any edits.
     toast({
         title: "Video Posted!",
         description: "Your video is now live.",
@@ -74,8 +96,21 @@ export default function CreatePreviewPage() {
 
   return (
     <div className="relative h-screen w-screen bg-black text-white flex flex-col">
-      {/* Video Preview */}
-      <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
+      {/* Video Container */}
+      <div className="relative w-full h-full flex items-center justify-center">
+        <video ref={videoRef} src={videoSrc} className="w-full h-full object-cover" autoPlay loop playsInline />
+        
+        {/* Text Overlays */}
+        {texts.map((text) => (
+            <div key={text.id} className="absolute text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+                {text.content}
+                 <button onClick={() => removeText(text.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5">
+                    <X className="w-3 h-3"/>
+                </button>
+            </div>
+        ))}
+      </div>
+
 
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4">
@@ -94,7 +129,9 @@ export default function CreatePreviewPage() {
         <IconButton icon={Sticker} />
         <IconButton icon={Crop} />
         <IconButton icon={Clapperboard} />
-        <IconButton icon={Type} />
+        <AddTextButton onAddText={handleAddText}>
+            <IconButton icon={Type} />
+        </AddTextButton>
         <IconButton icon={Sparkles} />
         <IconButton icon={Blend} />
         <IconButton icon={Plus} />
@@ -121,4 +158,43 @@ function IconButton({ icon: Icon, ...props }: { icon: React.ElementType } & Reac
       <Icon className="h-7 w-7 drop-shadow-md" />
     </button>
   );
+}
+
+function AddTextButton({ children, onAddText }: { children: React.ReactNode, onAddText: (content: string, color: string) => void }) {
+    const [text, setText] = React.useState('');
+    const [color, setColor] = React.useState('#FFFFFF');
+
+    const handleSave = () => {
+        if (text.trim()) {
+            onAddText(text, color);
+            setText('');
+            setColor('#FFFFFF');
+        }
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="bg-black/80 border-gray-700 text-white">
+                <DialogHeader>
+                    <DialogTitle>Add Text</DialogTitle>
+                </DialogHeader>
+                <Textarea 
+                    placeholder="Your text..."
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    className="bg-transparent text-white text-lg"
+                    style={{color}}
+                />
+                <div className="flex justify-center gap-2 flex-wrap">
+                    {textColors.map(c => (
+                        <button key={c} onClick={() => setColor(c)} className={cn("w-8 h-8 rounded-full border-2", color === c ? 'border-white' : 'border-transparent')} style={{backgroundColor: c}}/>
+                    ))}
+                </div>
+                <DialogClose asChild>
+                    <Button onClick={handleSave} className="w-full">Add</Button>
+                </DialogClose>
+            </DialogContent>
+        </Dialog>
+    )
 }
