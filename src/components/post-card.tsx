@@ -97,23 +97,38 @@ export function PostCard({ post }: { post: Post }) {
 
 function PollDisplay({ poll }: { poll: Poll }) {
   const [selectedOption, setSelectedOption] = React.useState<string | null>(null);
-  const hasVoted = selectedOption !== null;
+  const [voted, setVoted] = React.useState(false);
+  const totalVotes = poll.totalVotes + (voted ? 1 : 0);
+
+  const handleVote = () => {
+    setVoted(true);
+  }
+
+  const handleOptionChange = (value: string) => {
+    if (voted) {
+      // Allow changing vote
+      setSelectedOption(value);
+    } else {
+      setSelectedOption(value);
+    }
+  };
 
   return (
     <div className="mt-4 rounded-lg border p-4">
       <h3 className="font-semibold">{poll.question}</h3>
       <RadioGroup
         value={selectedOption || undefined}
-        onValueChange={setSelectedOption}
+        onValueChange={handleOptionChange}
         className="mt-3 space-y-2"
-        disabled={hasVoted}
       >
         {poll.options.map((option, index) => {
-          const percentage = hasVoted ? Math.round((option.votes / poll.totalVotes) * 100) : 0;
           const isSelected = selectedOption === option.text;
+          const voteCount = option.votes + (isSelected && voted && !poll.options.find(o => o.text === selectedOption) ? 1 : 0);
+          const percentage = voted ? Math.round((voteCount / totalVotes) * 100) : 0;
+          
           return (
             <div key={index}>
-              {hasVoted ? (
+              {voted ? (
                 <div className="flex items-center justify-between text-sm">
                   <p className={cn(isSelected && 'font-bold')}>{option.text}</p>
                   <p className={cn(isSelected && 'font-bold')}>{percentage}%</p>
@@ -124,7 +139,7 @@ function PollDisplay({ poll }: { poll: Poll }) {
                   <Label htmlFor={`poll-option-${index}`} className="flex-1 cursor-pointer">{option.text}</Label>
                 </div>
               )}
-              {hasVoted && (
+              {voted && (
                 <div className="relative mt-1 h-2 rounded-full bg-secondary">
                   <div
                     className="absolute h-2 rounded-full bg-primary"
@@ -137,11 +152,16 @@ function PollDisplay({ poll }: { poll: Poll }) {
         })}
       </RadioGroup>
       <div className="mt-4 text-xs text-muted-foreground">
-        <p>{poll.totalVotes} votes</p>
+        <p>{totalVotes} votes</p>
       </div>
-       {!hasVoted && (
-        <Button onClick={() => setSelectedOption(poll.options[0].text)} className="mt-3 w-full" disabled={!selectedOption}>
+       {!voted && (
+        <Button onClick={handleVote} className="mt-3 w-full" disabled={!selectedOption}>
           Vote
+        </Button>
+      )}
+       {voted && (
+        <Button variant="outline" onClick={() => setSelectedOption(null)} className="mt-3 w-full" >
+          Change Vote
         </Button>
       )}
     </div>
