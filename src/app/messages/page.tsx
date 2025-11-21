@@ -103,6 +103,15 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
   const lastMessage = convo.messages[convo.messages.length - 1];
   const unreadCount = convo.id === 'convo-2' ? 2 : 0; // Mock unread count
 
+  const truncateMessage = (message: string | undefined) => {
+    if (!message) return 'No messages yet';
+    const words = message.split(' ');
+    if (words.length > 5) {
+      return words.slice(0, 5).join(' ') + '...';
+    }
+    return message;
+  };
+
   return (
     <button
       onClick={onClick}
@@ -114,7 +123,7 @@ function ConversationItem({ convo, isSelected, onClick }: { convo: Conversation,
       <UserAvatar user={convo.participant} />
       <div className="flex-1 overflow-hidden">
         <p className="font-semibold truncate">{convo.participant.name}</p>
-        <p className="truncate text-sm text-muted-foreground">{lastMessage?.content || 'No messages yet'}</p>
+        <p className="text-sm text-muted-foreground">{truncateMessage(lastMessage?.content)}</p>
       </div>
       <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
         <span>{lastMessage?.timestamp.split(' ')[0]}</span>
