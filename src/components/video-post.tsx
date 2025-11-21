@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -12,7 +11,10 @@ import {
     MessageCircle, 
     Share2, 
     Music,
-    MoreHorizontal
+    MoreHorizontal,
+    Flag,
+    ThumbsDown,
+    Link as LinkIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -23,6 +25,14 @@ import { Button } from './ui/button';
 import { CommentsSheet } from './comments-sheet';
 import { ShareDialog } from './share-dialog';
 import { LikesDialog } from './likes-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast';
+
 
 const CONTENT_LENGTH_THRESHOLD = 100;
 
@@ -33,6 +43,7 @@ export function VideoPost({ post }: { post: Post }) {
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isExpanded, setIsExpanded] = React.useState(false);
+  const { toast } = useToast();
   
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
@@ -79,6 +90,11 @@ export function VideoPost({ post }: { post: Post }) {
   const handleLike = () => {
     setLikeCount(prev => isLiked ? prev - 1 : prev + 1);
     setIsLiked(!isLiked);
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(postUrl);
+    toast({ title: 'Link copied to clipboard!' });
   };
   
   const renderContent = (content: string) => {
@@ -180,11 +196,13 @@ export function VideoPost({ post }: { post: Post }) {
 
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-6">
-                 <div className="flex flex-col items-center">
+                <div className="flex flex-col items-center">
                     <Button variant="ghost" className="h-auto p-0" onClick={handleLike}>
                         <Heart className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
                     </Button>
-                    <span className="text-sm font-bold drop-shadow-md">{formatNumber(likeCount)}</span>
+                    <div className="text-sm font-bold drop-shadow-md cursor-pointer">
+                        {formatNumber(likeCount)}
+                    </div>
                 </div>
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
@@ -196,7 +214,27 @@ export function VideoPost({ post }: { post: Post }) {
                         <ActionButton icon={Share2} label={formatNumber(post.shares)} />
                     </div>
                 </ShareDialog>
-                <Button variant="ghost" size="icon" className="h-12 w-12"><MoreHorizontal /></Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-12 w-12 text-white">
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => toast({ title: "Video reported" })}>
+                      <Flag className="mr-2 h-4 w-4" />
+                      Report
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => toast({ title: "We won't recommend videos like this to you anymore" })}>
+                      <ThumbsDown className="mr-2 h-4 w-4" />
+                      Not Interested
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={handleCopyLink}>
+                      <LinkIcon className="mr-2 h-4 w-4" />
+                      Copy Link
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
       </div>
