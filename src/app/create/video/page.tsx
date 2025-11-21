@@ -9,12 +9,41 @@ import {
     Sparkles, 
     RotateCcw,
     Zap,
-    ZapOff
+    ZapOff,
+    Camera,
+    Palette,
+    Smile,
+    Wind,
+    Sun,
+    Star,
+    Heart,
+    Ghost,
+    Drama,
+    Bot,
+    Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+const effects = [
+  { name: 'Beauty Mode', icon: Palette },
+  { name: 'Bling Effect', icon: Star },
+  { name: 'Vintage Cam', icon: Camera },
+  { name: 'Color Filters', icon: Sun },
+  { name: 'Anime Eyes', icon: Heart },
+  { name: 'Big Head', icon: Bot },
+  { name: 'Wacky Mirror', icon: Wind },
+  { name: 'Sad Face', icon: Drama },
+  { name: 'Goofy Mouth', icon: Ghost },
+  { name: 'AR Makeup', icon: Palette },
+  { name: '3D Objects', icon: Plus },
+  { name: 'Rain Effect', icon: Wind },
+];
+
 
 export default function CreateVideoPage() {
   const router = useRouter();
@@ -216,7 +245,7 @@ export default function CreateVideoPage() {
 
       {/* Camera View */}
       <div className="relative flex-1 flex items-center justify-center">
-        <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline />
+        <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
          { !hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
                 <Alert variant="destructive" className="max-w-sm">
@@ -239,7 +268,9 @@ export default function CreateVideoPage() {
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
             <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} disabled={recordingStatus !== 'idle'} />
             <IconButton icon={isFlashOn ? Zap : ZapOff} label="Flash" onClick={handleToggleFlash} />
-            <IconButton icon={Sparkles} label="Effects" />
+            <EffectsButton>
+                <IconButton icon={Sparkles} label="Effects" />
+            </EffectsButton>
        </aside>
 
       {/* Footer */}
@@ -285,3 +316,39 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
     </button>
   )
 }
+
+function EffectsButton({ children }: { children: React.ReactNode }) {
+    const handleSelectEffect = (effectName: string) => {
+        console.log(`${effectName} selected`);
+        // We will implement the effect logic here in later phases.
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="bg-black/80 border-gray-700 text-white max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Effects</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="h-96">
+                    <div className="grid grid-cols-4 gap-4 p-4">
+                        {effects.map((effect) => (
+                            <DialogClose key={effect.name} asChild>
+                                <button 
+                                    onClick={() => handleSelectEffect(effect.name)} 
+                                    className="flex flex-col items-center gap-2 text-xs hover:scale-105 transition-transform"
+                                >
+                                    <div className="w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center">
+                                        <effect.icon className="w-8 h-8 text-primary" />
+                                    </div>
+                                    <span>{effect.name}</span>
+                                </button>
+                            </DialogClose>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
