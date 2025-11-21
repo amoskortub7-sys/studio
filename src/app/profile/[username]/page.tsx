@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import Image from 'next/image';
@@ -62,25 +61,28 @@ export default function ProfilePage() {
     <div className="bg-background">
       <div className="container mx-auto max-w-4xl">
         {/* Profile Header */}
-        <Card className="rounded-none border-0 shadow-none sm:border-x sm:rounded-b-lg">
+        <Card className="overflow-hidden rounded-none border-0 shadow-none sm:border-x sm:rounded-b-lg">
           <CardContent className="p-0">
             {/* Cover Photo */}
-            <div className="relative h-48 w-full sm:h-72">
+            <div className="relative h-48 w-full sm:h-60">
               <Image 
                 src={user.coverPhoto.imageUrl}
                 alt={`${user.name}'s cover photo`}
                 fill
                 className="object-cover"
                 data-ai-hint={user.coverPhoto.imageHint}
+                priority
               />
-               <div className="absolute -bottom-16 left-1/2 -translate-x-1/2">
-                 <UserAvatar user={user} className="h-32 w-32 border-4 border-background sm:h-40 sm:w-40" />
-               </div>
             </div>
             
-            <div className="mt-16 bg-background px-4 pb-4 sm:px-6">
-              {/* Name & Bio */}
-              <div className="text-center">
+            <div className="relative flex flex-col items-center p-4 pt-0">
+              {/* Avatar */}
+               <div className="absolute -top-16">
+                 <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
+               </div>
+
+              {/* Name, Bio, and Actions */}
+              <div className="mt-16 w-full text-center">
                   <h1 className="font-headline text-2xl font-bold md:text-3xl">{user.name}</h1>
                   {user.pronouns && (
                     <p className="text-sm text-muted-foreground">{user.pronouns}</p>
@@ -94,15 +96,15 @@ export default function ProfilePage() {
               </div>
 
               {/* Actions */}
-              <div className="mt-4 flex items-center justify-center gap-2">
+              <div className="mt-4 flex w-full max-w-sm items-center justify-center gap-2">
                 {isCurrentUserProfile ? (
-                    <Button size="lg" className="flex-1 sm:flex-none">Edit Profile</Button>
+                    <Button size="lg" className="flex-1">Edit Profile</Button>
                 ) : (
                   <>
-                    <Button size="lg" className="flex-1 sm:flex-none">
+                    <Button size="lg" className="flex-1">
                         <UserPlus className="mr-2 h-5 w-5" /> Follow
                     </Button>
-                    <Button size="lg" variant="secondary" className="flex-1 sm:flex-none">
+                    <Button size="lg" variant="secondary" className="flex-1">
                         <MessageCircle className="mr-2 h-5 w-5" /> Message
                     </Button>
                   </>
@@ -127,110 +129,106 @@ export default function ProfilePage() {
                     </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-
+              
               {user.highlights && user.highlights.length > 0 && (
-                <>
+                <div className="w-full">
                   <Separator className="mt-6 mb-4" />
                   <StoryHighlights highlights={user.highlights} />
-                </>
+                </div>
               )}
-              
-              <Separator className="mt-6 mb-4" />
-              
-              {/* Tabs */}
-              <Tabs defaultValue="posts" className="w-full">
-                <TabsList className="flex w-full justify-around rounded-none bg-transparent p-0">
-                  <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Posts</TabsTrigger>
-                  <TabsTrigger value="about" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">About</TabsTrigger>
-                  <TabsTrigger value="reels" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Reels</TabsTrigger>
-                  <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Media</TabsTrigger>
-                </TabsList>
-                <TabsContent value="posts" className="mt-6">
-                   <div className="space-y-6">
-                        {pinnedPost && (
-                          <div>
-                            <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2">
-                              <Pin className="w-4 h-4" /> Pinned Post
-                            </p>
-                            <PostCard post={pinnedPost} />
-                          </div>
-                        )}
-                        {otherPosts.map((post) => (
-                            <PostCard key={post.id} post={post} />
-                        ))}
-                        {userPosts.length === 0 && (
-                            <Card className="flex h-48 items-center justify-center rounded-lg">
-                                <p className="text-muted-foreground">No posts yet.</p>
-                            </Card>
-                        )}
-                    </div>
-                </TabsContent>
-                 <TabsContent value="about" className="mt-6">
-                    <Card className="p-6">
-                        <h3 className="font-bold text-lg mb-4">Details</h3>
-                         <div className="space-y-3 text-sm text-foreground">
-                            {user.work && (
-                                <div className="flex items-center gap-3">
-                                    <Rss className="h-5 w-5 text-muted-foreground" />
-                                    <span>{user.work}</span>
-                                </div>
-                            )}
-                             {user.education && (
-                                <div className="flex items-center gap-3">
-                                    <Rss className="h-5 w-5 text-muted-foreground" />
-                                    <span>{user.education}</span>
-                                </div>
-                            )}
-                            {user.homeTown && (
-                                <div className="flex items-center gap-3">
-                                    <Rss className="h-5 w-5 text-muted-foreground" />
-                                    <span>From {user.homeTown}</span>
-                                </div>
-                            )}
-                            {user.website && (
-                                <div className="flex items-center gap-3">
-                                    <LinkIcon className="h-5 w-5 text-muted-foreground" />
-                                    <a href={user.website} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                        {user.website}
-                                    </a>
-                                </div>
-                            )}
-                         </div>
-                    </Card>
-                </TabsContent>
-                 <TabsContent value="reels" className="mt-6">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1">
-                        {videoPosts.map(post => (
-                            <div key={post.id} className="relative aspect-[9/16] bg-black rounded-md overflow-hidden">
-                                <video src={post.video} className="w-full h-full object-cover" muted />
-                                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                            </div>
-                        ))}
-                    </div>
-                     {videoPosts.length === 0 && (
-                        <Card className="flex h-48 items-center justify-center rounded-lg">
-                            <p className="text-muted-foreground">No reels yet.</p>
-                        </Card>
-                    )}
-                </TabsContent>
-                 <TabsContent value="media" className="mt-6">
-                    <div className="grid grid-cols-3 gap-1">
-                       {imagePosts.flatMap(post => post.images?.map(image => (
-                         <div key={image.id} className="relative aspect-square bg-muted rounded-md overflow-hidden">
-                           <Image src={image.imageUrl} alt={image.description} fill className="object-cover" />
-                         </div>
-                       )))}
-                    </div>
-                     {imagePosts.length === 0 && (
-                        <Card className="flex h-48 items-center justify-center rounded-lg">
-                            <p className="text-muted-foreground">No media yet.</p>
-                        </Card>
-                    )}
-                </TabsContent>
-              </Tabs>
             </div>
           </CardContent>
         </Card>
+
+        {/* Tabs */}
+        <Tabs defaultValue="posts" className="w-full pt-4">
+          <TabsList className="flex w-full justify-around rounded-none border-b bg-transparent p-0">
+            <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Posts</TabsTrigger>
+            <TabsTrigger value="about" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">About</TabsTrigger>
+            <TabsTrigger value="reels" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Reels</TabsTrigger>
+            <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Media</TabsTrigger>
+          </TabsList>
+          <TabsContent value="posts" className="mt-6 space-y-6">
+              {pinnedPost && (
+                <div>
+                  <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2 px-4 sm:px-0">
+                    <Pin className="w-4 h-4" /> Pinned Post
+                  </p>
+                  <PostCard post={pinnedPost} />
+                </div>
+              )}
+              {otherPosts.map((post) => (
+                  <PostCard key={post.id} post={post} />
+              ))}
+              {userPosts.length === 0 && (
+                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                      <p className="text-muted-foreground">No posts yet.</p>
+                  </Card>
+              )}
+          </TabsContent>
+           <TabsContent value="about" className="mt-6 px-4 sm:px-0">
+              <Card className="p-6">
+                  <h3 className="font-bold text-lg mb-4">Details</h3>
+                   <div className="space-y-3 text-sm text-foreground">
+                      {user.work && (
+                          <div className="flex items-center gap-3">
+                              <Rss className="h-5 w-5 text-muted-foreground" />
+                              <span>{user.work}</span>
+                          </div>
+                      )}
+                       {user.education && (
+                          <div className="flex items-center gap-3">
+                              <Rss className="h-5 w-5 text-muted-foreground" />
+                              <span>{user.education}</span>
+                          </div>
+                      )}
+                      {user.homeTown && (
+                          <div className="flex items-center gap-3">
+                              <Rss className="h-5 w-5 text-muted-foreground" />
+                              <span>From {user.homeTown}</span>
+                          </div>
+                      )}
+                      {user.website && (
+                          <div className="flex items-center gap-3">
+                              <LinkIcon className="h-5 w-5 text-muted-foreground" />
+                              <a href={user.website} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                  {user.website}
+                              </a>
+                          </div>
+                      )}
+                   </div>
+              </Card>
+          </TabsContent>
+           <TabsContent value="reels" className="mt-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1">
+                  {videoPosts.map(post => (
+                      <div key={post.id} className="relative aspect-[9/16] bg-black rounded-md overflow-hidden">
+                          <video src={post.video} className="w-full h-full object-cover" muted />
+                           <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                      </div>
+                  ))}
+              </div>
+               {videoPosts.length === 0 && (
+                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                      <p className="text-muted-foreground">No reels yet.</p>
+                  </Card>
+              )}
+          </TabsContent>
+           <TabsContent value="media" className="mt-6">
+              <div className="grid grid-cols-3 gap-1">
+                 {imagePosts.flatMap(post => post.images?.map(image => (
+                   <div key={image.id} className="relative aspect-square bg-muted rounded-md overflow-hidden">
+                     <Image src={image.imageUrl} alt={image.description} fill className="object-cover" />
+                   </div>
+                 )))}
+              </div>
+               {imagePosts.length === 0 && (
+                  <Card className="flex h-48 items-center justify-center rounded-lg border-none sm:border">
+                      <p className="text-muted-foreground">No media yet.</p>
+                  </Card>
+              )}
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
@@ -240,8 +238,8 @@ export default function ProfilePage() {
 function StoryHighlights({ highlights }: { highlights: StoryHighlight[] }) {
   return (
     <div>
-        <h2 className="font-bold text-lg">Story Highlights</h2>
-        <p className="text-sm text-muted-foreground mb-4">Keep your favorite stories on your profile</p>
+        <h2 className="font-bold text-lg text-left">Story Highlights</h2>
+        <p className="text-sm text-muted-foreground mb-4 text-left">Keep your favorite stories on your profile</p>
         <ScrollArea className="w-full whitespace-nowrap">
             <div className="flex gap-4 pb-4">
                 {highlights.map(highlight => (
