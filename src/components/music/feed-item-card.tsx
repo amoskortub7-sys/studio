@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Album, Music, Play, UserPlus } from 'lucide-react';
+import { Album, Music, Play, UserCheck, UserPlus } from 'lucide-react';
 import type { MusicFeedItem, Album as AlbumType, Playlist, User } from '@/lib/data';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { UserAvatar } from '../user-avatar';
@@ -11,20 +11,46 @@ import { Button } from '../ui/button';
 import { useMusicPlayer } from './music-player-provider';
 import { PlaylistCard } from './playlist-card';
 import { AlbumCard } from './album-card';
+import { useToast } from '@/hooks/use-toast';
 
-export function FeedItemCard({ item }: { item: MusicFeedItem }) {
+interface FeedItemCardProps {
+    item: MusicFeedItem;
+    followedUsers: User[];
+    onFollowToggle: (user: User) => void;
+}
+
+export function FeedItemCard({ item, followedUsers, onFollowToggle }: FeedItemCardProps) {
   if (item.type === 'new-album') {
-    return <NewAlbumCard user={item.user} album={item.album} timestamp={item.timestamp} />;
+    return <NewAlbumCard item={item} followedUsers={followedUsers} onFollowToggle={onFollowToggle} />;
   }
 
   if (item.type === 'new-playlist') {
-    return <NewPlaylistCard user={item.user} playlist={item.playlist} timestamp={item.timestamp} />;
+    return <NewPlaylistCard item={item} followedUsers={followedUsers} onFollowToggle={onFollowToggle} />;
   }
 
   return null;
 }
 
-function FeedItemHeader({ user, timestamp, children }: { user: User, timestamp: string, children: React.ReactNode }) {
+interface FeedItemHeaderProps {
+    user: User; 
+    timestamp: string; 
+    children: React.ReactNode;
+    followedUsers: User[];
+    onFollowToggle: (user: User) => void;
+}
+
+function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowToggle }: FeedItemHeaderProps) {
+    const { toast } = useToast();
+    const isFollowing = followedUsers.some(u => u.id === user.id);
+
+    const handleFollowClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onFollowToggle(user);
+        toast({
+            title: isFollowing ? `Unfollowed ${user.name}` : `Followed ${user.name}`,
+        });
+    }
+
     return (
         <CardHeader className="flex-row items-center gap-4 space-y-0">
             <Link href={`/profile/${user.username}`}>
@@ -38,16 +64,34 @@ function FeedItemHeader({ user, timestamp, children }: { user: User, timestamp: 
                 </p>
                 <p className="text-xs text-muted-foreground">{timestamp}</p>
             </div>
-             <Button variant="outline" size="sm" className="ml-auto shrink-0">
-                <UserPlus className="mr-2 h-4 w-4" />
-                Follow
+             <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={handleFollowClick}>
+                {isFollowing ? (
+                    <>
+                        <UserCheck className="mr-2 h-4 w-4" />
+                        Following
+                    </>
+                ) : (
+                    <>
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        Follow
+                    </>
+                )}
             </Button>
         </CardHeader>
     )
 }
 
-function NewAlbumCard({ user, album, timestamp }: { user: User; album: AlbumType; timestamp: string }) {
+interface ItemCardProps {
+    item: MusicFeedItem;
+    followedUsers: User[];
+    onFollowToggle: (user: User) => void;
+}
+
+
+function NewAlbumCard({ item, followedUsers, onFollowToggle }: ItemCardProps) {
   const { playSong } = useMusicPlayer();
+  if (item.type !== 'new-album') return null;
+  const { user, album, timestamp } = item;
   
   const handlePlayAlbum = () => {
     if (album.songs.length > 0) {
@@ -57,7 +101,7 @@ function NewAlbumCard({ user, album, timestamp }: { user: User; album: AlbumType
 
   return (
     <Card>
-      <FeedItemHeader user={user} timestamp={timestamp}>
+      <FeedItemHeader user={user} timestamp={timestamp} followedUsers={followedUsers} onFollowToggle={onFollowToggle}>
         released a new album
       </FeedItemHeader>
       <CardContent>
@@ -91,12 +135,14 @@ function NewAlbumCard({ user, album, timestamp }: { user: User; album: AlbumType
   );
 }
 
-function NewPlaylistCard({ user, playlist, timestamp }: { user: User; playlist: Playlist; timestamp: string }) {
+function NewPlaylistCard({ item, followedUsers, onFollowToggle }: ItemCardProps) {
   const { playSong } = useMusicPlayer();
+  if (item.type !== 'new-playlist') return null;
+  const { user, playlist, timestamp } = item;
 
   return (
     <Card>
-        <FeedItemHeader user={user} timestamp={timestamp}>
+        <FeedItemHeader user={user} timestamp={timestamp} followedUsers={followedUsers} onFollowToggle={onFollowToggle}>
             created a new playlist
         </FeedItemHeader>
         <CardContent>
