@@ -645,5 +645,39 @@ export const mockTrendingItems: TrendingItem[] = [
     { id: 'trend-4', type: 'hashtag', title: '#DIYProjects', postsCount: 1200000, url: '/search?q=DIYProjects' },
 ];
     
+// --- New Dashboard Mock Data ---
 
-    
+export const mockAudienceData = {
+  locations: [
+    { name: 'USA', value: 45 },
+    { name: 'Brazil', value: 20 },
+    { name: 'India', value: 15 },
+    { name: 'UK', value: 10 },
+    { name: 'Other', value: 10 },
+  ],
+  ageGender: [
+    { name: '18-24', male: 30, female: 40, other: 5 },
+    { name: '25-34', male: 50, female: 60, other: 8 },
+    { name: '35-44', male: 25, female: 30, other: 3 },
+    { name: '45+', male: 10, female: 15, other: 1 },
+  ],
+};
+
+export const mockTrafficSourceData = [
+  { name: 'For You Feed', value: 55 },
+  { name: 'Following Feed', value: 25 },
+  { name: 'Profile', value: 10 },
+  { name: 'Search', value: 5 },
+  { name: 'Other', value: 5 },
+];
+
+export const mockHeatmapData = [
+    { time: '12AM', activity: [10, 12, 15, 13, 18, 25, 30] },
+    { time: '3AM', activity: [5, 6, 8, 7, 9, 15, 20] },
+    { time: '6AM', activity: [20, 25, 30, 35, 40, 50, 55] },
+    { time: '9AM', activity: [60, 65, 70, 75, 80, 85, 80] },
+    { time: '12PM', activity: [85, 88, 90, 85, 82, 80, 75] },
+    { time: '3PM', activity: [70, 72, 75, 78, 80, 75, 70] },
+    { time: '6PM', activity: [90, 95, 100, 98, 95, 92, 90] },
+    { time: '9PM', activity: [50, 55, 60, 65, 70, 65, 60] },
+];

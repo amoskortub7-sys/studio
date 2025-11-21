@@ -4,3 +4,4 @@ config();
 import '@/ai/flows/summarize-post.ts';
 import '@/ai/flows/generate-post-suggestions.ts';
 import '@/ai/flows/apply-video-effect.ts';
+import '@/ai/flows/creative-challenge.ts';

@@ -2,6 +2,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -14,6 +15,10 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Donut,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 import {
   ArrowUp,
@@ -30,8 +35,9 @@ import {
   BookOpen,
   Music,
   Hash,
+  Sparkles,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -48,6 +54,7 @@ import {
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
+import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
@@ -82,6 +89,8 @@ const guideArticles: GuideArticleContent[] = [
     },
 ];
 
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
+
 export default function DashboardPage() {
   const [timeRange, setTimeRange] = React.useState<'28d' | '7d'>('28d');
   const [mainChartMetric, setMainChartMetric] = React.useState<MetricKey>('views');
@@ -91,6 +100,10 @@ export default function DashboardPage() {
     const days = timeRange === '28d' ? 28 : 7;
     return mockCreatorAnalytics.slice(-days);
   }, [timeRange]);
+  
+  const topPosts = React.useMemo(() => {
+    return [...mockPosts].sort((a,b) => (b.likedBy.length + b.comments.length + b.shares) - (a.likedBy.length + a.comments.length + a.shares)).slice(0, 5);
+  }, []);
 
   const previousPeriodData = React.useMemo(() => {
     const days = timeRange === '28d' ? 28 : 7;
@@ -213,18 +226,24 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
+          
+          <div className="grid gap-6 lg:grid-cols-2">
+            <AudienceCard />
+            <TrafficSourceCard />
+          </div>
+
+           <div className="grid gap-6 lg:grid-cols-2">
+              <TopContentCard posts={topPosts} />
+              <BestTimeToPostCard />
+           </div>
+
         </TabsContent>
         
         <TabsContent value="inspiration" className="mt-6 space-y-6">
-            <Card className="bg-gradient-to-br from-primary/10 to-accent/10">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Lightbulb /> Get AI Post Suggestions</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground mb-4">Overcome creator's block. Get post ideas tailored to your profile.</p>
-                    <AIPostSuggestions />
-                </CardContent>
-            </Card>
+            <div className="grid gap-6 lg:grid-cols-2">
+                <AIPostSuggestionsCard />
+                <AICreativeChallengeCard />
+            </div>
 
             <Accordion type="single" collapsible className="w-full" defaultValue="item-1">
                 <AccordionItem value="item-1">
@@ -300,28 +319,80 @@ function MetricCard({ label, value, change, metric, isSelected, onSelect }: { la
   );
 }
 
-function AIPostSuggestions() {
+function AIPostSuggestionsCard() {
+    const { toast } = useToast();
+    const [isLoading, setIsLoading] = React.useState(false);
+    const [suggestions, setSuggestions] = React.useState<string[]>([]);
+    const user = mockUsers[0];
+
+    const handleGetSuggestions = async () => {
+        setIsLoading(true);
+        setSuggestions([]);
+        try {
+            // Use real trending data now
+            const trendingTopics = mockTrendingItems.map(item => `${item.type}: ${item.title}`).join(', ');
+            const result = await generatePostSuggestions({
+                interests: user.bio,
+                trendingNews: trendingTopics,
+            });
+            setSuggestions(result.suggestions);
+        } catch (error) {
+            console.error(error);
+            toast({
+                variant: 'destructive',
+                title: 'Error generating suggestions',
+                description: 'Could not connect to the AI service. Please try again later.'
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    return (
+        <Card className="bg-gradient-to-br from-primary/10 to-accent/10">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Lightbulb /> Get AI Post Suggestions</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground mb-4">Overcome creator's block. Get post ideas tailored to your profile and current trends.</p>
+                <Button onClick={handleGetSuggestions} disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Generate Ideas
+                </Button>
+
+                {suggestions.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                        <h4 className="font-semibold">Here are a few ideas for you:</h4>
+                        <ul className="list-disc pl-5 space-y-1 text-sm">
+                            {suggestions.map((suggestion, index) => (
+                                <li key={index}>{suggestion}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    )
+}
+
+function AICreativeChallengeCard() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
-  const [suggestions, setSuggestions] = React.useState<string[]>([]);
+  const [challenge, setChallenge] = React.useState<string>('');
   const user = mockUsers[0];
 
-  const handleGetSuggestions = async () => {
+  const handleGetChallenge = async () => {
     setIsLoading(true);
-    setSuggestions([]);
+    setChallenge('');
     try {
-      const trendingTopics = mockTrendingItems.map(item => `${item.type}: ${item.title}`).join(', ');
-      const result = await generatePostSuggestions({
-        interests: user.bio,
-        trendingNews: trendingTopics,
-      });
-      setSuggestions(result.suggestions);
+      const result = await generateCreativeChallenge({ interests: user.bio });
+      setChallenge(result.challenge);
     } catch (error) {
       console.error(error);
       toast({
         variant: 'destructive',
-        title: 'Error generating suggestions',
-        description: 'Could not connect to the AI service. Please try again later.'
+        title: 'Error Generating Challenge',
+        description: 'Could not connect to the AI service. Please try again.',
       });
     } finally {
       setIsLoading(false);
@@ -329,23 +400,23 @@ function AIPostSuggestions() {
   };
 
   return (
-    <div>
-      <Button onClick={handleGetSuggestions} disabled={isLoading}>
-        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        Generate Ideas
-      </Button>
-
-      {suggestions.length > 0 && (
-        <div className="mt-4 space-y-2">
-            <h4 className="font-semibold">Here are a few ideas for you:</h4>
-            <ul className="list-disc pl-5 space-y-1 text-sm">
-                {suggestions.map((suggestion, index) => (
-                    <li key={index}>{suggestion}</li>
-                ))}
-            </ul>
-        </div>
-      )}
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Sparkles /> Creative Challenge</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground mb-4">Spark your creativity with a unique challenge generated just for you.</p>
+        <Button onClick={handleGetChallenge} disabled={isLoading}>
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          New Challenge
+        </Button>
+        {challenge && (
+          <div className="mt-4 rounded-md bg-accent p-4 text-center">
+            <p className="font-semibold italic">"{challenge}"</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -371,4 +442,163 @@ function GuideArticle({ article }: { article: GuideArticleContent }) {
     )
 }
 
-    
+
+function AudienceCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Audience Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div>
+                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Top Locations</h3>
+                    <ResponsiveContainer width="100%" height={150}>
+                        <BarChart data={mockAudienceData.locations} layout="vertical" margin={{ left: 20, right: 20 }}>
+                            <XAxis type="number" hide />
+                            <YAxis type="category" dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={80} />
+                            <Tooltip cursor={{fill: 'hsl(var(--accent))'}} contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}} />
+                            <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} background={{ fill: 'hsl(var(--secondary))', radius: 4 }} />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </div>
+                 <div>
+                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Age & Gender</h3>
+                     <ResponsiveContainer width="100%" height={200}>
+                        <BarChart data={mockAudienceData.ageGender}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false}/>
+                            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}}/>
+                            <Bar dataKey="male" stackId="a" fill="#8884d8" name="Male" />
+                            <Bar dataKey="female" stackId="a" fill="#82ca9d" name="Female" />
+                            <Bar dataKey="other" stackId="a" fill="#ffc658" name="Other" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function TrafficSourceCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Traffic Sources</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ResponsiveContainer width="100%" height={350}>
+                    <PieChart>
+                        <Pie data={mockTrafficSourceData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={120} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
+                            const RADIAN = Math.PI / 180;
+                            const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                            return (
+                                <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" className="text-xs font-bold">
+                                    {`${(percent * 100).toFixed(0)}%`}
+                                </text>
+                            );
+                        }}>
+                             {mockTrafficSourceData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke={entry.color} />
+                            ))}
+                        </Pie>
+                        <Tooltip contentStyle={{backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))"}} />
+                    </PieChart>
+                </ResponsiveContainer>
+                 <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    {mockTrafficSourceData.map((entry, index) => (
+                        <div key={`legend-${index}`} className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                            <span>{entry.name}</span>
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function TopContentCard({ posts }: { posts: (typeof mockPosts) }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Top Content</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    {posts.map(post => (
+                        <Link key={post.id} href="#" className="flex items-center gap-4 group">
+                           {post.images?.[0] ? (
+                                <Image src={post.images[0].imageUrl} alt="Post image" width={64} height={64} className="rounded-md object-cover w-16 h-16 shrink-0" />
+                           ) : post.video ? (
+                                <div className="w-16 h-16 rounded-md bg-secondary flex items-center justify-center shrink-0">
+                                    <Video className="w-6 h-6 text-muted-foreground" />
+                                </div>
+                           ) : (
+                                <div className="w-16 h-16 rounded-md bg-secondary flex items-center justify-center shrink-0">
+                                    <MessageSquare className="w-6 h-6 text-muted-foreground" />
+                                </div>
+                           )}
+                           <div className="flex-1 overflow-hidden">
+                               <p className="font-semibold truncate group-hover:underline">{post.content || 'Media Post'}</p>
+                               <p className="text-sm text-muted-foreground">{formatNumber(post.likedBy.length + post.comments.length)} interactions</p>
+                           </div>
+                        </Link>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function BestTimeToPostCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Best Times to Post</CardTitle>
+        <DialogDescription>Follower activity based on the last 28 days.</DialogDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-8 gap-1 text-xs text-center font-mono text-muted-foreground">
+          <div />
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => <div key={day}>{day}</div>)}
+
+          {mockHeatmapData.map((row, rowIndex) => (
+            <React.Fragment key={rowIndex}>
+              <div className="flex items-center">{row.time}</div>
+              {row.activity.map((activity, dayIndex) => (
+                <Tooltip key={dayIndex}>
+                   <TooltipTrigger asChild>
+                    <div
+                      className="aspect-square rounded-sm"
+                      style={{ 
+                          backgroundColor: `hsl(var(--primary))`,
+                          opacity: activity / 100,
+                      }}
+                    />
+                   </TooltipTrigger>
+                   <TooltipContent>
+                       <p>{activity}% activity</p>
+                   </TooltipContent>
+                </Tooltip>
+              ))}
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="flex items-center gap-4 text-xs mt-4 text-muted-foreground justify-end">
+            <span>Less active</span>
+            <div className="flex items-center gap-1">
+                <div className="w-3 h-3 rounded-sm bg-primary opacity-20"/>
+                <div className="w-3 h-3 rounded-sm bg-primary opacity-40"/>
+                <div className="w-3 h-3 rounded-sm bg-primary opacity-60"/>
+                <div className="w-3 h-3 rounded-sm bg-primary opacity-80"/>
+                <div className="w-3 h-3 rounded-sm bg-primary opacity-100"/>
+            </div>
+            <span>More active</span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
