@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import * as React from 'react';
 import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
-import type { Post, Poll, LinkPreview } from '@/lib/data';
+import type { Post, Poll, LinkPreview, ImagePlaceholder } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
@@ -19,14 +19,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
-
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -188,38 +180,8 @@ export function PostCard({ post }: { post: Post }) {
             )}
 
             {post.images && post.images.length > 0 && (
-              <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                {post.images.length > 1 ? (
-                  <Carousel className="w-full">
-                    <CarouselContent>
-                      {post.images.map((image, index) => (
-                        <CarouselItem key={index}>
-                          <div className="relative aspect-video w-full">
-                            <Image
-                              src={image.imageUrl}
-                              alt={image.description}
-                              fill
-                              className="object-cover"
-                              data-ai-hint={image.imageHint}
-                            />
-                          </div>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    <CarouselPrevious className="left-4" />
-                    <CarouselNext className="right-4" />
-                  </Carousel>
-                ) : (
-                  <div className="relative aspect-video w-full">
-                    <Image
-                      src={post.images[0].imageUrl}
-                      alt={post.images[0].description}
-                      fill
-                      className="object-cover"
-                      data-ai-hint={post.images[0].imageHint}
-                    />
-                  </div>
-                )}
+              <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                <ImageGrid images={post.images} />
               </div>
             )}
 
@@ -274,13 +236,77 @@ export function PostCard({ post }: { post: Post }) {
   );
 }
 
+function ImageGrid({ images }: { images: ImagePlaceholder[] }) {
+  const count = images.length;
+
+  const renderImage = (image: ImagePlaceholder, className?: string) => (
+    <div key={image.id} className={cn("relative w-full h-full", className)}>
+      <Image
+        src={image.imageUrl}
+        alt={image.description}
+        fill
+        className="object-cover cursor-pointer hover:opacity-90 transition-opacity"
+        data-ai-hint={image.imageHint}
+      />
+    </div>
+  );
+
+  if (count === 1) {
+    return renderImage(images[0], "aspect-video");
+  }
+
+  if (count === 2) {
+    return (
+      <div className="grid grid-cols-2 gap-0.5" style={{aspectRatio: '16/9'}}>
+        {images.map((img) => renderImage(img))}
+      </div>
+    );
+  }
+
+  if (count === 3) {
+    return (
+       <div className="grid grid-cols-2 grid-rows-1 gap-0.5" style={{aspectRatio: '16/9'}}>
+        {renderImage(images[0], "col-span-1 row-span-1")}
+        <div className="grid grid-rows-2 gap-0.5">
+          {renderImage(images[1])}
+          {renderImage(images[2])}
+        </div>
+      </div>
+    );
+  }
+
+  if (count === 4) {
+    return (
+      <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{aspectRatio: '16/9'}}>
+        {images.slice(0, 4).map((img) => renderImage(img))}
+      </div>
+    );
+  }
+
+  // Layout for 5+ images: 2 large on top, 3 smaller on bottom
+  return (
+    <div className="grid grid-cols-6 grid-rows-2 gap-0.5" style={{aspectRatio: '16/9'}}>
+      {renderImage(images[0], "col-span-3 row-span-2")}
+      {renderImage(images[1], "col-span-3 row-span-2")}
+      {count > 4 && (
+        <div className="absolute bottom-0 right-0 bg-black/50 text-white flex items-center justify-center text-2xl font-bold col-span-2 row-span-1 cursor-pointer">
+          +{count - 4}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
 function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
   const [selectedOption, setSelectedOption] = React.useState<string | null>(null);
   const [voted, setVoted] = React.useState(false);
   const totalVotes = poll.totalVotes + (voted ? 1 : 0);
 
   const handleVote = () => {
-    setVoted(true);
+    if (selectedOption) {
+      setVoted(true);
+    }
   };
 
   const handleOptionChange = (value: string) => {
@@ -294,6 +320,7 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
         value={selectedOption || undefined}
         onValueChange={handleOptionChange}
         className="mt-3 space-y-2"
+        disabled={voted}
       >
         {poll.options.map((option, index) => {
           const isSelected = selectedOption === option.text;
@@ -380,5 +407,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-    
