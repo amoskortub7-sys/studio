@@ -1,12 +1,11 @@
 
-
 'use client';
 
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send, Pin } from 'lucide-react';
-import type { Post, Poll, LinkPreview, ImagePlaceholder, Comment, User } from '@/lib/data';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin } from 'lucide-react';
+import type { Post, Poll, LinkPreview, ImagePlaceholder } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
@@ -21,12 +20,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
-import { mockUsers } from '@/lib/data';
-import { Textarea } from './ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { ScrollArea } from './ui/scroll-area';
 import { ImageLightbox } from './image-lightbox';
-import { Input } from './ui/input';
+import { ShareDialog } from './share-dialog';
+import { LikesDialog } from './likes-dialog';
+import { CommentsSheet } from './comments-sheet';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -61,10 +58,8 @@ const renderContent = (content: string, isExpanded: boolean) => {
 
 export function PostCard({ post }: { post: Post }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
-  const { toast } = useToast();
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
-  const [isCommentSectionOpen, setIsCommentSectionOpen] = React.useState(false);
   
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
@@ -75,10 +70,6 @@ export function PostCard({ post }: { post: Post }) {
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(postUrl);
-    toast({ title: 'Link copied!' });
-  };
   
   const handleLike = () => {
     if (isLiked) {
@@ -87,10 +78,6 @@ export function PostCard({ post }: { post: Post }) {
       setLikeCount(prev => prev + 1);
     }
     setIsLiked(!isLiked);
-  }
-  
-  const handleComment = () => {
-    setIsCommentSectionOpen(!isCommentSectionOpen);
   }
 
   const openLightbox = (images: ImagePlaceholder[], startIndex: number) => {
@@ -112,7 +99,6 @@ export function PostCard({ post }: { post: Post }) {
         commentCount={post.comments.length}
         isLiked={isLiked}
         onLike={handleLike}
-        onComment={handleComment}
         postUrl={postUrl}
       />
       <Card className={cn(
@@ -155,22 +141,28 @@ export function PostCard({ post }: { post: Post }) {
               <footer className="relative flex-col items-start gap-2 z-10">
                 <div className="flex w-full items-center justify-between text-sm text-white/80">
                     <LikesDialog post={post} likeCount={likeCount}>
-                      <div className="flex items-center gap-1">
+                      <button className="flex items-center gap-1">
                           <div className="p-1 rounded-full bg-white/90">
                               <Heart className="h-3 w-3 text-red-500 fill-current" />
                           </div>
                           <span>{formatNumber(likeCount)}</span>
-                      </div>
+                      </button>
                     </LikesDialog>
-                    <div className="flex items-center gap-4">
-                        <span>{formatNumber(post.comments.length)} comments</span>
+                     <div className="flex items-center gap-4">
+                        <CommentsSheet post={post}>
+                          <button>{formatNumber(post.comments.length)} comments</button>
+                        </CommentsSheet>
                         <span>{formatNumber(post.shares)} shares</span>
                     </div>
                 </div>
                 <Separator className="bg-white/20 my-2"/>
                 <div className="grid w-full grid-cols-3 text-white/90">
                       <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
-                      <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={handleComment} />
+                      <CommentsSheet post={post}>
+                        <div role="button" className="w-full">
+                           <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
+                        </div>
+                      </CommentsSheet>
                       <ShareDialog postUrl={postUrl}>
                         <div role="button" className="w-full">
                           <ActionButton icon={Share2} label="Share" isBackgroundPost />
@@ -252,22 +244,30 @@ export function PostCard({ post }: { post: Post }) {
             <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
               <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
                 <LikesDialog post={post} likeCount={likeCount}>
-                  <div className="flex items-center gap-1">
+                  <button className="flex items-center gap-1">
                       <div className="p-1 rounded-full bg-primary/90">
                           <Heart className="h-3 w-3 text-primary-foreground fill-current" />
                       </div>
                       <span>{formatNumber(likeCount)}</span>
-                  </div>
+                  </button>
                 </LikesDialog>
                 <div className="flex items-center gap-4">
-                    <span>{formatNumber(post.comments.length)} comments</span>
-                    <span>{formatNumber(post.shares)} shares</span>
+                    <CommentsSheet post={post}>
+                      <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
+                    </CommentsSheet>
+                    <ShareDialog postUrl={postUrl}>
+                      <button className="hover:underline">{formatNumber(post.shares)} shares</button>
+                    </ShareDialog>
                 </div>
               </div>
               <Separator />
               <div className="grid w-full grid-cols-3 text-muted-foreground">
                   <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
-                  <ActionButton icon={MessageCircle} label="Comment" onClick={handleComment} />
+                  <CommentsSheet post={post}>
+                    <div role="button" className="w-full">
+                      <ActionButton icon={MessageCircle} label="Comment" />
+                    </div>
+                  </CommentsSheet>
                   <ShareDialog postUrl={postUrl}>
                     <div role="button" className="w-full">
                       <ActionButton icon={Share2} label="Share" />
@@ -277,7 +277,6 @@ export function PostCard({ post }: { post: Post }) {
             </CardFooter>
           </>
         )}
-        {isCommentSectionOpen && <CommentSection post={post} />}
       </Card>
     </>
   );
@@ -461,137 +460,4 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
   );
 }
 
-function CommentSection({ post }: { post: Post }) {
-  const currentUser = mockUsers[0];
-  const [comments, setComments] = React.useState<Comment[]>(post.comments);
-  const [newComment, setNewComment] = React.useState('');
-
-  const handlePostComment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim()) return;
-
-    const commentToAdd: Comment = {
-      id: `comment-${Date.now()}`,
-      author: currentUser,
-      content: newComment,
-      createdAt: 'Just now',
-    };
-
-    setComments([commentToAdd, ...comments]);
-    setNewComment('');
-  };
-
-  return (
-    <div className="p-4 pt-2 border-t">
-      <form onSubmit={handlePostComment} className="flex items-start gap-3">
-        <UserAvatar user={currentUser} className="h-8 w-8" />
-        <Textarea
-          placeholder="Write a comment..."
-          value={newComment}
-          onChange={(e) => setNewComment(e.target.value)}
-          className="flex-1 text-sm bg-secondary/50 border-0 focus-visible:ring-1"
-          rows={1}
-        />
-        <Button type="submit" size="sm" disabled={!newComment.trim()}>
-          Post
-        </Button>
-      </form>
-
-      <div className="mt-4 space-y-4">
-        {comments.map((comment) => (
-          <div key={comment.id} className="flex items-start gap-3">
-            <Link href={`/profile/${comment.author.username}`}>
-                <UserAvatar user={comment.author} className="h-8 w-8" />
-            </Link>
-            <div className="flex-1">
-              <div className="text-sm bg-secondary/50 rounded-lg p-2">
-                <Link href={`/profile/${comment.author.username}`} className="hover:underline">
-                    <span className="font-semibold">{comment.author.name}</span>
-                </Link>
-                <p className="whitespace-pre-wrap">{comment.content}</p>
-              </div>
-              <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">
-                <span>{comment.createdAt}</span>
-                <button className="font-semibold hover:underline">Like</button>
-                <button className="font-semibold hover:underline">Reply</button>
-              </div>
-            </div>
-          </div>
-        ))}
-         {comments.length === 0 && (
-          <p className="text-sm text-center text-muted-foreground py-4">No comments yet.</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function LikesDialog({ post, likeCount, children }: { post: Post, likeCount: number, children: React.ReactNode }) {
-    if (likeCount === 0) {
-        return <div>{children}</div>;
-    }
     
-    return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <button className="text-left">{children}</button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Liked by</DialogTitle>
-                </DialogHeader>
-                <ScrollArea className="h-96">
-                    <div className="flex flex-col gap-4 p-4">
-                        {post.likedBy.map(user => (
-                            <div key={user.id} className="flex items-center gap-4">
-                                <Link href={`/profile/${user.username}`}>
-                                    <UserAvatar user={user} />
-                                </Link>
-                                <div className="flex-1">
-                                    <Link href={`/profile/${user.username}`} className="hover:underline">
-                                        <p className="font-semibold">{user.name}</p>
-                                    </Link>
-                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
-                                </div>
-                                <Button variant="outline" size="sm">Follow</Button>
-                            </div>
-                        ))}
-                    </div>
-                </ScrollArea>
-            </DialogContent>
-        </Dialog>
-    )
-}
-
-function ShareDialog({ children, postUrl }: { children: React.ReactNode, postUrl: string }) {
-  const { toast } = useToast();
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(postUrl);
-    toast({ title: 'Link copied!' });
-  };
-  
-  return (
-    <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Share Post</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">Share this post with others.</p>
-          <div className="flex items-center space-x-2">
-            <Input defaultValue={postUrl} readOnly className="flex-1" />
-            <Button onClick={handleCopyLink} size="sm">
-              <LinkIcon className="h-4 w-4 mr-2" /> Copy Link
-            </Button>
-          </div>
-           <Button>
-              <Send className="mr-2 h-4 w-4" />
-              Share to Direct Message
-            </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}

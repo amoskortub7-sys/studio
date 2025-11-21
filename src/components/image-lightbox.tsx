@@ -4,13 +4,11 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, Send, Link as LinkIcon } from 'lucide-react';
+import { X, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/utils';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Input } from './ui/input';
-import { useToast } from '@/hooks/use-toast';
+import { ShareDialog } from './share-dialog';
 
 interface ImageLightboxProps {
   isOpen: boolean;
@@ -25,7 +23,6 @@ interface ImageLightboxProps {
   isLiked?: boolean;
   onLike?: () => void;
   onComment?: () => void;
-  onShare?: () => void;
   postUrl?: string;
 }
 
@@ -78,12 +75,6 @@ export function ImageLightbox({
     e.stopPropagation();
     setCurrentIndex(prevIndex => (prevIndex < images.length - 1 ? prevIndex + 1 : prevIndex));
   };
-
-  const handleCommentClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onComment?.();
-    onClose();
-  }
 
   return (
     <AnimatePresence>
@@ -154,7 +145,7 @@ export function ImageLightbox({
                             <Heart className={cn("h-6 w-6", isLiked && "fill-current")} />
                             <span>{likeCount !== undefined ? formatNumber(likeCount) : 'Like'}</span>
                         </Button>
-                         <Button variant="ghost" className="rounded-full gap-2" onClick={handleCommentClick}>
+                         <Button variant="ghost" className="rounded-full gap-2" onClick={onComment}>
                             <MessageCircle className="h-6 w-6"/>
                             <span>{commentCount !== undefined ? formatNumber(commentCount) : 'Comment'}</span>
                         </Button>
@@ -174,36 +165,4 @@ export function ImageLightbox({
   );
 }
 
-
-function ShareDialog({ children, postUrl }: { children: React.ReactNode, postUrl: string }) {
-  const { toast } = useToast();
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(postUrl);
-    toast({ title: 'Link copied!' });
-  };
-  
-  return (
-    <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Share Post</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">Share this post with others.</p>
-          <div className="flex items-center space-x-2">
-            <Input defaultValue={postUrl} readOnly className="flex-1" />
-            <Button onClick={handleCopyLink} size="sm">
-              <LinkIcon className="h-4 w-4 mr-2" /> Copy Link
-            </Button>
-          </div>
-           <Button>
-              <Send className="mr-2 h-4 w-4" />
-              Share to Direct Message
-            </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+    
