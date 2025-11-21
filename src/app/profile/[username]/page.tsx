@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -28,8 +29,10 @@ export default function ProfilePage() {
   const params = useParams();
   const { toast } = useToast();
   const username = params.username as string;
-
-  const [lightboxImageUrl, setLightboxImageUrl] = React.useState<string | null>(null);
+  
+  const [isLightboxOpen, setIsLightboxOpen] = React.useState(false);
+  const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
+  const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
 
   const user = mockUsers.find((u) => u.username === username);
   const currentUser = mockUsers[0];
@@ -60,14 +63,19 @@ export default function ProfilePage() {
     });
   };
 
-  const openLightbox = (url: string) => setLightboxImageUrl(url);
-  const closeLightbox = () => setLightboxImageUrl(null);
+  const openLightbox = (images: string[], startIndex: number) => {
+    setLightboxImages(images);
+    setLightboxStartIndex(startIndex);
+    setIsLightboxOpen(true);
+  };
+  const closeLightbox = () => setIsLightboxOpen(false);
 
   return (
     <>
       <ImageLightbox 
-        isOpen={!!lightboxImageUrl}
-        imageUrl={lightboxImageUrl || ''}
+        isOpen={isLightboxOpen}
+        images={lightboxImages}
+        startIndex={lightboxStartIndex}
         onClose={closeLightbox}
       />
       <div className="bg-background">
@@ -76,7 +84,7 @@ export default function ProfilePage() {
           <Card className="overflow-hidden rounded-lg border shadow-sm">
             <CardContent className="p-0">
               {/* Cover Photo */}
-              <button className="relative h-48 w-full sm:h-60 block" onClick={() => openLightbox(user.coverPhoto.imageUrl)}>
+              <button className="relative h-48 w-full sm:h-60 block" onClick={() => openLightbox([user.coverPhoto.imageUrl], 0)}>
                 <Image 
                   src={user.coverPhoto.imageUrl}
                   alt={`${user.name}'s cover photo`}
@@ -90,7 +98,7 @@ export default function ProfilePage() {
               <div className="relative flex flex-col items-center p-4 pt-0">
                 {/* Avatar */}
                 <div className="absolute -top-16">
-                  <button onClick={() => openLightbox(user.avatar.imageUrl)} className="block rounded-full">
+                  <button onClick={() => openLightbox([user.avatar.imageUrl], 0)} className="block rounded-full">
                     <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
                   </button>
                 </div>
@@ -229,12 +237,25 @@ export default function ProfilePage() {
                 )}
             </TabsContent>
             <TabsContent value="media" className="mt-6">
-                <div className="grid grid-cols-3 gap-1">
-                  {imagePosts.flatMap(post => post.images?.map(image => (
-                    <button key={image.id} className="relative aspect-square bg-muted rounded-md overflow-hidden" onClick={() => openLightbox(image.imageUrl)}>
-                      <Image src={image.imageUrl} alt={image.description} fill className="object-cover" />
-                    </button>
-                  )))}
+                 <div className="grid grid-cols-3 gap-1">
+                  {imagePosts.flatMap((post, postIndex) => 
+                    post.images?.map((image, imageIndex) => {
+                      // Get all image URLs from all image posts for the lightbox
+                      const allImageUrls = imagePosts.flatMap(p => p.images?.map(i => i.imageUrl) || []);
+                      // Calculate the correct start index for the lightbox
+                      const currentImageGlobalIndex = imagePosts.slice(0, postIndex).reduce((acc, p) => acc + (p.images?.length || 0), 0) + imageIndex;
+                      
+                      return (
+                        <button 
+                          key={image.id} 
+                          className="relative aspect-square bg-muted rounded-md overflow-hidden" 
+                          onClick={() => openLightbox(allImageUrls, currentImageGlobalIndex)}
+                        >
+                          <Image src={image.imageUrl} alt={image.description} fill className="object-cover" />
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
                 {imagePosts.length === 0 && (
                     <Card className="flex h-48 items-center justify-center rounded-lg border">

@@ -3,17 +3,27 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, Heart, MessageCircle, Share2 } from 'lucide-react';
+import { X, Heart, MessageCircle, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
 
 interface ImageLightboxProps {
   isOpen: boolean;
   onClose: () => void;
-  imageUrl: string;
-  imageHint?: string;
+  images: string[];
+  startIndex?: number;
+  imageHints?: string[];
 }
 
-export function ImageLightbox({ isOpen, onClose, imageUrl, imageHint }: ImageLightboxProps) {
+export function ImageLightbox({ isOpen, onClose, images, startIndex = 0, imageHints }: ImageLightboxProps) {
+  const [currentIndex, setCurrentIndex] = React.useState(startIndex);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setCurrentIndex(startIndex);
+    }
+  }, [isOpen, startIndex]);
+
   React.useEffect(() => {
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -26,9 +36,22 @@ export function ImageLightbox({ isOpen, onClose, imageUrl, imageHint }: ImageLig
     };
   }, [onClose]);
   
-  if (!isOpen) {
+  if (!isOpen || !images || images.length === 0) {
     return null;
   }
+
+  const currentImageUrl = images[currentIndex];
+  const currentImageHint = imageHints?.[currentIndex];
+
+  const goToPrevious = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCurrentIndex(prevIndex => (prevIndex > 0 ? prevIndex - 1 : prevIndex));
+  };
+
+  const goToNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCurrentIndex(prevIndex => (prevIndex < images.length - 1 ? prevIndex + 1 : prevIndex));
+  };
 
   return (
     <AnimatePresence>
@@ -47,21 +70,47 @@ export function ImageLightbox({ isOpen, onClose, imageUrl, imageHint }: ImageLig
                     </Button>
                 </header>
 
+                {/* Navigation */}
+                {images.length > 1 && (
+                    <>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 h-12 w-12 rounded-full text-white hover:bg-white/20 hover:text-white disabled:hidden"
+                            onClick={goToPrevious}
+                            disabled={currentIndex === 0}
+                        >
+                            <ChevronLeft className="h-8 w-8" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 h-12 w-12 rounded-full text-white hover:bg-white/20 hover:text-white disabled:hidden"
+                            onClick={goToNext}
+                            disabled={currentIndex === images.length - 1}
+                        >
+                            <ChevronRight className="h-8 w-8" />
+                        </Button>
+                    </>
+                )}
+
+
                 {/* Image */}
                 <motion.div 
+                    key={currentImageUrl}
                     className="relative w-[90vw] h-[80vh]"
-                    initial={{ scale: 0.8, opacity: 0 }}
+                    initial={{ scale: 0.95, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.8, opacity: 0 }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 200 }}
+                    exit={{ scale: 0.95, opacity: 0 }}
+                    transition={{ type: 'spring', damping: 20, stiffness: 200, duration: 0.1 }}
                     onClick={(e) => e.stopPropagation()} // Prevent closing when clicking on image
                 >
                     <Image
-                        src={imageUrl}
+                        src={currentImageUrl}
                         alt="Lightbox view"
                         fill
                         className="object-contain"
-                        data-ai-hint={imageHint}
+                        data-ai-hint={currentImageHint}
                     />
                 </motion.div>
 

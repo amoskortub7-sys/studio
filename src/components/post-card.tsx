@@ -64,7 +64,11 @@ export function PostCard({ post }: { post: Post }) {
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isCommentSectionOpen, setIsCommentSectionOpen] = React.useState(false);
-  const [lightboxImageUrl, setLightboxImageUrl] = React.useState<string | null>(null);
+  
+  const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
+  const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
+  const [isLightboxOpen, setIsLightboxOpen] = React.useState(false);
+
 
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
@@ -83,14 +87,20 @@ export function PostCard({ post }: { post: Post }) {
     setIsLiked(!isLiked);
   }
 
-  const openLightbox = (url: string) => setLightboxImageUrl(url);
-  const closeLightbox = () => setLightboxImageUrl(null);
+  const openLightbox = (images: ImagePlaceholder[], startIndex: number) => {
+    setLightboxImages(images.map(img => img.imageUrl));
+    setLightboxStartIndex(startIndex);
+    setIsLightboxOpen(true);
+  };
+  const closeLightbox = () => setIsLightboxOpen(false);
+
 
   return (
     <>
       <ImageLightbox 
-        isOpen={!!lightboxImageUrl}
-        imageUrl={lightboxImageUrl || ''}
+        isOpen={isLightboxOpen}
+        images={lightboxImages}
+        startIndex={lightboxStartIndex}
         onClose={closeLightbox}
       />
       <Card className={cn(
@@ -226,7 +236,7 @@ export function PostCard({ post }: { post: Post }) {
 
               {post.images && post.images.length > 0 && (
                 <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                  <ImageGrid images={post.images} onImageClick={openLightbox} />
+                  <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
                 </div>
               )}
 
@@ -285,11 +295,11 @@ export function PostCard({ post }: { post: Post }) {
   );
 }
 
-function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onImageClick: (url: string) => void; }) {
+function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onImageClick: (index: number) => void; }) {
   const count = images.length;
 
-  const renderImage = (image: ImagePlaceholder, className?: string) => (
-    <button key={image.id} className={cn("relative w-full h-full", className)} onClick={() => onImageClick(image.imageUrl)}>
+  const renderImage = (image: ImagePlaceholder, index: number, className?: string) => (
+    <button key={image.id} className={cn("relative w-full h-full", className)} onClick={() => onImageClick(index)}>
       <Image
         src={image.imageUrl}
         alt={image.description}
@@ -301,13 +311,13 @@ function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onIma
   );
 
   if (count === 1) {
-    return renderImage(images[0], "aspect-video");
+    return renderImage(images[0], 0, "aspect-video");
   }
 
   if (count === 2) {
     return (
       <div className="grid grid-cols-2 gap-0.5" style={{aspectRatio: '16/9'}}>
-        {images.map((img) => renderImage(img))}
+        {images.map((img, i) => renderImage(img, i))}
       </div>
     );
   }
@@ -315,9 +325,9 @@ function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onIma
   if (count === 3) {
     return (
        <div className="grid grid-rows-2 grid-cols-2 gap-0.5" style={{aspectRatio: '4/3'}}>
-        {renderImage(images[0], "row-span-2 col-span-1")}
-        {renderImage(images[1], "col-span-1 row-span-1")}
-        {renderImage(images[2], "col-span-1 row-span-1")}
+        {renderImage(images[0], 0, "row-span-2 col-span-1")}
+        {renderImage(images[1], 1, "col-span-1 row-span-1")}
+        {renderImage(images[2], 2, "col-span-1 row-span-1")}
       </div>
     );
   }
@@ -325,7 +335,7 @@ function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onIma
   if (count === 4) {
     return (
       <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{aspectRatio: '1/1'}}>
-        {images.slice(0, 4).map((img) => renderImage(img))}
+        {images.slice(0, 4).map((img, i) => renderImage(img, i))}
       </div>
     );
   }
@@ -334,14 +344,14 @@ function ImageGrid({ images, onImageClick }: { images: ImagePlaceholder[]; onIma
   if (count >= 5) {
       return (
         <div className="grid grid-cols-2 grid-rows-2 gap-0.5" style={{ aspectRatio: '1/1' }}>
-            {renderImage(images[0])}
-            {renderImage(images[1])}
-            {renderImage(images[2])}
+            {renderImage(images[0], 0)}
+            {renderImage(images[1], 1)}
+            {renderImage(images[2], 2)}
             <div className="relative">
-                {renderImage(images[3])}
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-bold cursor-pointer" onClick={() => onImageClick(images[3].imageUrl)}>
+                {renderImage(images[3], 3)}
+                <button className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-bold cursor-pointer" onClick={() => onImageClick(3)}>
                     +{count - 4}
-                </div>
+                </button>
             </div>
         </div>
       )
