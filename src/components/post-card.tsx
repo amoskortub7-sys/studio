@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import * as React from 'react';
 import { Heart, MessageCircle, MoreHorizontal, Share2, Link as LinkIcon, Send } from 'lucide-react';
-import type { Post, Poll, LinkPreview, ImagePlaceholder } from '@/lib/data';
+import type { Post, Poll, LinkPreview, ImagePlaceholder, Comment, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
@@ -19,6 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { mockUsers } from '@/lib/data';
+import { Textarea } from './ui/textarea';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -54,7 +56,8 @@ export function PostCard({ post }: { post: Post }) {
   const { toast } = useToast();
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likes);
-  
+  const [isCommentSectionOpen, setIsCommentSectionOpen] = React.useState(false);
+
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
 
@@ -115,14 +118,14 @@ export function PostCard({ post }: { post: Post }) {
                       <span>{likeCount.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-4">
-                      <span>{post.comments.toLocaleString()} comments</span>
+                      <span>{post.comments.length.toLocaleString()} comments</span>
                       <span>{post.shares.toLocaleString()} shares</span>
                   </div>
               </div>
                <Separator className="bg-white/20 my-2"/>
                <div className="grid w-full grid-cols-3 text-white/90">
                     <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
-                    <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
+                    <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <div role="button" className="w-full">
@@ -215,14 +218,14 @@ export function PostCard({ post }: { post: Post }) {
                     <span>{likeCount.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-4">
-                    <span>{post.comments.toLocaleString()} comments</span>
+                    <span>{post.comments.length.toLocaleString()} comments</span>
                     <span>{post.shares.toLocaleString()} shares</span>
                 </div>
             </div>
             <Separator />
              <div className="grid w-full grid-cols-3 text-muted-foreground">
                 <ActionButton icon={Heart} label="Like" onClick={handleLike} isLiked={isLiked} />
-                <ActionButton icon={MessageCircle} label="Comment" />
+                <ActionButton icon={MessageCircle} label="Comment" onClick={() => setIsCommentSectionOpen(!isCommentSectionOpen)} />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <div role="button" className="w-full">
@@ -244,6 +247,7 @@ export function PostCard({ post }: { post: Post }) {
           </CardFooter>
         </>
       )}
+       {isCommentSectionOpen && <CommentSection post={post} />}
     </Card>
   );
 }
@@ -393,7 +397,7 @@ function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }
       className={cn(
         "w-full",
         isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground",
-        isLiked && (isBackgroundPost ? "text-white" : "text-primary")
+        isLiked && (isBackgroundPost ? "text-white font-bold" : "text-primary font-bold")
       )}
       {...props}
     >
@@ -423,5 +427,66 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
         </div>
       </div>
     </a>
+  );
+}
+
+function CommentSection({ post }: { post: Post }) {
+  const currentUser = mockUsers[0];
+  const [comments, setComments] = React.useState<Comment[]>(post.comments);
+  const [newComment, setNewComment] = React.useState('');
+
+  const handlePostComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+
+    const commentToAdd: Comment = {
+      id: `comment-${Date.now()}`,
+      author: currentUser,
+      content: newComment,
+      createdAt: 'Just now',
+    };
+
+    setComments([commentToAdd, ...comments]);
+    setNewComment('');
+  };
+
+  return (
+    <div className="p-4 pt-2 border-t">
+      <form onSubmit={handlePostComment} className="flex items-start gap-3">
+        <UserAvatar user={currentUser} className="h-8 w-8" />
+        <Textarea
+          placeholder="Write a comment..."
+          value={newComment}
+          onChange={(e) => setNewComment(e.target.value)}
+          className="flex-1 text-sm bg-secondary/50 border-0 focus-visible:ring-1"
+          rows={1}
+        />
+        <Button type="submit" size="sm" disabled={!newComment.trim()}>
+          Post
+        </Button>
+      </form>
+
+      <div className="mt-4 space-y-4">
+        {comments.map((comment) => (
+          <div key={comment.id} className="flex items-start gap-3">
+            <UserAvatar user={comment.author} className="h-8 w-8" />
+            <div className="flex-1">
+              <div className="text-sm bg-secondary/50 rounded-lg p-2">
+                <span className="font-semibold">{comment.author.name}</span>
+                <p className="whitespace-pre-wrap">{comment.content}</p>
+              </div>
+              <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">
+                <span>{comment.createdAt}</span>
+                <button className="font-semibold hover:underline">Like</button>
+                <button className="font-semibold hover:underline">Reply</button>
+              </div>
+            </div>
+          </div>
+        ))}
+         {comments.length === 0 && (
+          <p className="text-sm text-center text-muted-foreground py-4">No comments yet.</p>
+        )}
+      </div>
+    </div>
   );
 }

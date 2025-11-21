@@ -40,6 +40,13 @@ export type LinkPreview = {
   image: ImagePlaceholder;
 }
 
+export type Comment = {
+  id: string;
+  author: User;
+  content: string;
+  createdAt: string;
+};
+
 export type Post = {
   id: string;
   author: User;
@@ -51,7 +58,7 @@ export type Post = {
   background?: string;
   linkPreview?: LinkPreview;
   likes: number;
-  comments: number;
+  comments: Comment[];
   shares: number;
   createdAt: string;
 };
@@ -144,7 +151,7 @@ export const mockPosts: Post[] = [
     content: 'Create beautiful text posts with colorful backgrounds!',
     background: 'bg-gradient-to-br from-purple-400 to-pink-600',
     likes: 56,
-    comments: 8,
+    comments: [],
     shares: 4,
     createdAt: '1h ago',
   },
@@ -153,7 +160,10 @@ export const mockPosts: Post[] = [
     author: mockUsers[1],
     content: 'Just shipped a new feature for our app! It feels great to see hard work pay off. #coding #developerlife',
     likes: 128,
-    comments: 12,
+    comments: [
+        { id: 'comment-1', author: mockUsers[0], content: 'Congrats Jane! That\'s awesome news.', createdAt: '1h ago' },
+        { id: 'comment-2', author: mockUsers[2], content: 'Woot woot! Way to go!', createdAt: '45m ago' },
+    ],
     shares: 8,
     createdAt: '2h ago',
     poll: {
@@ -174,7 +184,9 @@ export const mockPosts: Post[] = [
     content: 'Chasing sunsets in Santorini. This place is magical! ✨',
     images: [getImage('post1'), getImage('post4'), getImage('post5'), getImage('story2-1'), getImage('story2-2')],
     likes: 543,
-    comments: 45,
+    comments: [
+        { id: 'comment-3', author: mockUsers[1], content: 'Stunning shots, Alex!', createdAt: '1d ago' },
+    ],
     shares: 23,
     createdAt: '1d ago',
   },
@@ -189,7 +201,7 @@ export const mockPosts: Post[] = [
       image: getImage('link-nextjs'),
     },
     likes: 88,
-    comments: 15,
+    comments: [],
     shares: 9,
     createdAt: '2d ago',
   },
@@ -199,7 +211,7 @@ export const mockPosts: Post[] = [
     content: 'Perfected my sourdough recipe this weekend. The crust, the crumb... *chef\'s kiss* 🤌',
     images: [getImage('post2')],
     likes: 210,
-    comments: 31,
+    comments: [],
     shares: 15,
     createdAt: '3d ago',
   },
@@ -209,7 +221,7 @@ export const mockPosts: Post[] = [
     content: 'Found some amazing brutalist architecture on my walk today. So much inspiration.',
     images: [getImage('post3')],
     likes: 302,
-    comments: 22,
+    comments: [],
     shares: 11,
     createdAt: '4d ago',
   },
@@ -219,7 +231,7 @@ export const mockPosts: Post[] = [
     content: 'My first attempt at pottery! It\'s harder than it looks, but so rewarding.',
     video: 'https://storage.googleapis.com/static.a-studio.dev/videos/pottery.mp4',
     likes: 412,
-    comments: 55,
+    comments: [],
     shares: 20,
     createdAt: '5d ago',
   }
