@@ -53,7 +53,7 @@ import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
 import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
