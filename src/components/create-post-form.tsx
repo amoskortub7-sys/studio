@@ -95,7 +95,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   }
 
   const handleSaveDraft = () => {
-    if (!content.trim() && !imagePreview) return;
+    if (!content.trim() && !imagePreview && !poll) return;
     toast({
       title: 'Draft saved!',
       description: 'Your post has been saved as a draft.',
@@ -249,8 +249,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                   {content.length} / 280
                 </span>
               </div>
-              <Button variant="ghost" size="icon" onClick={handleSaveDraft} type="button">
-                <FileText className="h-5 w-5" />
+              <Button variant="ghost" type="button" onClick={handleSaveDraft}>
+                Save Draft
               </Button>
               <Button type="submit" disabled={disablePostButton}>
                 {postButtonText}
