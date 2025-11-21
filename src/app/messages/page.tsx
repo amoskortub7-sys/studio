@@ -337,7 +337,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const [newMessage, setNewMessage] = React.useState('');
     const [isTyping, setIsTyping] = React.useState(false);
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
-    const [replyTo, setReplyTo] = React.useState<Message | null>(null);
     const [isRecording, setIsRecording] = React.useState(false);
     const recordingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
     const [recordingDuration, setRecordingDuration] = React.useState(0);
@@ -387,9 +386,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const handleSendText = (e: React.FormEvent) => {
         e.preventDefault();
         if (!newMessage.trim()) return;
-        sendMessage({ content: newMessage, replyTo: replyTo || undefined });
+        sendMessage({ content: newMessage });
         setNewMessage('');
-        setReplyTo(null);
     }
     
     const handleReaction = (messageId: string, emoji: string) => {
@@ -512,12 +510,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                      {isGroup && isFirstInGroup && !isOwn && (
                         <p className="text-xs text-muted-foreground ml-2">{msg.sender.name}</p>
                     )}
-                    {msg.replyTo && (
-                        <div className="text-xs text-muted-foreground bg-secondary/80 border-l-2 border-primary/50 pl-2 pr-3 py-1 rounded-md max-w-xs">
-                           <div className="font-bold">Replying to {msg.replyTo.sender.id === currentUser.id ? 'yourself' : msg.replyTo.sender.name.split(' ')[0]}</div>
-                           <div className="truncate">{msg.replyTo.content}</div>
-                        </div>
-                    )}
                     <div className={bubbleClasses}>
                         {msg.voiceMemo ? (
                             <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
@@ -541,9 +533,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                             >
                                 <button onClick={() => handleReaction(msg.id, '❤️')} className="bg-card rounded-full p-1 shadow-md hover:scale-110 transition-transform">
                                     <Heart className="h-4 w-4 text-muted-foreground" />
-                                </button>
-                                 <button onClick={() => setReplyTo(msg)} className="bg-card rounded-full p-1 shadow-md hover:scale-110 transition-transform">
-                                    <Reply className="h-4 w-4 text-muted-foreground" />
                                 </button>
                             </motion.div>
                         </AnimatePresence>
@@ -669,14 +658,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         </div>
       )}
       <footer className="border-t p-2 sm:p-4 bg-card">
-         {replyTo && (
-            <div className="flex items-center justify-between text-xs text-muted-foreground bg-secondary p-2 rounded-t-md -mt-2 sm:-mt-4 mb-2 sm:mb-4 mx-2 sm:mx-4">
-                <div className="border-l-2 border-primary pl-2 truncate">
-                    Replying to <strong>{replyTo.sender.name}</strong>: <span className="truncate">"{replyTo.content}"</span>
-                </div>
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)}><X className="h-4 w-4"/></Button>
-            </div>
-        )}
         {isRecording ? (
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
@@ -971,12 +952,12 @@ function ThemeSelector({ children, onThemeChange }: { children: React.ReactNode,
       <PopoverContent className="w-auto p-2">
         <div className="flex gap-2">
           {themes.map(theme => (
-            <DialogClose key={theme.name} asChild>
+            <PopoverClose key={theme.name} asChild>
               <button 
                 onClick={() => onThemeChange(theme.name)} 
                 className={cn('h-8 w-8 rounded-full border-2 border-transparent hover:border-foreground', theme.color)} 
               />
-            </DialogClose>
+            </PopoverClose>
           ))}
         </div>
       </PopoverContent>

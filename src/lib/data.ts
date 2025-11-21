@@ -140,7 +140,6 @@ export type Message = {
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
-  replyTo?: Message;
 };
 
 export type ConversationTheme = 'default' | 'blue' | 'green' | 'purple' | 'orange';
