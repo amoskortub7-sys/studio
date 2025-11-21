@@ -6,7 +6,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ImageIcon,
-  Users,
   BarChart3,
   Smile,
   CalendarClock,
@@ -24,6 +23,8 @@ import {
   AlertTriangle,
   Palette,
   Sparkles,
+  MapPin,
+  UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -158,7 +159,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && !imagePreview && !taggedUsers.length && !location && !poll) return;
+    if (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !poll) return;
      if (isSafe === false) {
       toast({
         variant: 'destructive',
@@ -271,17 +272,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
             {poll && <PostPoll poll={poll} onRemove={() => handleSetPoll(null)} />}
             <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
         </ScrollArea>
-
-        {isTextOnlyPost && (
-            <div className={cn("flex items-center gap-2 mt-2 transition-all duration-300", isBackgroundSelectorOpen ? 'h-10' : 'h-0 opacity-0', hasBackground ? 'absolute bottom-4 left-4 right-4' : '')}>
-                {backgroundOptions.map(bg => (
-                    <button key={bg} onClick={() => setBackground(bg)} className={cn('w-6 h-6 rounded-full border-2', background === bg ? 'border-white' : 'border-transparent', bg)} />
-                ))}
-                <button onClick={() => setBackground(getDailyAiBackground())} className='w-6 h-6 rounded-full border-2 flex items-center justify-center bg-gray-700'>
-                    <Sparkles className="w-4 h-4 text-white"/>
-                </button>
-            </div>
-        )}
       </div>
       
       {isSheet ? (
@@ -307,9 +297,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              {isTextOnlyPost && <IconButton icon={Palette} tooltip="Background" onClick={() => setIsBackgroundSelectorOpen(!isBackgroundSelectorOpen)} />}
-              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
-              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
+              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
+                <IconButton icon={Palette} tooltip="Background" />
+              </BackgroundSelectorButton>
+              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
+              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
@@ -333,9 +325,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
-              {isTextOnlyPost && <IconButton icon={Palette} tooltip="Background" onClick={() => setIsBackgroundSelectorOpen(!isBackgroundSelectorOpen)} />}
-              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
-              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
+              <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
+                <IconButton icon={Palette} tooltip="Background" />
+              </BackgroundSelectorButton>
+              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
+              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
               <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
@@ -740,6 +734,24 @@ function PostPoll({ poll, onRemove }: { poll: { question: string; options: strin
   )
 }
 
+function BackgroundSelectorButton({ children, onSelect, current, isOpen, onOpenChange }: { children: React.ReactNode, onSelect: (bg: string) => void, current: string, isOpen: boolean, onOpenChange: (open: boolean) => void }) {
+  return (
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent className="w-auto p-2">
+        <div className="flex items-center gap-2">
+            {backgroundOptions.map(bg => (
+                <button key={bg} onClick={() => onSelect(bg)} className={cn('w-8 h-8 rounded-full border-2 transition-transform hover:scale-110', current === bg ? 'border-primary scale-110' : 'border-transparent', bg)} />
+            ))}
+            <button onClick={() => onSelect(getDailyAiBackground())} className={cn('w-8 h-8 rounded-full border-2 flex items-center justify-center bg-gray-700 transition-transform hover:scale-110', current.startsWith('https') ? 'border-primary scale-110' : 'border-transparent' )}>
+                <Sparkles className="w-5 h-5 text-white"/>
+            </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 
 function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, tooltip: string} & React.ComponentProps<typeof Button>) {
   return (
@@ -748,3 +760,5 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
+    

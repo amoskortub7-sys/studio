@@ -61,7 +61,6 @@ export function PostCard({ post }: { post: Post }) {
   const { toast } = useToast();
   
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
-  const isTextOnly = !post.images && !post.video && !post.poll;
   const hasBackground = post.background && post.background !== 'bg-white';
 
   const handleCopyLink = () => {
@@ -70,138 +69,185 @@ export function PostCard({ post }: { post: Post }) {
   };
 
   return (
-    <Card className="rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border">
-      <CardHeader className="flex-row items-center gap-3 p-4">
-        <UserAvatar user={post.author} className="h-10 w-10" />
-        <div className="flex-1">
-          <p className={cn("font-semibold", hasBackground && "text-white/90")}>
-            {post.author.name}
-            {post.coAuthors && post.coAuthors.length > 0 && (
-                <span className="ml-1 font-normal text-muted-foreground">
-                    with {post.coAuthors.map(author => author.name).join(', ')}
-                </span>
-            )}
-          </p>
-          <p className={cn("text-xs text-muted-foreground", hasBackground && "text-white/70")}>{post.createdAt}</p>
-        </div>
-        <Button variant="ghost" size="icon" className={cn("h-9 w-9", hasBackground && "text-white/90 hover:bg-white/20 hover:text-white")}>
-            <MoreHorizontal className="h-5 w-5" />
-        </Button>
-      </CardHeader>
-      
-      <CardContent className={cn("px-4 pb-2 pt-0", hasBackground && "p-0")}>
-        {hasBackground ? (
+    <Card className={cn(
+      "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
+      hasBackground && 'border-0 bg-transparent shadow-none'
+    )}>
+      {hasBackground ? (
           <div
             className={cn(
-                'relative w-full aspect-square flex items-center justify-center p-6 -mx-4 sm:mx-0 sm:rounded-lg',
+                'relative w-full aspect-square flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden',
                 post.background?.startsWith('bg-gradient') ? post.background : ''
             )}
             style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
           >
             <div className="absolute inset-0 bg-black/20" />
-            <p className="relative text-center text-2xl font-bold text-white">{post.content}</p>
-          </div>
-        ) : (
-          <p className="mb-4 whitespace-pre-wrap">
-            {renderContent(post.content, isExpanded)}
-            {isLongPost && (
-                <button 
-                    onClick={() => setIsExpanded(!isExpanded)} 
-                    className="text-primary font-semibold ml-1 hover:underline"
-                >
-                    {isExpanded ? 'See less' : 'See more'}
-                </button>
-            )}
-          </p>
-        )}
-
-        {!hasBackground && post.video && (
-             <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                 <video src={post.video} className="w-full h-full object-cover" controls playsInline />
+            <header className="relative flex-row items-center gap-3 flex z-10">
+               <UserAvatar user={post.author} className="h-10 w-10" />
+                <div className="flex-1">
+                  <p className="font-semibold text-white/90">
+                    {post.author.name}
+                     {post.coAuthors && post.coAuthors.length > 0 && (
+                        <span className="ml-1 font-normal text-white/70">
+                            with {post.coAuthors.map(author => author.name).join(', ')}
+                        </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-white/70">{post.createdAt}</p>
+                </div>
+                <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
+                    <MoreHorizontal className="h-5 w-5" />
+                </Button>
+            </header>
+            <div className="relative flex-1 flex items-center justify-center">
+              <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
             </div>
-        )}
-
-        {!hasBackground && post.images && post.images.length > 0 && (
-          <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-            {post.images.length > 1 ? (
-              <Carousel className="w-full">
-                <CarouselContent>
-                  {post.images.map((image, index) => (
-                    <CarouselItem key={index}>
-                      <div className="relative aspect-video w-full">
-                        <Image
-                          src={image.imageUrl}
-                          alt={image.description}
-                          fill
-                          className="object-cover"
-                          data-ai-hint={image.imageHint}
-                        />
+            <footer className="relative flex-col items-start gap-2 z-10">
+              <div className="flex w-full items-center justify-between text-sm text-white/80">
+                  <div className="flex items-center gap-1">
+                      <div className="p-1 rounded-full bg-white/90">
+                          <Heart className="h-3 w-3 text-red-500 fill-current" />
                       </div>
-                    </CarouselItem>
-                  ))}
-                </CarouselContent>
-                <CarouselPrevious className="left-4" />
-                <CarouselNext className="right-4" />
-              </Carousel>
-            ) : (
-              <div className="relative aspect-video w-full">
-                <Image
-                  src={post.images[0].imageUrl}
-                  alt={post.images[0].description}
-                  fill
-                  className="object-cover"
-                  data-ai-hint={post.images[0].imageHint}
-                />
+                      <span>{post.likes.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                      <span>{post.comments.toLocaleString()} comments</span>
+                      <span>{post.shares.toLocaleString()} shares</span>
+                  </div>
               </div>
-            )}
+            </footer>
           </div>
-        )}
-
-        {!hasBackground && post.poll && (
-            <PollDisplay poll={post.poll} postId={post.id} />
-        )}
-        
-        {!hasBackground && post.linkPreview && (
-          <LinkPreviewCard preview={post.linkPreview} />
-        )}
-      </CardContent>
-
-      <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-         <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
-            <div className="flex items-center gap-1">
-                <div className="p-1 rounded-full bg-primary/90">
-                    <Heart className="h-3 w-3 text-primary-foreground fill-current" />
-                </div>
-                <span>{post.likes.toLocaleString()}</span>
+      ) : (
+        <>
+          <CardHeader className="flex-row items-center gap-3 p-4">
+            <UserAvatar user={post.author} className="h-10 w-10" />
+            <div className="flex-1">
+              <p className="font-semibold">
+                {post.author.name}
+                {post.coAuthors && post.coAuthors.length > 0 && (
+                    <span className="ml-1 font-normal text-muted-foreground">
+                        with {post.coAuthors.map(author => author.name).join(', ')}
+                    </span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">{post.createdAt}</p>
             </div>
-            <div className="flex items-center gap-4">
-                <span>{post.comments.toLocaleString()} comments</span>
-                <span>{post.shares.toLocaleString()} shares</span>
-            </div>
-        </div>
-        <Separator />
-         <div className="grid w-full grid-cols-3 text-muted-foreground">
-            <ActionButton icon={Heart} label="Like" />
-            <ActionButton icon={MessageCircle} label="Comment" />
-            <DropdownMenu>
+             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <div role="button">
-                  <ActionButton icon={Share2} label="Share" />
-                </div>
+                <Button variant="ghost" size="icon" className="h-9 w-9">
+                    <MoreHorizontal className="h-5 w-5" />
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onClick={handleCopyLink}>
-                  <LinkIcon className="mr-2 h-4 w-4" />
-                  Copy Link
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Send className="mr-2 h-4 w-4" />
-                  Share to Direct Message
-                </DropdownMenuItem>
+                 <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
+                 <DropdownMenuItem>Mute post</DropdownMenuItem>
+                 <DropdownMenuItem>Block user</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-        </div>
-      </CardFooter>
+          </CardHeader>
+          
+          <CardContent className="px-4 pb-2 pt-0">
+            <p className="mb-4 whitespace-pre-wrap">
+              {renderContent(post.content, isExpanded)}
+              {isLongPost && (
+                  <button 
+                      onClick={() => setIsExpanded(!isExpanded)} 
+                      className="text-primary font-semibold ml-1 hover:underline"
+                  >
+                      {isExpanded ? 'See less' : 'See more'}
+                  </button>
+              )}
+            </p>
+
+            {post.video && (
+                 <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                     <video src={post.video} className="w-full h-full object-cover" controls playsInline />
+                </div>
+            )}
+
+            {post.images && post.images.length > 0 && (
+              <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                {post.images.length > 1 ? (
+                  <Carousel className="w-full">
+                    <CarouselContent>
+                      {post.images.map((image, index) => (
+                        <CarouselItem key={index}>
+                          <div className="relative aspect-video w-full">
+                            <Image
+                              src={image.imageUrl}
+                              alt={image.description}
+                              fill
+                              className="object-cover"
+                              data-ai-hint={image.imageHint}
+                            />
+                          </div>
+                        </CarouselItem>
+                      ))}
+                    </CarouselContent>
+                    <CarouselPrevious className="left-4" />
+                    <CarouselNext className="right-4" />
+                  </Carousel>
+                ) : (
+                  <div className="relative aspect-video w-full">
+                    <Image
+                      src={post.images[0].imageUrl}
+                      alt={post.images[0].description}
+                      fill
+                      className="object-cover"
+                      data-ai-hint={post.images[0].imageHint}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {post.poll && (
+                <PollDisplay poll={post.poll} postId={post.id} />
+            )}
+            
+            {post.linkPreview && (
+              <LinkPreviewCard preview={post.linkPreview} />
+            )}
+          </CardContent>
+
+          <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
+             <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
+                <div className="flex items-center gap-1">
+                    <div className="p-1 rounded-full bg-primary/90">
+                        <Heart className="h-3 w-3 text-primary-foreground fill-current" />
+                    </div>
+                    <span>{post.likes.toLocaleString()}</span>
+                </div>
+                <div className="flex items-center gap-4">
+                    <span>{post.comments.toLocaleString()} comments</span>
+                    <span>{post.shares.toLocaleString()} shares</span>
+                </div>
+            </div>
+            <Separator />
+             <div className="grid w-full grid-cols-3 text-muted-foreground">
+                <ActionButton icon={Heart} label="Like" />
+                <ActionButton icon={MessageCircle} label="Comment" />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <div role="button" className="w-full">
+                      <ActionButton icon={Share2} label="Share" />
+                    </div>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={handleCopyLink}>
+                      <LinkIcon className="mr-2 h-4 w-4" />
+                      Copy Link
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <Send className="mr-2 h-4 w-4" />
+                      Share to Direct Message
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+          </CardFooter>
+        </>
+      )}
     </Card>
   );
 }
