@@ -24,6 +24,7 @@ import {
     FilterX,
     Loader2,
     Check,
+    Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
+import type { Song } from '@/lib/data';
+import { allMockSongs } from '@/lib/data';
+import { Input } from '@/components/ui/input';
 
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
@@ -68,6 +72,7 @@ export default function CreateVideoPage() {
   const [recordedBlob, setRecordedBlob] = React.useState<Blob | null>(null);
   const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
   const [isProcessingAi, setIsProcessingAi] = React.useState(false);
+  const [selectedSong, setSelectedSong] = React.useState<Song | null>(null);
 
 
   // Cleanup stream on component unmount
@@ -308,9 +313,7 @@ export default function CreateVideoPage() {
         <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
           <X />
         </Button>
-        <Button variant="ghost" className="rounded-full">
-          <Music className="mr-2 h-4 w-4" /> Add sound
-        </Button>
+        <AddSoundButton onSelectSong={setSelectedSong} selectedSong={selectedSong} />
         <div /> 
       </header>
 
@@ -566,6 +569,66 @@ function IconButton({ icon: Icon, label, ...props }: { icon: React.ElementType, 
       <span>{label}</span>
     </button>
   )
+}
+
+function AddSoundButton({ selectedSong, onSelectSong }: { selectedSong: Song | null; onSelectSong: (song: Song) => void; }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="ghost" className="rounded-full max-w-[200px] truncate">
+          <Music className="mr-2 h-4 w-4" /> 
+          {selectedSong ? selectedSong.title : 'Add sound'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md bg-black/80 border-gray-700 text-white">
+        <DialogHeader>
+          <DialogTitle>Add Sound</DialogTitle>
+        </DialogHeader>
+        <SoundBrowser onSelectSong={onSelectSong} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; }) {
+    const [search, setSearch] = React.useState('');
+    const usableSongs = allMockSongs.filter(s => s.isUsableAsSound);
+    const filteredSongs = usableSongs.filter(s => 
+        s.title.toLowerCase().includes(search.toLowerCase()) || 
+        s.artist.name.toLowerCase().includes(search.toLowerCase())
+    );
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search songs..." className="pl-9 bg-white/10" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <ScrollArea className="h-96">
+                <div className="flex flex-col gap-2 p-1">
+                    {filteredSongs.map(song => (
+                        <DialogClose key={song.id} asChild>
+                            <button className="flex items-center gap-3 p-2 rounded-md hover:bg-white/20 text-left" onClick={() => onSelectSong(song)}>
+                                <div className="p-2 bg-gray-700 rounded-md">
+                                    <Music className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1 overflow-hidden">
+                                    <p className="font-semibold truncate">{song.title}</p>
+                                    <p className="text-sm text-gray-400 truncate">{song.artist.name}</p>
+                                </div>
+                                <p className="text-sm text-gray-400">{song.duration}</p>
+                            </button>
+                        </DialogClose>
+                    ))}
+                </div>
+                 {filteredSongs.length === 0 && (
+                    <div className="text-center text-muted-foreground py-10">
+                        <p>No songs found.</p>
+                    </div>
+                )}
+            </ScrollArea>
+        </div>
+    )
 }
 
 function EffectsButton({ children, onSelectEffect, activeEffect }: { children: React.ReactNode; onSelectEffect: (effect: Effect | null) => void; activeEffect: Effect | null }) {

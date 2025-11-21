@@ -36,6 +36,7 @@ export type Song = {
   album: Omit<Album, 'songs'>;
   duration: string; // "m:ss"
   src: string; // audio file source
+  isUsableAsSound?: boolean;
 };
 
 export type Album = {
@@ -233,6 +234,7 @@ const createAlbum = (id: string, title: string, artist: Artist, cover: ImagePlac
       album,
       duration: `${Math.floor(Math.random() * 3) + 2}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
       src: mockAudioSrc,
+      isUsableAsSound: true, // Default to true for mock data
     }));
     return { ...album, songs };
 };
@@ -246,7 +248,7 @@ export const mockAlbums: Album[] = [
   createAlbum('album-6', 'Chromatic Dreams', mockArtists[0], getImage('album-art-6')),
 ];
 
-export const allMockSongs: Song[] = mockAlbums.flatMap(album => album.songs);
+export let allMockSongs: Song[] = mockAlbums.flatMap(album => album.songs);
 
 export const mockPlaylists: Playlist[] = [
     { 
@@ -447,3 +449,5 @@ export const mockFollowers: User[] = [mockUsers[2], mockUsers[3]]; // Chris Lee,
 
 // People Alex is friends with (mutuals)
 export const mockFriends: User[] = [mockUsers[1]]; // Jane Smith
+
+    

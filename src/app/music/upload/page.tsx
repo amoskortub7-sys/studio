@@ -117,7 +117,7 @@ export default function UploadPage() {
             album: newAlbum,
             duration: '3:00', // Mock duration
             src: URL.createObjectURL(track.file),
-            // Here you'd save the `allowAsSound` property
+            isUsableAsSound: allowAsSound,
         }));
 
         const fullNewAlbum = { ...newAlbum, songs: newSongs };
@@ -267,3 +267,5 @@ export default function UploadPage() {
     </div>
   );
 }
+
+    
