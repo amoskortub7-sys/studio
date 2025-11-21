@@ -21,11 +21,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockUsers } from '@/lib/data';
+import { mockUsers, mockStories, Story, StoryPage } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 interface TextOverlay {
   id: number;
@@ -96,9 +97,32 @@ export default function CreatePreviewPage() {
   }
 
   const handleAddToStory = () => {
-     toast({
-        title: "Added to Story!",
-        description: "Your video has been added to your story.",
+     if (!videoSrc) return;
+
+    const currentUser = mockUsers[0];
+    const newStoryPage: StoryPage = {
+      id: `page-${Date.now()}`,
+      // Since the video is a blob URL, we can't easily use it as an image.
+      // We'll use the user's avatar as a placeholder thumbnail.
+      // In a real app, we'd generate a thumbnail from the video.
+      image: currentUser.avatar,
+      video: videoSrc,
+      duration: 10, 
+    };
+
+    const newStory: Story = {
+      id: `story-${Date.now()}`,
+      user: currentUser,
+      createdAt: 'Just now',
+      pages: [newStoryPage],
+    };
+
+    // Prepend the new story to the mock data array
+    mockStories.unshift(newStory);
+
+    toast({
+      title: 'Added to Story!',
+      description: 'Your video has been added to your story.',
     });
     router.push('/');
   }

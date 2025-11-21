@@ -1,3 +1,4 @@
+
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 
@@ -15,6 +16,7 @@ export type User = {
 export type StoryPage = {
   id: string;
   image: ImagePlaceholder;
+  video?: string;
   duration: number; // in seconds
 };
 
@@ -175,6 +177,16 @@ export const mockPosts: Post[] = [
     shares: 11,
     createdAt: '4d ago',
   },
+    {
+    id: 'post-5',
+    author: mockUsers[4],
+    content: 'My first attempt at pottery! It\'s harder than it looks, but so rewarding.',
+    video: 'https://storage.googleapis.com/static.a-studio.dev/videos/pottery.mp4',
+    likes: 412,
+    comments: 55,
+    shares: 20,
+    createdAt: '5d ago',
+  }
 ];
 
 const messagesUser2: Message[] = [

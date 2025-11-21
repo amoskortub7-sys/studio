@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -97,14 +98,24 @@ export default function StoryViewerPage() {
   return (
     <div className="relative h-screen w-screen bg-black">
       <div className="absolute inset-0 flex items-center justify-center">
-         <Image
+        {currentPage.video ? (
+          <video
+            src={currentPage.video}
+            className="w-full h-full object-contain"
+            autoPlay
+            loop
+            playsInline
+          />
+        ) : (
+          <Image
             src={currentPage.image.imageUrl}
             alt={currentPage.image.description}
             fill
             className="object-contain"
             priority
             data-ai-hint={currentPage.image.imageHint}
-        />
+          />
+        )}
       </div>
 
       {/* Story Controls and Header */}

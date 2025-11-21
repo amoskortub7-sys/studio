@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -8,16 +9,30 @@ import { UserAvatar } from './user-avatar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import * as React from 'react';
 
 export function Stories() {
   const currentUser = mockUsers[0];
+  const [stories, setStories] = React.useState(mockStories);
+
+  // This is a bit of a hack to force a re-render when the mock data changes
+  // In a real app, this would be handled by a state management library
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      if (stories.length !== mockStories.length) {
+        setStories([...mockStories]);
+      }
+    }, 500);
+    return () => clearInterval(interval);
+  }, [stories]);
+
 
   return (
     <section>
         <ScrollArea className="w-full whitespace-nowrap">
             <div className="flex gap-2 p-2">
                 {/* Add your own story */}
-                <Link href="/stories/create">
+                 <Link href="/create/video">
                    <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
                         <Image
                             src={currentUser.avatar.imageUrl}
@@ -39,7 +54,7 @@ export function Stories() {
                 </Link>
 
                 {/* Other users' stories */}
-                {mockStories.map((story) => (
+                {stories.map((story) => (
                     <Link key={story.id} href={`/stories/${story.user.username}`}>
                         <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
                             <Image
@@ -53,7 +68,7 @@ export function Stories() {
                             <CardContent className="absolute inset-0 flex flex-col p-2 text-white">
                                 <UserAvatar
                                     user={story.user}
-                                    className="h-9 w-9 border-2 border-primary"
+                                    className={cn("h-9 w-9 border-2", story.user.id === 'user-1' ? 'border-blue-500' : 'border-primary')}
                                 />
                                 <div className="mt-auto">
                                   <p className="w-full truncate text-xs font-semibold">{story.user.name}</p>
