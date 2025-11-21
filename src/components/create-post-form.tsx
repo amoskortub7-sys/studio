@@ -18,6 +18,7 @@ import {
   Lock,
   Search as SearchIcon,
   Plus,
+  MapPin,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -105,7 +106,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && !imagePreview && !taggedUsers.length && !location) return;
+    if (!content.trim() && !imagePreview && !taggedUsers.length && !location && !poll) return;
 
     let title = 'Post created!';
     let description = `Your post is now live for: ${audience.label}`;
