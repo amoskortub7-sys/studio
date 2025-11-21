@@ -27,6 +27,7 @@ export type Artist = {
   id: string;
   name: string;
   avatar: ImagePlaceholder;
+  monthlyListeners: number;
 };
 
 export type Song = {
@@ -37,6 +38,7 @@ export type Song = {
   duration: string; // "m:ss"
   src: string; // audio file source
   isUsableAsSound?: boolean;
+  streams: number;
 };
 
 export type Album = {
@@ -45,6 +47,7 @@ export type Album = {
   artist: Artist;
   cover: ImagePlaceholder;
   songs: Song[];
+  streams: number;
 };
 
 export type Playlist = {
@@ -216,27 +219,33 @@ export const mockUsers: User[] = [
 ];
 
 export const mockArtists: Artist[] = [
-  { id: 'artist-1', name: 'Stardust Echoes', avatar: getImage('profile1') },
-  { id: 'artist-2', name: 'Neon Bloom', avatar: getImage('profile2') },
-  { id: 'artist-3', name: 'Solaris', avatar: getImage('profile3') },
-  { id: 'artist-4', name: 'Midnight Passenger', avatar: getImage('profile4') },
+  { id: 'artist-1', name: 'Stardust Echoes', avatar: getImage('profile1'), monthlyListeners: 1500000 },
+  { id: 'artist-2', name: 'Neon Bloom', avatar: getImage('profile2'), monthlyListeners: 3200000 },
+  { id: 'artist-3', name: 'Solaris', avatar: getImage('profile3'), monthlyListeners: 850000 },
+  { id: 'artist-4', name: 'Midnight Passenger', avatar: getImage('profile4'), monthlyListeners: 5200000 },
 ];
 
 const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
 
 const createAlbum = (id: string, title: string, artist: Artist, cover: ImagePlaceholder): Album => {
     const songCount = Math.floor(Math.random() * 8) + 8; // 8-15 songs
-    const album: Omit<Album, 'songs'> = { id, title, artist, cover };
-    const songs: Song[] = Array.from({ length: songCount }, (_, i) => ({
-      id: `${id}-song-${i + 1}`,
-      title: `Track ${i + 1}`,
-      artist,
-      album,
-      duration: `${Math.floor(Math.random() * 3) + 2}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
-      src: mockAudioSrc,
-      isUsableAsSound: true, // Default to true for mock data
-    }));
-    return { ...album, songs };
+    let totalAlbumStreams = 0;
+    const album: Omit<Album, 'songs' | 'streams'> = { id, title, artist, cover };
+    const songs: Song[] = Array.from({ length: songCount }, (_, i) => {
+      const songStreams = Math.floor(Math.random() * 5000000) + 100000;
+      totalAlbumStreams += songStreams;
+      return {
+        id: `${id}-song-${i + 1}`,
+        title: `Track ${i + 1}`,
+        artist,
+        album: album as Omit<Album, 'songs'>,
+        duration: `${Math.floor(Math.random() * 3) + 2}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
+        src: mockAudioSrc,
+        isUsableAsSound: Math.random() > 0.3, // 70% chance of being usable
+        streams: songStreams,
+      };
+    });
+    return { ...album, songs, streams: totalAlbumStreams };
 };
 
 export const mockAlbums: Album[] = [
