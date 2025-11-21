@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { MiniPlayer } from './music/mini-player';
+import { useMusicPlayer } from './music/music-player-provider';
 
 const musicNavItems = [
   { href: '/music/discover', label: 'Discover', icon: Compass },
@@ -26,6 +28,7 @@ const musicNavItems = [
 export function MusicShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { currentSong } = useMusicPlayer();
 
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
@@ -38,7 +41,9 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
         <div className="ml-auto" />
       </header>
 
-      <main className="flex-1 overflow-y-auto pb-20">{children}</main>
+      <main className="flex-1 overflow-y-auto pb-36">{children}</main>
+      
+      {currentSong && <MiniPlayer />}
 
       <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
         <div className="grid h-16 grid-cols-5 items-center p-2">

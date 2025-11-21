@@ -29,19 +29,21 @@ export type Artist = {
   avatar: ImagePlaceholder;
 };
 
+export type Song = {
+  id: string;
+  title: string;
+  artist: Artist;
+  album: Omit<Album, 'songs'>;
+  duration: string; // "m:ss"
+  src: string; // audio file source
+};
+
 export type Album = {
   id: string;
   title: string;
   artist: Artist;
   cover: ImagePlaceholder;
-};
-
-export type Song = {
-  id: string;
-  title: string;
-  artist: Artist;
-  album: Album;
-  duration: string;
+  songs: Song[];
 };
 
 export type Playlist = {
@@ -50,6 +52,7 @@ export type Playlist = {
   description: string;
   cover: ImagePlaceholder;
   createdBy: string;
+  songs: Song[];
 };
 
 export type StoryHighlight = {
@@ -67,7 +70,7 @@ export type StoryPage = {
 };
 
 export type Story = {
-  id: string;
+  id:string;
   user: User;
   pages: StoryPage[];
   createdAt: string;
@@ -218,30 +221,72 @@ export const mockArtists: Artist[] = [
   { id: 'artist-4', name: 'Midnight Passenger', avatar: getImage('profile4') },
 ];
 
+const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
+
+const createAlbum = (id: string, title: string, artist: Artist, cover: ImagePlaceholder): Album => {
+    const songCount = Math.floor(Math.random() * 8) + 8; // 8-15 songs
+    const album: Omit<Album, 'songs'> = { id, title, artist, cover };
+    const songs: Song[] = Array.from({ length: songCount }, (_, i) => ({
+      id: `${id}-song-${i + 1}`,
+      title: `Track ${i + 1}`,
+      artist,
+      album,
+      duration: `${Math.floor(Math.random() * 3) + 2}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
+      src: mockAudioSrc,
+    }));
+    return { ...album, songs };
+};
+
 export const mockAlbums: Album[] = [
-  { id: 'album-1', title: 'Galactic Tides', artist: mockArtists[0], cover: getImage('album-art-1') },
-  { id: 'album-2', title: 'Electric Petals', artist: mockArtists[1], cover: getImage('album-art-2') },
-  { id: 'album-3', title: 'Helios', artist: mockArtists[2], cover: getImage('album-art-3') },
-  { id: 'album-4', title: 'Nocturnes', artist: mockArtists[3], cover: getImage('album-art-4') },
-  { id: 'album-5', title: 'Future Memories', artist: mockArtists[1], cover: getImage('album-art-5') },
-  { id: 'album-6', title: 'Chromatic Dreams', artist: mockArtists[0], cover: getImage('album-art-6') },
+  createAlbum('album-1', 'Galactic Tides', mockArtists[0], getImage('album-art-1')),
+  createAlbum('album-2', 'Electric Petals', mockArtists[1], getImage('album-art-2')),
+  createAlbum('album-3', 'Helios', mockArtists[2], getImage('album-art-3')),
+  createAlbum('album-4', 'Nocturnes', mockArtists[3], getImage('album-art-4')),
+  createAlbum('album-5', 'Future Memories', mockArtists[1], getImage('album-art-5')),
+  createAlbum('album-6', 'Chromatic Dreams', mockArtists[0], getImage('album-art-6')),
 ];
+
+const allMockSongs = mockAlbums.flatMap(album => album.songs);
+
+export const mockPlaylists: Playlist[] = [
+    { 
+        id: 'playlist-1', 
+        title: 'Chill Vibes', 
+        description: 'Your favorite tracks to relax and unwind.', 
+        cover: getImage('playlist-1'), 
+        createdBy: 'VIMore',
+        songs: allMockSongs.slice(0, 15).sort(() => 0.5 - Math.random()) // 15 random songs
+    },
+    { 
+        id: 'playlist-2', 
+        title: 'Workout Bangers', 
+        description: 'High-energy tracks to power your workout.', 
+        cover: getImage('playlist-2'), 
+        createdBy: 'VIMore',
+        songs: allMockSongs.slice(15, 30).sort(() => 0.5 - Math.random())
+    },
+    { 
+        id: 'playlist-3', 
+        title: 'Lofi Beats', 
+        description: 'Instrumental beats for study, work, or focus.', 
+        cover: getImage('playlist-3'), 
+        createdBy: 'VIMore',
+        songs: allMockSongs.slice(30, 45).sort(() => 0.5 - Math.random())
+    },
+];
+
 
 export const mockRecentlyPlayed: (Album | Playlist)[] = [
     mockAlbums[0],
-    { id: 'playlist-1', title: 'Chill Vibes', description: 'Your favorite tracks to relax and unwind.', cover: getImage('playlist-1'), createdBy: 'VIMore' },
+    mockPlaylists[0],
     mockAlbums[2],
-    { id: 'playlist-2', title: 'Workout Bangers', description: 'High-energy tracks to power your workout.', cover: getImage('playlist-2'), createdBy: 'VIMore' },
+    mockPlaylists[1],
     mockAlbums[3],
-    { id: 'playlist-3', title: 'Lofi Beats', description: 'Instrumental beats for study, work, or focus.', cover: getImage('playlist-3'), createdBy: 'VIMore' },
+    mockPlaylists[2],
 ];
 
 
-export const mockMadeForYou: Playlist[] = [
-    { id: 'playlist-1', title: 'Chill Vibes', description: 'Your favorite tracks to relax and unwind.', cover: getImage('playlist-1'), createdBy: 'VIMore' },
-    { id: 'playlist-2', title: 'Workout Bangers', description: 'High-energy tracks to power your workout.', cover: getImage('playlist-2'), createdBy: 'VIMore' },
-    { id: 'playlist-3', title: 'Lofi Beats', description: 'Instrumental beats for study, work, or focus.', cover: getImage('playlist-3'), createdBy: 'VIMore' },
-];
+export const mockMadeForYou: Playlist[] = mockPlaylists;
 
 
 export const mockStories: Story[] = [

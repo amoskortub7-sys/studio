@@ -1,0 +1,133 @@
+
+'use client';
+
+import Image from 'next/image';
+import {
+  ChevronDown,
+  MoreVertical,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Shuffle,
+  Repeat,
+  Heart,
+  Mic,
+  ListMusic
+} from 'lucide-react';
+import { useMusicPlayer } from './music-player-provider';
+import { Slider } from '@/components/ui/slider';
+import { formatTime } from '@/lib/utils';
+import { useMemo } from 'react';
+
+export function NowPlaying() {
+  const {
+    currentSong,
+    isPlaying,
+    togglePlay,
+    playNext,
+    playPrev,
+    trackProgress,
+    setPlayerState,
+    seek,
+  } = useMusicPlayer();
+
+  const duration = useMemo(() => {
+    if (!currentSong) return 0;
+    const [minutes, seconds] = currentSong.duration.split(':').map(Number);
+    return minutes * 60 + seconds;
+  }, [currentSong]);
+
+  const currentTime = (trackProgress / 100) * duration;
+
+  if (!currentSong) return null;
+
+  const closeFullScreen = () => {
+    setPlayerState({ isFullScreen: false });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-background flex flex-col">
+        {/* Header */}
+        <header className="flex items-center justify-between p-4">
+            <button onClick={closeFullScreen}>
+                <ChevronDown className="h-6 w-6" />
+            </button>
+            <div className="text-center">
+                <p className="text-sm text-muted-foreground">Playing from Album</p>
+                <p className="font-semibold">{currentSong.album.title}</p>
+            </div>
+            <button>
+                <MoreVertical className="h-6 w-6" />
+            </button>
+        </header>
+
+        {/* Album Art */}
+        <div className="flex-1 flex items-center justify-center px-8">
+            <Image
+                src={currentSong.album.cover.imageUrl}
+                alt={currentSong.album.title}
+                width={500}
+                height={500}
+                className="rounded-lg shadow-2xl aspect-square w-full object-cover"
+            />
+        </div>
+
+        {/* Song Info & Actions */}
+        <div className="px-6 pt-4">
+            <div className="flex items-center justify-between">
+                <div className="flex-1 overflow-hidden">
+                    <h2 className="text-2xl font-bold truncate">{currentSong.title}</h2>
+                    <p className="text-muted-foreground truncate">{currentSong.artist.name}</p>
+                </div>
+                 <button className="p-2">
+                    <Heart className="h-6 w-6" />
+                </button>
+            </div>
+        </div>
+
+        {/* Progress Bar */}
+         <div className="px-6 pt-4">
+            <Slider
+                value={[trackProgress]}
+                onValueChange={(value) => seek(value[0])}
+                max={100}
+                step={0.1}
+            />
+            <div className="flex justify-between text-xs text-muted-foreground mt-2">
+                <span>{formatTime(currentTime)}</span>
+                <span>{formatTime(duration)}</span>
+            </div>
+        </div>
+
+        {/* Playback Controls */}
+        <div className="flex items-center justify-evenly p-4">
+             <button className="p-2 rounded-full hover:bg-accent text-muted-foreground">
+                <Shuffle className="h-6 w-6" />
+            </button>
+            <button onClick={playPrev} className="p-4 rounded-full hover:bg-accent">
+                <SkipBack className="h-8 w-8" />
+            </button>
+            <button onClick={togglePlay} className="bg-primary text-primary-foreground rounded-full p-6 shadow-lg">
+                {isPlaying ? <Pause className="h-10 w-10" /> : <Play className="h-10 w-10" />}
+            </button>
+             <button onClick={playNext} className="p-4 rounded-full hover:bg-accent">
+                <SkipForward className="h-8 w-8" />
+            </button>
+             <button className="p-2 rounded-full hover:bg-accent text-muted-foreground">
+                <Repeat className="h-6 w-6" />
+            </button>
+        </div>
+        
+        {/* Footer actions */}
+         <div className="flex items-center justify-between p-4 mb-4">
+            <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                <Mic className="h-5 w-5"/> Lyrics
+            </button>
+            <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                <ListMusic className="h-5 w-5"/> Queue
+            </button>
+        </div>
+    </div>
+  );
+}
