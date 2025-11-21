@@ -22,10 +22,15 @@ export default function VideoPreviewPage() {
       // If no video is found, go back to create page
       router.replace('/create/video');
     }
-    // Clean up session storage when the component unmounts
+
+    // Clean up session storage only when the component unmounts
     return () => {
-      sessionStorage.removeItem('video-preview');
-    }
+      const currentSrc = sessionStorage.getItem('video-preview');
+      if (currentSrc) {
+        URL.revokeObjectURL(currentSrc);
+        sessionStorage.removeItem('video-preview');
+      }
+    };
   }, [router]);
 
   const handlePost = () => {
@@ -33,8 +38,21 @@ export default function VideoPreviewPage() {
       title: 'Video Posted!',
       description: 'Your video is now live.',
     });
+    // Manually clear storage before navigating away
+    sessionStorage.removeItem('video-preview');
+    if (videoSrc) {
+        URL.revokeObjectURL(videoSrc);
+    }
     router.push('/');
   };
+  
+  const handleBack = () => {
+     if (videoSrc) {
+        URL.revokeObjectURL(videoSrc);
+        sessionStorage.removeItem('video-preview');
+    }
+    router.back();
+  }
 
   if (!videoSrc) {
     return null; // Or a loading state
@@ -49,7 +67,7 @@ export default function VideoPreviewPage() {
           variant="ghost"
           size="icon"
           className="absolute top-4 left-4 z-10 rounded-full bg-black/50 hover:bg-black/70"
-          onClick={() => router.back()}
+          onClick={handleBack}
         >
           <ArrowLeft />
         </Button>
