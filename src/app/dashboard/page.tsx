@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -55,7 +56,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
 import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -576,7 +577,6 @@ function WeeklyChecklistCard() {
       setIsLoading(true);
       try {
         const tier = getPerformanceTier();
-        // Create a seed based on the current year and week number
         const weekSeed = `${new Date().getFullYear()}-W${getWeek(new Date())}`;
 
         const result = await generateWeeklyChallenges({ 
@@ -606,12 +606,30 @@ function WeeklyChecklistCard() {
     fetchChallenges();
   }, [currentUser.followers, toast]);
 
+  // Simulate automatic completion of challenges
+  React.useEffect(() => {
+    if (challenges.length > 0 && !isLoading) {
+      const timers: NodeJS.Timeout[] = [];
+      
+      // Simulate completing the first challenge after 3 seconds
+      timers.push(setTimeout(() => {
+        setChallenges(prev => 
+            prev.map((c, i) => i === 0 ? { ...c, isCompleted: true } : c)
+        );
+      }, 3000));
+      
+      // Simulate completing a second challenge after 5 seconds
+      if (challenges.length > 1) {
+        timers.push(setTimeout(() => {
+          setChallenges(prev => 
+              prev.map((c, i) => i === 1 ? { ...c, isCompleted: true } : c)
+          );
+        }, 5000));
+      }
 
-  const handleToggleChallenge = (id: string) => {
-    setChallenges(prev =>
-      prev.map(c => (c.id === id ? { ...c, isCompleted: !c.isCompleted } : c))
-    );
-  };
+      return () => timers.forEach(clearTimeout);
+    }
+  }, [challenges.length, isLoading]);
   
   return (
     <Card>
@@ -631,16 +649,24 @@ function WeeklyChecklistCard() {
             <div className="space-y-3">
               {challenges.map(challenge => (
                 <div key={challenge.id} className="flex items-center space-x-3">
-                  <Checkbox
-                    id={challenge.id}
-                    checked={challenge.isCompleted}
-                    onCheckedChange={() => handleToggleChallenge(challenge.id)}
-                  />
+                  <div className="flex h-5 w-5 items-center justify-center rounded-sm border border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground">
+                    <AnimatePresence>
+                      {challenge.isCompleted && (
+                        <motion.div
+                          initial={{ scale: 0, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0, opacity: 0 }}
+                          transition={{ duration: 0.2 }}
+                        >
+                          <Check className="h-4 w-4" />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                   <label
-                    htmlFor={challenge.id}
                     className={cn(
-                      "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
-                      challenge.isCompleted && "line-through text-muted-foreground"
+                      "text-sm font-medium leading-none transition-colors",
+                      challenge.isCompleted && "text-muted-foreground line-through"
                     )}
                   >
                     {challenge.text}
@@ -722,3 +748,5 @@ const Skeleton = ({
     />
   );
 };
+
+    
