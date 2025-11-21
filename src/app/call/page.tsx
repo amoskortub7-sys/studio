@@ -10,6 +10,7 @@ import { mockUsers } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
+import { formatTime } from '@/lib/utils';
 
 export default function CallPage() {
   const router = useRouter();
@@ -25,8 +26,20 @@ export default function CallPage() {
   const [hasPermission, setHasPermission] = React.useState(true);
   const [isMuted, setIsMuted] = React.useState(false);
   const [isCameraOff, setIsCameraOff] = React.useState(callType === 'audio');
+  const [callDuration, setCallDuration] = React.useState(0);
   
   const remoteUser = mockUsers[1];
+
+  React.useEffect(() => {
+    let timer: NodeJS.Timeout | undefined;
+    if (status === 'connected') {
+      timer = setInterval(() => {
+        setCallDuration(prev => prev + 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [status]);
+
 
   React.useEffect(() => {
     const getMedia = async () => {
@@ -146,14 +159,22 @@ export default function CallPage() {
          {(status === 'connected' && callType === 'audio') || (status === 'connected' && isCameraOff) ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
                 <UserAvatar user={remoteUser} className="h-48 w-48" />
-                {callType === 'video' && isCameraOff ? (
-                    <p className="text-muted-foreground">{remoteUser.name}'s camera is off</p>
-                ) : callType === 'audio' ? (
-                    <p className="text-xl font-semibold">Audio call with {remoteUser.name}</p>
-                ): null}
+                <p className="text-xl font-semibold">
+                    {callType === 'video' && isCameraOff ? `${remoteUser.name}'s camera is off` : `Audio call with ${remoteUser.name}`}
+                </p>
+                 <p className="text-lg font-mono text-muted-foreground">{formatTime(callDuration)}</p>
             </div>
         ) : null}
       </div>
+      
+      {/* Call Info Header */}
+      <div className="absolute top-0 left-0 right-0 p-4 z-10">
+        <div className="text-center text-white">
+          <p className="text-2xl font-bold">{remoteUser.name}</p>
+          {status === 'connected' && <p className="text-lg font-mono text-muted-foreground">{formatTime(callDuration)}</p>}
+        </div>
+      </div>
+
 
       {/* Local video feed */}
       {callType === 'video' && (
