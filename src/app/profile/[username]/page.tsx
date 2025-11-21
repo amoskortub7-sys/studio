@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import Image from 'next/image';
@@ -149,7 +148,7 @@ export default function ProfilePage() {
     router.push(`/stories/${user.username}?storyId=${storyId}`);
   };
 
-  const handleProfileUpdate = (updatedData: Partial<User> & { avatar?: ImagePlaceholder, coverPhoto?: ImagePlaceholder }) => {
+  const handleProfileUpdate = (updatedData: Partial<User>) => {
     if (!user) return;
   
     const hasAvatarChanged = updatedData.avatar && updatedData.avatar.imageUrl !== user.avatar.imageUrl;
@@ -456,17 +455,7 @@ function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHi
   )
 }
 
-interface EditProfileData {
-    name: string;
-    username: string;
-    bio: string;
-    pronouns: string;
-    website: string;
-    avatar: ImagePlaceholder;
-    coverPhoto: ImagePlaceholder;
-}
-
-function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<EditProfileData>) => void, children: React.ReactNode }) {
+function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
   const { toast } = useToast();
   const [formData, setFormData] = React.useState({
     name: user.name,
@@ -509,7 +498,7 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const updatedData: Partial<EditProfileData> = { ...formData };
+    const updatedData: Partial<User> = { ...formData };
     if (avatarFile) {
         updatedData.avatar = { ...user.avatar, imageUrl: avatarPreview };
     }
@@ -587,3 +576,5 @@ function EditProfileDialog({ user, onProfileUpdate, children }: { user: User, on
     </Dialog>
   )
 }
+
+    
