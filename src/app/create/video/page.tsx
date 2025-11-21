@@ -36,7 +36,7 @@ import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
   { name: 'Bling Effect', icon: Star },
-  { name 'Vintage Cam', icon: Camera },
+  { name: 'Vintage Cam', icon: Camera },
   { name: 'Color Filters', icon: Sun },
   { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
   { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
