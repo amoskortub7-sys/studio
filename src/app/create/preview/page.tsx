@@ -16,6 +16,7 @@ import {
   Plus,
   ChevronDown,
   X,
+  Smile,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +25,7 @@ import { mockUsers } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface TextOverlay {
   id: number;
@@ -32,7 +33,14 @@ interface TextOverlay {
   color: string;
 }
 
+interface StickerOverlay {
+    id: number;
+    content: string;
+}
+
 const textColors = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
+const stickerList = ['😂', '❤️', '🔥', '🎉', '🤯', '👍', '😎', '💯', '✨', '🙏', '🙌', '😘'];
+
 
 export default function CreatePreviewPage() {
   const router = useRouter();
@@ -42,20 +50,25 @@ export default function CreatePreviewPage() {
   const videoSrc = searchParams.get('videoUrl');
 
   const [texts, setTexts] = React.useState<TextOverlay[]>([]);
+  const [stickers, setStickers] = React.useState<StickerOverlay[]>([]);
+
 
   React.useEffect(() => {
     if (!videoSrc) {
       router.replace('/create/video');
       return;
     }
+  }, [videoSrc, router]);
 
-    // This is the cleanup function. It runs when the component is unmounted.
+  // Cleanup object URL on unmount
+  React.useEffect(() => {
     return () => {
       if (videoSrc) {
         URL.revokeObjectURL(videoSrc);
       }
     };
-  }, [videoSrc, router]);
+  }, [videoSrc]);
+
 
   const handleAddText = (content: string, color: string) => {
     setTexts([...texts, { id: Date.now(), content, color }]);
@@ -64,6 +77,15 @@ export default function CreatePreviewPage() {
   const removeText = (id: number) => {
     setTexts(texts.filter(t => t.id !== id));
   }
+  
+  const handleAddSticker = (content: string) => {
+      setStickers([...stickers, { id: Date.now(), content }]);
+  }
+
+  const removeSticker = (id: number) => {
+      setStickers(stickers.filter(s => s.id !== id));
+  }
+
 
   const handlePost = () => {
     toast({
@@ -104,7 +126,17 @@ export default function CreatePreviewPage() {
         {texts.map((text) => (
             <div key={text.id} className="absolute text-3xl font-bold text-center" style={{ color: text.color, textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
                 {text.content}
-                 <button onClick={() => removeText(text.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5">
+                 <button onClick={() => removeText(text.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5 z-20">
+                    <X className="w-3 h-3"/>
+                </button>
+            </div>
+        ))}
+        
+        {/* Sticker Overlays */}
+        {stickers.map((sticker) => (
+            <div key={sticker.id} className="absolute text-6xl cursor-pointer">
+                <span>{sticker.content}</span>
+                 <button onClick={() => removeSticker(sticker.id)} className="absolute -top-2 -right-2 bg-red-500 rounded-full p-0.5 z-20">
                     <X className="w-3 h-3"/>
                 </button>
             </div>
@@ -126,7 +158,9 @@ export default function CreatePreviewPage() {
       {/* Right Sidebar Controls */}
       <aside className="absolute top-1/4 right-4 z-10 flex flex-col gap-6">
         <IconButton icon={Settings} />
-        <IconButton icon={Sticker} />
+         <AddStickerButton onAddSticker={handleAddSticker}>
+            <IconButton icon={Sticker} />
+        </AddStickerButton>
         <IconButton icon={Crop} />
         <IconButton icon={Clapperboard} />
         <AddTextButton onAddText={handleAddText}>
@@ -197,4 +231,31 @@ function AddTextButton({ children, onAddText }: { children: React.ReactNode, onA
             </DialogContent>
         </Dialog>
     )
+}
+
+function AddStickerButton({ children, onAddSticker }: { children: React.ReactNode, onAddSticker: (sticker: string) => void }) {
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="bg-black/80 border-gray-700 text-white">
+                <DialogHeader>
+                    <DialogTitle>Add Sticker</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="h-64">
+                    <div className="grid grid-cols-4 gap-4 p-4">
+                        {stickerList.map((sticker) => (
+                            <DialogClose key={sticker} asChild>
+                                <button 
+                                    onClick={() => onAddSticker(sticker)} 
+                                    className="text-4xl hover:scale-110 transition-transform"
+                                >
+                                    {sticker}
+                                </button>
+                            </DialogClose>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    );
 }
