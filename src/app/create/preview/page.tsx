@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   Music,
@@ -23,29 +23,24 @@ import { mockUsers } from '@/lib/data';
 
 export default function CreatePreviewPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const videoRef = React.useRef<HTMLVideoElement>(null);
-  const [videoSrc, setVideoSrc] = React.useState<string | null>(null);
+  const videoSrc = searchParams.get('videoUrl');
+
 
   React.useEffect(() => {
-    const videoData = sessionStorage.getItem('videoToPreview');
-    if (videoData) {
-      setVideoSrc(videoData);
-    } else {
-      // If no video data is found, redirect to the creation page
+    if (!videoSrc) {
       router.replace('/create/video');
     }
-
+    
+    // Cleanup function to revoke the object URL when the component unmounts
     return () => {
-      // This cleanup function will now only be called when the component unmounts,
-      // such as when navigating to a different page after posting.
-      const videoData = sessionStorage.getItem('videoToPreview');
-      if (videoData) {
-         // To prevent premature removal, we can add more specific cleanup logic
-         // For now, we'll remove it, but this should be tied to the post action.
+      if (videoSrc) {
+        URL.revokeObjectURL(videoSrc);
       }
     };
-  }, [router]);
+  }, [videoSrc, router]);
   
   const handlePost = () => {
     // In a real app, this would involve uploading the video and any edits.
@@ -53,9 +48,6 @@ export default function CreatePreviewPage() {
         title: "Video Posted!",
         description: "Your video is now live.",
     });
-
-    // Clean up session storage and navigate to home after posting
-    sessionStorage.removeItem('videoToPreview');
     router.push('/');
   }
 
@@ -64,13 +56,10 @@ export default function CreatePreviewPage() {
         title: "Added to Story!",
         description: "Your video has been added to your story.",
     });
-    // Clean up session storage and navigate to home after posting
-    sessionStorage.removeItem('videoToPreview');
     router.push('/');
   }
 
   const handleBack = () => {
-    sessionStorage.removeItem('videoToPreview');
     router.back();
   }
 

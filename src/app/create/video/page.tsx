@@ -132,15 +132,8 @@ export default function CreateVideoPage() {
     }
     
     const blob = new Blob(recordedChunks, { type: 'video/webm' });
-    const reader = new FileReader();
-    reader.readAsDataURL(blob);
-    reader.onloadend = () => {
-      const base64data = reader.result;
-      if (typeof base64data === 'string') {
-        sessionStorage.setItem('videoToPreview', base64data);
-        router.push('/create/preview');
-      }
-    };
+    const url = URL.createObjectURL(blob);
+    router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
   }
 
   const handleUploadClick = () => {
@@ -150,15 +143,8 @@ export default function CreateVideoPage() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onloadend = () => {
-        const base64data = reader.result;
-        if (typeof base64data === 'string') {
-          sessionStorage.setItem('videoToPreview', base64data);
-          router.push('/create/preview');
-        }
-      };
+      const url = URL.createObjectURL(file);
+      router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
     }
   };
 
