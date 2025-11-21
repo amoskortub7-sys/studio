@@ -8,7 +8,7 @@ export default function Home() {
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <div className="flex flex-col gap-4">
         <Stories />
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col">
           {mockPosts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}

@@ -22,6 +22,8 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  Palette,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -56,6 +58,26 @@ const audienceOptions = [
   { value: 'private', label: 'Only me', icon: Lock },
 ];
 
+const backgroundOptions = [
+  'bg-white',
+  'bg-gradient-to-br from-rose-400 to-rose-600',
+  'bg-gradient-to-br from-orange-400 to-orange-600',
+  'bg-gradient-to-br from-amber-400 to-amber-600',
+  'bg-gradient-to-br from-lime-400 to-lime-600',
+  'bg-gradient-to-br from-emerald-400 to-emerald-600',
+  'bg-gradient-to-br from-cyan-400 to-cyan-600',
+  'bg-gradient-to-br from-sky-400 to-sky-600',
+  'bg-gradient-to-br from-indigo-400 to-indigo-600',
+  'bg-gradient-to-br from-purple-400 to-purple-600',
+  'bg-gradient-to-br from-pink-400 to-pink-600',
+]
+
+const getDailyAiBackground = () => {
+  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
+  const seed = dayOfYear + new Date().getFullYear();
+  return `https://picsum.photos/seed/${seed}/800/800`;
+};
+
 export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; onPostCreated?: () => void; isSheet?: boolean; }) {
   const [content, setContent] = React.useState('');
   const [isChecking, setIsChecking] = React.useState(false);
@@ -70,6 +92,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [feeling, setFeeling] = React.useState<{ emoji: string; label: string } | null>(null);
   const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
   const [poll, setPoll] = React.useState<Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null>(null);
+  const [background, setBackground] = React.useState<string>('bg-white');
+  const [isBackgroundSelectorOpen, setIsBackgroundSelectorOpen] = React.useState(false);
+
+  const isTextOnlyPost = !imagePreview && !poll;
+  const hasBackground = isTextOnlyPost && background !== 'bg-white';
 
   React.useEffect(() => {
     if (!content.trim()) {
@@ -80,8 +107,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
     setIsChecking(true);
     const handler = setTimeout(() => {
-      // Simulate API call for content safety check
-      const randomSafe = Math.random() > 0.2; // 80% chance of being safe
+      const randomSafe = Math.random() > 0.2;
       setIsSafe(randomSafe);
       setIsChecking(false);
     }, 1000);
@@ -101,6 +127,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
       };
       reader.readAsDataURL(file);
     }
+    setBackground('bg-white');
   };
 
   const triggerImageUpload = () => {
@@ -116,6 +143,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     setScheduledAt(null);
     setPoll(null);
     setIsSafe(null);
+    setBackground('bg-white');
   }
 
   const handleSaveDraft = () => {
@@ -162,6 +190,13 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     clearForm();
     onPostCreated?.();
   };
+
+  const handleSetPoll = (newPoll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => {
+    setPoll(newPoll);
+    if (newPoll) {
+        setBackground('bg-white');
+    }
+  }
   
   const disablePostButton = (!content.trim() && !imagePreview && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
@@ -192,35 +227,62 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
         </div>
       </div>
       
-      <ScrollArea className={cn("flex-1", isSheet ? 'px-4' : 'max-h-60 pr-4')}>
-        <Textarea
-          placeholder="What's on your mind?"
-          className="flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px]"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
-        {imagePreview && (
-          <div className="relative mt-4">
-            <Image
-              src={imagePreview}
-              alt="Image preview"
-              width={500}
-              height={300}
-              className="rounded-lg object-cover w-full aspect-video"
+      <div className={cn("relative flex-1 flex flex-col", isSheet ? 'px-4' : '')}>
+        <div 
+            className={cn(
+                'relative w-full rounded-lg transition-all', 
+                hasBackground ? 'aspect-square flex items-center justify-center p-6' : '',
+                background.startsWith('bg-gradient') ? background : 'bg-white'
+            )}
+            style={{ backgroundImage: background.startsWith('https') ? `url(${background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+        >
+            {hasBackground && <div className="absolute inset-0 bg-black/20" />}
+            <Textarea
+              placeholder="What's on your mind?"
+              className={cn(
+                  "flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px] resize-none",
+                  hasBackground && "text-white placeholder:text-gray-200 text-center text-2xl font-bold"
+              )}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
             />
-            <Button
-              variant="destructive"
-              size="icon"
-              className="absolute top-2 right-2 h-6 w-6 rounded-full"
-              onClick={() => setImagePreview(null)}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+        </div>
+
+        <ScrollArea className={cn("flex-1", isSheet ? '' : 'max-h-60 pr-4', hasBackground && 'hidden')}>
+            {imagePreview && (
+            <div className="relative mt-4">
+                <Image
+                src={imagePreview}
+                alt="Image preview"
+                width={500}
+                height={300}
+                className="rounded-lg object-cover w-full aspect-video"
+                />
+                <Button
+                variant="destructive"
+                size="icon"
+                className="absolute top-2 right-2 h-6 w-6 rounded-full"
+                onClick={() => setImagePreview(null)}
+                >
+                <X className="h-4 w-4" />
+                </Button>
+            </div>
+            )}
+            {poll && <PostPoll poll={poll} onRemove={() => handleSetPoll(null)} />}
+            <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
+        </ScrollArea>
+
+        {isTextOnlyPost && (
+            <div className={cn("flex items-center gap-2 mt-2 transition-all duration-300", isBackgroundSelectorOpen ? 'h-10' : 'h-0 opacity-0', hasBackground ? 'absolute bottom-4 left-4 right-4' : '')}>
+                {backgroundOptions.map(bg => (
+                    <button key={bg} onClick={() => setBackground(bg)} className={cn('w-6 h-6 rounded-full border-2', background === bg ? 'border-white' : 'border-transparent', bg)} />
+                ))}
+                <button onClick={() => setBackground(getDailyAiBackground())} className='w-6 h-6 rounded-full border-2 flex items-center justify-center bg-gray-700'>
+                    <Sparkles className="w-4 h-4 text-white"/>
+                </button>
+            </div>
         )}
-        {poll && <PostPoll poll={poll} onRemove={() => setPoll(null)} />}
-        <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
-      </ScrollArea>
+      </div>
       
       {isSheet ? (
         <>
@@ -240,15 +302,16 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               accept="image/*"
               className="hidden"
             />
-            <div className="grid grid-cols-4 gap-2 text-primary">
+            <div className="grid grid-cols-5 gap-2 text-primary">
               <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
+              {isTextOnlyPost && <IconButton icon={Palette} tooltip="Background" onClick={() => setIsBackgroundSelectorOpen(!isBackgroundSelectorOpen)} />}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
+              <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
               <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
             </div>
@@ -270,10 +333,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
               </Link>
+              {isTextOnlyPost && <IconButton icon={Palette} tooltip="Background" onClick={() => setIsBackgroundSelectorOpen(!isBackgroundSelectorOpen)} />}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={Users} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={Users} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <CreatePollButton setPoll={setPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
+              <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
               <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
             </div>
             <div className="flex items-center gap-2 ml-auto">
@@ -684,7 +748,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-    
-
-    

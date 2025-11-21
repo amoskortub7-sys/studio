@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -13,29 +14,45 @@ import { Label } from './ui/label';
 import { Separator } from './ui/separator';
 
 export function PostCard({ post }: { post: Post }) {
+  const isTextOnly = !post.image && !post.video && !post.poll;
+  const hasBackground = post.background && post.background !== 'bg-white';
+
   return (
     <Card className="rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border">
       <CardHeader className="flex-row items-center gap-3 p-4">
         <UserAvatar user={post.author} className="h-10 w-10" />
         <div className="flex-1">
-          <p className="font-semibold">{post.author.name}</p>
-          <p className="text-xs text-muted-foreground">{post.createdAt}</p>
+          <p className={cn("font-semibold", hasBackground && "text-white/90")}>{post.author.name}</p>
+          <p className={cn("text-xs text-muted-foreground", hasBackground && "text-white/70")}>{post.createdAt}</p>
         </div>
-        <Button variant="ghost" size="icon" className="h-9 w-9">
+        <Button variant="ghost" size="icon" className={cn("h-9 w-9", hasBackground && "text-white/90 hover:bg-white/20 hover:text-white")}>
             <MoreHorizontal className="h-5 w-5" />
         </Button>
       </CardHeader>
       
-      <CardContent className="px-4 pb-2 pt-0">
-        <p className="mb-4">{post.content}</p>
+      <CardContent className={cn("px-4 pb-2 pt-0", hasBackground && "p-0")}>
+        {hasBackground ? (
+          <div
+            className={cn(
+                'relative w-full aspect-square flex items-center justify-center p-6 -mx-4 sm:mx-0 sm:rounded-lg',
+                post.background?.startsWith('bg-gradient') ? post.background : ''
+            )}
+            style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+          >
+            <div className="absolute inset-0 bg-black/20" />
+            <p className="relative text-center text-2xl font-bold text-white">{post.content}</p>
+          </div>
+        ) : (
+          <p className="mb-4">{post.content}</p>
+        )}
 
-        {post.video && (
+        {!hasBackground && post.video && (
              <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
                  <video src={post.video} className="w-full h-full object-cover" controls playsInline />
             </div>
         )}
 
-        {post.image && (
+        {!hasBackground && post.image && (
             <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
                 <div className="relative aspect-video w-full">
                 <Image
@@ -49,7 +66,7 @@ export function PostCard({ post }: { post: Post }) {
             </div>
         )}
 
-        {post.poll && (
+        {!hasBackground && post.poll && (
             <PollDisplay poll={post.poll} />
         )}
       </CardContent>

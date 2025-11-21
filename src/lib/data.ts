@@ -40,6 +40,7 @@ export type Post = {
   image?: ImagePlaceholder;
   video?: string;
   poll?: Poll;
+  background?: string;
   likes: number;
   comments: number;
   shares: number;
@@ -128,6 +129,16 @@ export const mockStories: Story[] = [
 ];
 
 export const mockPosts: Post[] = [
+    {
+    id: 'post-intro',
+    author: mockUsers[4],
+    content: 'Create beautiful text posts with colorful backgrounds!',
+    background: 'bg-gradient-to-br from-purple-400 to-pink-600',
+    likes: 56,
+    comments: 8,
+    shares: 4,
+    createdAt: '1h ago',
+  },
   {
     id: 'post-1',
     author: mockUsers[1],
