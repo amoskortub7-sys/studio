@@ -57,7 +57,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import Image from 'next/image';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 
 
@@ -508,13 +508,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         return (
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
                 {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className={cn("w-8", !isOwn && 'group-hover:w-8')} /> }
-                <div className="flex flex-col gap-1 items-start" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
+                <div className="flex flex-col gap-1" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
                      {isGroup && isFirstInGroup && !isOwn && (
                         <p className="text-xs text-muted-foreground ml-2">{msg.sender.name}</p>
                     )}
                     {msg.replyTo && (
-                        <div className="text-xs text-muted-foreground bg-secondary/80 border-l-2 border-primary/50 pl-2 pr-3 py-1 rounded-md max-w-xs truncate">
-                           Replying to <strong>{msg.replyTo.sender.id === currentUser.id ? 'yourself' : msg.replyTo.sender.name.split(' ')[0]}</strong>: "{msg.replyTo.content}"
+                        <div className="text-xs text-muted-foreground bg-secondary/80 border-l-2 border-primary/50 pl-2 pr-3 py-1 rounded-md max-w-xs">
+                           <div className="font-bold">Replying to {msg.replyTo.sender.id === currentUser.id ? 'yourself' : msg.replyTo.sender.name.split(' ')[0]}</div>
+                           <div className="truncate">{msg.replyTo.content}</div>
                         </div>
                     )}
                     <div className={bubbleClasses}>
@@ -529,7 +530,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 className="rounded-lg object-cover w-full max-w-[300px]"
                             />
                         ) : (
-                            <p>{contentWithHighlight}</p>
+                            <p className="break-words">{contentWithHighlight}</p>
                         )}
                          <AnimatePresence>
                             <motion.div 
@@ -633,14 +634,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                       <ThemeSelector onThemeChange={handleThemeChange}>
-                         <button className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full">
+                    <ThemeSelector onThemeChange={handleThemeChange}>
+                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                            <Palette className="mr-2 h-4 w-4"/>
                            <span>Change Theme</span>
-                         </button>
-                       </ThemeSelector>
-                    </DropdownMenuItem>
+                         </DropdownMenuItem>
+                    </ThemeSelector>
                     <DropdownMenuSeparator/>
                     {!isGroup && participant && (
                         <>
