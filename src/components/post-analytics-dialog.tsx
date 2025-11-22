@@ -78,6 +78,11 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
     Other: { label: 'Other', color: 'hsl(var(--chart-3))' },
   } satisfies import('@/components/ui/chart').ChartConfig;
 
+  const discoveryChartConfig = {
+    discovery: { label: "Discovery" },
+    ...Object.fromEntries(analyticsData.discovery.map((d, i) => [d.name.replace(/\s+/g, ''), { label: d.name, color: `hsl(var(--chart-${i+1}))` }]))
+  } satisfies import('@/components/ui/chart').ChartConfig;
+
 
   return (
     <Dialog>
@@ -154,28 +159,29 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
                 <Card>
                     <CardHeader><CardTitle>Discovery</CardTitle></CardHeader>
                     <CardContent>
-                         <div className="h-48">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                                    <Pie data={analyticsData.discovery} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={40} outerRadius={60} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-                                        const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                                        const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
-                                        const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
-                                        return (
-                                        <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={12}>
-                                            {`${(percent * 100).toFixed(0)}%`}
-                                        </text>
-                                        );
-                                    }}>
-                                        {analyticsData.discovery.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={`hsl(var(--chart-${index + 1}))`} />
-                                        ))}
-                                    </Pie>
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                        <ChartLegend content={<ChartLegendContent />} />
+                        <ChartContainer
+                            config={discoveryChartConfig}
+                            className="h-48 w-full"
+                        >
+                            <PieChart>
+                                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                                <Pie data={analyticsData.discovery} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={40} outerRadius={60} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+                                    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                                    const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
+                                    const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
+                                    return (
+                                    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={12}>
+                                        {`${(percent * 100).toFixed(0)}%`}
+                                    </text>
+                                    );
+                                }}>
+                                    {analyticsData.discovery.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={`hsl(var(--chart-${index + 1}))`} />
+                                    ))}
+                                </Pie>
+                                <ChartLegend content={<ChartLegendContent />} />
+                            </PieChart>
+                        </ChartContainer>
                     </CardContent>
                 </Card>
 
