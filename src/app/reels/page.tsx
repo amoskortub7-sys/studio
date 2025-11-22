@@ -1,10 +1,12 @@
 
+
 'use client';
 
 import * as React from 'react';
 import { mockPosts, mockFriends } from '@/lib/data';
 import type { Post } from '@/lib/data';
 import { VideoPost } from '@/components/video-post';
+import { AdVideoPost } from '@/components/ad-video-post';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -18,12 +20,26 @@ export default function ReelsPage() {
   
   const followedUserIds = React.useMemo(() => new Set(mockFriends.map(f => f.id)), []);
 
-  const displayedPosts = React.useMemo(() => {
+  const rawPosts = React.useMemo(() => {
     if (activeTab === 'following') {
       return videoPosts.filter(post => followedUserIds.has(post.author.id));
     }
     return videoPosts;
   }, [activeTab, videoPosts, followedUserIds]);
+
+  const feedItems = React.useMemo(() => {
+    const items: (Post | { isAd: true; id: string })[] = [];
+    const adFrequency = 5;
+    
+    rawPosts.forEach((post, index) => {
+      items.push(post);
+      if ((index + 1) % adFrequency === 0) {
+        items.push({ isAd: true, id: `ad-${index}` });
+      }
+    });
+    
+    return items;
+  }, [rawPosts]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden snap-y snap-mandatory bg-black">
@@ -53,12 +69,12 @@ export default function ReelsPage() {
         </div>
         <div className="w-10"></div>
       </header>
-      {displayedPosts.map((post) => (
-        <div key={post.id} className="relative h-screen w-screen snap-start">
-          <VideoPost post={post} />
+      {feedItems.map((item) => (
+        <div key={item.id} className="relative h-screen w-screen snap-start">
+          {'isAd' in item ? <AdVideoPost /> : <VideoPost post={item} />}
         </div>
       ))}
-      {displayedPosts.length === 0 && (
+      {feedItems.length === 0 && (
         <div className="flex h-screen w-screen items-center justify-center text-center text-white">
             <div>
                 <h2 className="text-2xl font-bold">No videos to show</h2>
@@ -69,3 +85,4 @@ export default function ReelsPage() {
     </div>
   );
 }
+

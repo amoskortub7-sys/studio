@@ -17,6 +17,8 @@ import {
     ThumbsDown,
     Link as LinkIcon,
     Gift,
+    Download,
+    Loader2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -36,6 +38,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { mockUsers } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 
 
 const CONTENT_LENGTH_THRESHOLD = 100;
@@ -47,6 +50,9 @@ export function VideoPost({ post }: { post: Post }) {
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isExpanded, setIsExpanded] = React.useState(false);
+  const [showDownloadDialog, setShowDownloadDialog] = React.useState(false);
+  const [isDownloading, setIsDownloading] = React.useState(false);
+
   const { toast } = useToast();
   const currentUser = mockUsers[0];
   
@@ -102,6 +108,44 @@ export function VideoPost({ post }: { post: Post }) {
     toast({ title: 'Link copied to clipboard!' });
   };
   
+  const handleDownload = () => {
+    setShowDownloadDialog(true);
+  };
+
+  const handleConfirmDownload = () => {
+    setShowDownloadDialog(false);
+    setIsDownloading(true);
+    // Simulate watching an ad
+    setTimeout(() => {
+      toast({
+        title: "Ad finished!",
+        description: "Your download is starting...",
+      });
+      // Simulate download process
+      setTimeout(() => {
+        setIsDownloading(false);
+        if (!post.video) return;
+
+        // In a real app, this would trigger a server-side process
+        // to watermark and then provide a download link.
+        // For simulation, we'll just download the original video.
+        const link = document.createElement('a');
+        link.href = post.video;
+        const watermarkedFilename = `VIMore_${post.author.username}_${post.id}.mp4`;
+        link.setAttribute('download', watermarkedFilename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast({
+          title: "Download Complete!",
+          description: `Video saved as ${watermarkedFilename}`,
+        });
+
+      }, 1500);
+    }, 3000); // 3-second "ad"
+  };
+
   const renderContent = (content: string) => {
     const isLongPost = content.length > CONTENT_LENGTH_THRESHOLD;
     const textToRender = isExpanded || !isLongPost
@@ -151,6 +195,7 @@ export function VideoPost({ post }: { post: Post }) {
   const canGift = post.author.followers > 1000;
 
   return (
+    <>
     <div className="relative h-full w-full bg-black flex items-center justify-center" onClick={handleVideoTap}>
       <video
         ref={videoRef}
@@ -202,7 +247,7 @@ export function VideoPost({ post }: { post: Post }) {
             </div>
 
             {/* Right side: Action buttons */}
-            <div className="flex flex-col items-center space-y-6">
+            <div className="flex flex-col items-center space-y-4">
                 <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
@@ -216,6 +261,7 @@ export function VideoPost({ post }: { post: Post }) {
                         </div>
                     </GiftingDialog>
                 )}
+                <ActionButton icon={Download} label="Save" onClick={handleDownload} />
                 <ShareDialog post={post} postUrl={postUrl}>
                      <div role="button" className="w-full">
                         <ActionButton icon={Share2} label={formatNumber(post.shares)} />
@@ -246,6 +292,30 @@ export function VideoPost({ post }: { post: Post }) {
         </div>
       </div>
     </div>
+    
+    <Dialog open={showDownloadDialog} onOpenChange={setShowDownloadDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Download Video</DialogTitle>
+            <DialogDescription>
+              Watch a short ad to complete your download. The video will be saved to your device.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDownloadDialog(false)}>Cancel</Button>
+            <Button onClick={handleConfirmDownload}>Watch Ad & Download</Button>
+          </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    {isDownloading && (
+      <div className="fixed inset-0 bg-black/80 z-50 flex flex-col items-center justify-center text-white">
+        <Loader2 className="h-12 w-12 animate-spin mb-4" />
+        <p className="text-lg font-semibold">Preparing your download...</p>
+        <p className="text-sm text-muted-foreground">Please wait while we prepare the video.</p>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -258,3 +328,4 @@ function ActionButton({ icon: Icon, label, isLiked, ...props }: { icon: React.El
     </Button>
   );
 }
+
