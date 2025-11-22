@@ -707,7 +707,7 @@ function SchedulePostButton({ children, setScheduledAt }: { children: React.Reac
   )
 }
 
-function CreatePollButton({ children, setPoll }: { children: React.ReactNode; setPoll: (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => void; }) {
+export function CreatePollButton({ children, setPoll }: { children: React.ReactNode; setPoll: (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => void; }) {
   const [question, setQuestion] = React.useState('');
   const [options, setOptions] = React.useState(['', '']);
 
@@ -778,7 +778,7 @@ function CreatePollButton({ children, setPoll }: { children: React.ReactNode; se
   )
 }
 
-function PostPoll({ poll, onRemove }: { poll: { question: string; options: string[] }; onRemove: () => void; }) {
+export function PostPoll({ poll, onRemove }: { poll: { question: string; options: string[] }; onRemove: () => void; }) {
   return (
     <div className="relative mt-4 rounded-lg border p-4">
       <h3 className="font-semibold">{poll.question}</h3>
@@ -866,3 +866,6 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
+
+    
