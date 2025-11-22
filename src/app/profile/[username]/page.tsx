@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from '@/components/image-lightbox';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -44,31 +44,29 @@ export default function ProfilePage() {
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
   
-  // Use React state to manage user data to see updates immediately
   const [user, setUser] = React.useState(() => mockUsers.find((u) => u.username === username));
-  const currentUser = mockUsers[0];
-  const isCurrentUserProfile = user?.id === currentUser.id;
+  const [currentUser, setCurrentUser] = React.useState(() => mockUsers.find(u => u.id === 'user-1')); // Assuming user-1 is current
+  const isCurrentUserProfile = user?.id === currentUser?.id;
 
-  // State for relationship management
   const [isFollowing, setIsFollowing] = React.useState(() => mockFriends.some(f => f.id === user?.id));
   const [followersCount, setFollowersCount] = React.useState(user?.followers || 0);
+  const [isSubscribed, setIsSubscribed] = React.useState(() => currentUser?.subscriptions?.includes(user?.id ?? '') ?? false);
 
   React.useEffect(() => {
-    // This effect can help if we navigate between profiles, to reset the state
     const foundUser = mockUsers.find((u) => u.username === username);
     setUser(foundUser);
-    if (foundUser) {
+    if (foundUser && currentUser) {
       setFollowersCount(foundUser.followers);
       setIsFollowing(mockFriends.some(f => f.id === foundUser.id));
+      setIsSubscribed(currentUser.subscriptions?.includes(foundUser.id) ?? false);
     }
-  }, [username]);
+  }, [username, currentUser]);
 
 
-  if (!user) {
+  if (!user || !currentUser) {
     notFound();
   }
   
-  // Mock data for followers/following lists
   const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, user.followers);
   const userFollowing = mockFriends.filter(u => u.id !== user.id).slice(0, user.following);
 
@@ -76,14 +74,12 @@ export default function ProfilePage() {
   const handleFollowToggle = () => {
     if (isCurrentUserProfile) return;
     if (isFollowing) {
-        // Unfollow logic
         const friendIndex = mockFriends.findIndex(f => f.id === user.id);
         if(friendIndex > -1) mockFriends.splice(friendIndex, 1);
         setIsFollowing(false);
         setFollowersCount(prev => prev - 1);
         toast({ title: `Unfollowed ${user.name}` });
     } else {
-        // Follow logic
         mockFriends.push(user);
         setIsFollowing(true);
         setFollowersCount(prev => prev + 1);
@@ -93,7 +89,7 @@ export default function ProfilePage() {
 
   const handleMessage = () => {
     if (isCurrentUserProfile) return;
-    const conversation = mockConversations.find(c => c.participant.id === user.id);
+    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
     if (conversation) {
       router.push(`/messages?conversationId=${conversation.id}`);
     } else {
@@ -102,6 +98,36 @@ export default function ProfilePage() {
             title: 'No conversation found',
             description: 'Start a conversation from the messages page.',
         });
+    }
+  };
+  
+  const handleSubscribe = () => {
+    if (isCurrentUserProfile || !user.creatorBalance) return;
+    if (isSubscribed) {
+        // Cancel subscription logic
+        setIsSubscribed(false);
+        setCurrentUser(prev => ({...prev!, subscriptions: prev?.subscriptions?.filter(id => id !== user.id)}));
+        toast({ title: `Subscription to ${user.name} cancelled.` });
+    } else {
+        // Subscribe logic
+        if (currentUser.diamonds >= 10) {
+            setCurrentUser(prev => ({
+                ...prev!, 
+                diamonds: prev!.diamonds - 10,
+                subscriptions: [...(prev?.subscriptions || []), user.id]
+            }));
+            // In a real app, this would be a backend transaction
+            user.creatorBalance.diamonds += 8;
+            setIsSubscribed(true);
+            toast({ title: `Subscribed to ${user.name} for 10 💎!` });
+        } else {
+            toast({ 
+                variant: 'destructive',
+                title: 'Insufficient Diamonds',
+                description: 'You need at least 10 💎 to subscribe.',
+                action: <Link href="/buy-currency"><Button variant="secondary">Buy</Button></Link>
+            });
+        }
     }
   };
   
@@ -135,7 +161,6 @@ export default function ProfilePage() {
   const closeLightbox = () => setIsLightboxOpen(false);
   
   const handleHighlightClick = (highlight: StoryHighlight) => {
-    // This is a simulation. A real app would need a more robust way to find/construct the story.
     const storyId = `story-highlight-${highlight.id}`;
     const story: Story = {
       id: storyId,
@@ -143,21 +168,15 @@ export default function ProfilePage() {
       pages: highlight.pages,
       createdAt: "Highlights"
     }
-
-    // Add to mock data if it doesn't exist, to make it viewable
     if (!mockStories.find(s => s.id === storyId)) {
         mockStories.unshift(story);
     }
-    
     router.push(`/stories/${user.username}?storyId=${storyId}`);
   };
 
   const handleProfileUpdate = (updatedData: Partial<User>) => {
-    if (!user) return;
-  
     const hasAvatarChanged = updatedData.avatar && updatedData.avatar.imageUrl !== user.avatar.imageUrl;
     const hasCoverChanged = updatedData.coverPhoto && updatedData.coverPhoto.imageUrl !== user.coverPhoto.imageUrl;
-
     const updatedUser = { ...user, ...updatedData };
     setUser(updatedUser);
     
@@ -196,6 +215,8 @@ export default function ProfilePage() {
       mockPosts.unshift(newPost);
     }
   };
+  
+  const isEligibleForSubscription = user.followers > 50000;
 
   return (
     <>
@@ -207,10 +228,8 @@ export default function ProfilePage() {
       />
       <div className="bg-background">
         <div className="container mx-auto max-w-4xl py-4 sm:py-6">
-          {/* Profile Header */}
           <Card className="overflow-hidden rounded-lg border shadow-sm">
             <CardContent className="p-0">
-              {/* Cover Photo */}
               <div className="relative group h-48 w-full sm:h-60 block">
                 <Image 
                   src={user.coverPhoto.imageUrl}
@@ -233,7 +252,6 @@ export default function ProfilePage() {
               </div>
               
               <div className="relative flex flex-col items-center p-4 pt-0">
-                {/* Avatar */}
                 <div className="absolute -top-16 group">
                    <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
                    {isCurrentUserProfile && (
@@ -245,7 +263,6 @@ export default function ProfilePage() {
                    )}
                 </div>
 
-                {/* Name, Bio, and Actions */}
                 <div className="mt-16 w-full text-center">
                     <h1 className="font-headline text-2xl font-bold md:text-3xl">{user.name}</h1>
                     {user.pronouns && (
@@ -266,7 +283,6 @@ export default function ProfilePage() {
                     <p className="mx-auto mt-2 max-w-prose text-sm text-muted-foreground">{user.bio}</p>
                 </div>
 
-                {/* Actions */}
                 <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
                   {isCurrentUserProfile ? (
                     <>
@@ -289,6 +305,9 @@ export default function ProfilePage() {
                           {isFollowing ? <UserCheck className="mr-2 h-5 w-5" /> : <UserPlus className="mr-2 h-5 w-5" />}
                           {isFollowing ? 'Following' : 'Follow'}
                       </Button>
+                      {isEligibleForSubscription && (
+                          <SubscriptionButton isSubscribed={isSubscribed} onSubscribe={handleSubscribe} creatorName={user.name} currentUserDiamonds={currentUser.diamonds} />
+                      )}
                       <Button size="lg" variant="secondary" className="flex-1" onClick={handleMessage}>
                           <MessageCircle className="mr-2 h-5 w-5" /> Message
                       </Button>
@@ -330,7 +349,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Tabs */}
           <Tabs defaultValue="posts" className="w-full pt-4">
             <TabsList className="flex w-full justify-around rounded-none border-b bg-transparent p-0">
               <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Posts</TabsTrigger>
@@ -408,9 +426,7 @@ export default function ProfilePage() {
                  <div className="grid grid-cols-3 gap-1">
                   {imagePosts.flatMap((post, postIndex) => 
                     post.images?.map((image, imageIndex) => {
-                      // Get all image URLs from all image posts for the lightbox
                       const allImageUrls = imagePosts.flatMap(p => p.images?.map(i => i.imageUrl) || []);
-                      // Calculate the correct start index for the lightbox
                       const currentImageGlobalIndex = imagePosts.slice(0, postIndex).reduce((acc, p) => acc + (p.images?.length || 0), 0) + imageIndex;
                       
                       return (
@@ -466,6 +482,50 @@ function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHi
     </div>
   )
 }
+
+function SubscriptionButton({ isSubscribed, onSubscribe, creatorName, currentUserDiamonds }: { isSubscribed: boolean; onSubscribe: () => void; creatorName: string; currentUserDiamonds: number }) {
+  const [open, setOpen] = React.useState(false);
+
+  const handleConfirm = () => {
+    onSubscribe();
+    setOpen(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="lg" variant={isSubscribed ? 'secondary' : 'default'} className="flex-1 bg-purple-500 hover:bg-purple-600 text-white">
+          <Diamond className="mr-2 h-5 w-5" />
+          {isSubscribed ? 'Subscribed' : 'Subscribe'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{isSubscribed ? 'Cancel Subscription' : 'Confirm Subscription'}</DialogTitle>
+          <DialogDescription>
+            {isSubscribed ? (
+              `Are you sure you want to cancel your monthly subscription to ${creatorName}?`
+            ) : (
+              `You are about to subscribe to ${creatorName} for 10 💎 per month. This amount will be deducted from your balance monthly. You can cancel at any time.`
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        {!isSubscribed && (
+          <div className="text-sm text-muted-foreground">
+            Your current balance: <span className="font-bold">{currentUserDiamonds} 💎</span>
+          </div>
+        )}
+        <DialogFooter>
+          <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
+          <Button onClick={handleConfirm} variant={isSubscribed ? 'destructive' : 'default'}>
+            {isSubscribed ? 'Unsubscribe' : 'Confirm & Pay 10 💎'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
     const isMobile = useIsMobile();
@@ -562,7 +622,6 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
   return (
     <ScrollArea className="flex-1">
         <form onSubmit={handleSubmit} className="space-y-4 p-4">
-          {/* Image Previews */}
           <div className="space-y-4">
             <div>
               <Label>Cover Photo</Label>

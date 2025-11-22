@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -25,6 +26,7 @@ import {
   Sparkles,
   MapPin,
   UserPlus,
+  Unlock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -95,7 +97,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [poll, setPoll] = React.useState<Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null>(null);
   const [background, setBackground] = React.useState<string>('bg-white');
   const [isBackgroundSelectorOpen, setIsBackgroundSelectorOpen] = React.useState(false);
+  const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
 
+  const isEligibleForLock = user.followers > 10000;
   const isTextOnlyPost = imagePreviews.length === 0 && !poll;
   const hasBackground = isTextOnlyPost && background !== 'bg-white';
 
@@ -167,6 +171,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
     setPoll(null);
     setIsSafe(null);
     setBackground('bg-white');
+    setUnlockPrice(null);
   }
 
   const handleSaveDraft = () => {
@@ -181,7 +186,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !poll) return;
+    if (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !feeling && !poll) return;
      if (isSafe === false) {
       toast({
         variant: 'destructive',
@@ -193,6 +198,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
 
     let title = 'Post created!';
     let description = `Your post is now live for: ${audience.label}`;
+    
+    if (unlockPrice) {
+        title = "Locked post created!";
+        description = `Your post is now live and can be unlocked for ${unlockPrice} 🪙.`;
+    }
 
     if (scheduledAt) {
       title = 'Post scheduled!';
@@ -230,23 +240,31 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
           <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-7 rounded-full text-xs -ml-1">
-                {React.createElement(audience.icon, { className: "h-3 w-3 mr-1"})}
-                {audience.label}
-                <ChevronDown className="h-3 w-3 ml-1" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56">
-              {audienceOptions.map((option) => (
-              <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
-                <option.icon className="mr-2 h-4 w-4" />
-                <span>{option.label}</span>
-              </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 rounded-full text-xs -ml-1">
+                    {React.createElement(audience.icon, { className: "h-3 w-3 mr-1"})}
+                    {audience.label}
+                    <ChevronDown className="h-3 w-3 ml-1" />
+                </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56">
+                {audienceOptions.map((option) => (
+                <DropdownMenuItem key={option.value} onClick={() => setAudience(option)}>
+                    <option.icon className="mr-2 h-4 w-4" />
+                    <span>{option.label}</span>
+                </DropdownMenuItem>
+                ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {unlockPrice && (
+                <Badge variant="secondary" className="gap-1">
+                    <Lock className="h-3 w-3"/>
+                    {unlockPrice} 🪙
+                </Badge>
+            )}
+          </div>
         </div>
       </div>
       
@@ -334,6 +352,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                     <IconButton icon={Palette} tooltip="Background"/>
                 </BackgroundSelectorButton>
               )}
+              {isEligibleForLock && (
+                <LockPostButton onSetPrice={setUnlockPrice}><IconButton icon={Lock} tooltip="Lock Post"/></LockPostButton>
+              )}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
               <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
@@ -364,6 +385,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
                 <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
                     <IconButton icon={Palette} tooltip="Background" />
                 </BackgroundSelectorButton>
+              )}
+              {isEligibleForLock && (
+                <LockPostButton onSetPrice={setUnlockPrice}><IconButton icon={Lock} tooltip="Lock Post"/></LockPostButton>
               )}
               <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
               <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
@@ -789,6 +813,47 @@ function BackgroundSelectorButton({ children, onSelect, current, isOpen, onOpenC
   )
 }
 
+function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number | null) => void; children: React.ReactNode }) {
+    const [price, setPrice] = React.useState('');
+    
+    const handleSave = () => {
+        const priceNum = parseInt(price, 10);
+        if (!isNaN(priceNum) && priceNum > 0) {
+            onSetPrice(Math.min(priceNum, 200)); // Cap at 200
+        }
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Lock Post</DialogTitle>
+                    <p className="text-sm text-muted-foreground pt-2">Set an unlock price in Gold 🪙. Viewers will have to pay this amount to see your post. Max 200 🪙.</p>
+                </DialogHeader>
+                <div className="flex items-center gap-2">
+                    <Input
+                        type="number"
+                        placeholder="Unlock price (1-200)"
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        min="1"
+                        max="200"
+                    />
+                    <span className="text-xl">🪙</span>
+                </div>
+                <DialogFooter className="gap-2 sm:gap-0">
+                    <Button variant="outline" onClick={() => onSetPrice(null)}>
+                       <Unlock className="mr-2 h-4 w-4"/> Remove Lock
+                    </Button>
+                    <DialogClose asChild>
+                        <Button onClick={handleSave} disabled={!price}>Set Price</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, tooltip: string} & React.ComponentProps<typeof Button>) {
   return (

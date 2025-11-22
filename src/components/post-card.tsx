@@ -5,8 +5,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin } from 'lucide-react';
-import type { Post, Poll, LinkPreview, ImagePlaceholder } from '@/lib/data';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock } from 'lucide-react';
+import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { UserAvatar } from './user-avatar';
@@ -25,10 +25,11 @@ import { ImageLightbox } from './image-lightbox';
 import { ShareDialog } from './share-dialog';
 import { LikesDialog } from './likes-dialog';
 import { CommentsSheet } from './comments-sheet';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
+import { mockUsers } from '@/lib/data';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
-// A simple utility to parse and render content with links
 const renderContent = (content: string, isExpanded: boolean) => {
     const isLongPost = content.length > CONTENT_LENGTH_THRESHOLD;
     const textToRender = isExpanded || !isLongPost
@@ -66,7 +67,12 @@ export function PostCard({ post }: { post: Post }) {
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = React.useState(false);
 
+  const [isUnlocked, setIsUnlocked] = React.useState(false);
+  const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
+  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const { toast } = useToast();
 
+  const isLocked = post.unlockPrice && !isUnlocked;
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
@@ -80,6 +86,32 @@ export function PostCard({ post }: { post: Post }) {
     }
     setIsLiked(!isLiked);
   }
+
+  const handleUnlock = () => {
+    if (!post.unlockPrice) return;
+
+    if (currentUser.gold >= post.unlockPrice) {
+      const newBalance = currentUser.gold - post.unlockPrice;
+      // In a real app, this would be a backend call
+      setCurrentUser({ ...currentUser, gold: newBalance });
+      post.author.creatorBalance = {
+        ...post.author.creatorBalance,
+        gold: (post.author.creatorBalance?.gold || 0) + (post.unlockPrice * 0.8),
+      };
+
+      setIsUnlocked(true);
+      setShowUnlockDialog(false);
+      toast({ title: 'Post Unlocked!', description: `${post.unlockPrice} 🪙 has been deducted from your balance.` });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Insufficient Gold',
+        description: `You need ${post.unlockPrice} 🪙 to unlock this post.`,
+        action: <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link>
+      });
+      setShowUnlockDialog(false);
+    }
+  };
 
   const openLightbox = (images: ImagePlaceholder[], startIndex: number) => {
     setLightboxImages(images.map(img => img.imageUrl));
@@ -105,8 +137,25 @@ export function PostCard({ post }: { post: Post }) {
         post={post}
         postUrl={postUrl}
       />
+       <Dialog open={showUnlockDialog} onOpenChange={setShowUnlockDialog}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Unlock This Post</DialogTitle>
+                    <DialogDescription>
+                        This post is locked. To view the content, you need to unlock it for <strong>{post.unlockPrice} 🪙</strong>.
+                        This amount will be deducted from your Gold balance.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="text-sm text-muted-foreground">Your current balance: <span className="font-bold">{currentUser.gold} 🪙</span></div>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => setShowUnlockDialog(false)}>Cancel</Button>
+                    <Button onClick={handleUnlock}>Confirm & Unlock</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
        <Card className={cn(
-        "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border",
+        "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border relative",
         hasBackground && 'border-0 bg-transparent shadow-none',
         postType !== 'standard' && 'bg-transparent border-0 sm:border-0 sm:bg-card sm:border sm:rounded-xl',
       )}>
@@ -291,6 +340,17 @@ export function PostCard({ post }: { post: Post }) {
 
             <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
           </>
+        )}
+        {isLocked && (
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center text-center p-8">
+                <Lock className="h-16 w-16 text-muted-foreground mb-4"/>
+                <h3 className="text-xl font-bold">This post is locked</h3>
+                <p className="text-muted-foreground">Unlock this post to view its content.</p>
+                <Button className="mt-6" onClick={() => setShowUnlockDialog(true)}>
+                    <Unlock className="mr-2 h-4 w-4"/>
+                    Unlock for {post.unlockPrice} 🪙
+                </Button>
+            </div>
         )}
       </Card>
     </>

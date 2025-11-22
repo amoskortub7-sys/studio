@@ -27,6 +27,8 @@ export type User = {
   highlights?: StoryHighlight[];
   gold: number;
   diamonds: number;
+  subscriptions?: string[]; // Array of creator IDs
+  creatorBalance?: { gold: number; diamonds: number; };
 };
 
 export type Transaction = {
@@ -134,6 +136,7 @@ export type Post = {
   shares: number;
   createdAt: string;
   isPinned?: boolean;
+  unlockPrice?: number; // In Gold
 };
 
 export type MessageReaction = {
@@ -243,7 +246,7 @@ export let mockUsers: User[] = [
     homeTown: 'San Francisco, CA',
     website: 'https://unsplash.com',
     relationshipStatus: 'In a relationship',
-    followers: 1200,
+    followers: 12000,
     following: 340,
     highlights: [
         { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
@@ -251,6 +254,8 @@ export let mockUsers: User[] = [
     ],
     gold: 5250,
     diamonds: 120,
+    subscriptions: ['user-4'],
+    creatorBalance: { gold: 500, diamonds: 20 },
   },
   {
     id: 'user-2',
@@ -270,7 +275,7 @@ export let mockUsers: User[] = [
     followers: 5800,
     following: 120,
     gold: 200,
-    diamonds: 10,
+    diamonds: 5,
   },
   {
     id: 'user-3',
@@ -286,7 +291,7 @@ export let mockUsers: User[] = [
     education: 'The Culinary Institute of America',
     homeTown: 'New York, NY',
     relationshipStatus: 'Married',
-    followers: 18000,
+    followers: 65000,
     following: 6100,
     highlights: [
         { id: 'h3', title: 'Food', cover: getImage('post2'), pages: [] },
@@ -294,6 +299,7 @@ export let mockUsers: User[] = [
     ],
     gold: 15000,
     diamonds: 300,
+    creatorBalance: { gold: 1200, diamonds: 8 },
   },
   {
     id: 'user-4',
@@ -309,10 +315,11 @@ export let mockUsers: User[] = [
     education: 'Rhode Island School of Design',
     homeTown: 'Kyoto, Japan',
     relationshipStatus: 'Single',
-    followers: 25000,
+    followers: 52000,
     following: 50,
     gold: 800,
     diamonds: 50,
+    creatorBalance: { gold: 2000, diamonds: 0 },
   },
   {
     id: 'user-5',
@@ -506,6 +513,18 @@ export let mockPosts: Post[] = [
     postType: 'standard',
   },
   {
+    id: 'post-locked-1',
+    author: mockUsers[0],
+    content: 'Here is my secret recipe for the best pizza dough. It took me years to perfect! Only for my true supporters.',
+    images: [getImage('story3-1')],
+    unlockPrice: 50,
+    likedBy: [],
+    comments: [],
+    shares: 2,
+    createdAt: '1h ago',
+    postType: 'standard',
+  },
+  {
     id: 'post-1',
     author: mockUsers[1],
     content: 'Just shipped a new feature for our app! It feels great to see hard work pay off. #coding #developerlife',
@@ -652,10 +671,10 @@ export const mockDownloadedSongIds: string[] = [allMockSongs[5].id, allMockSongs
 export const mockSuggestions: User[] = [mockUsers[4]]; // Leo Garcia
 
 // People who follow Alex
-export const mockFollowers: User[] = [mockUsers[2], mockUsers[3]]; // Chris Lee, Mia Wong
+export const mockFollowers: User[] = [mockUsers[2]]; // Chris Lee
 
 // People Alex is friends with (mutuals)
-export const mockFriends: User[] = [mockUsers[1]]; // Jane Smith
+export let mockFriends: User[] = [mockUsers[1], mockUsers[3]]; // Jane Smith, Mia Wong
 
 
 // --- Creator Analytics Mock Data ---
