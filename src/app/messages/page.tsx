@@ -292,7 +292,11 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
   const participant = getParticipant(convo);
   const isGroup = convo.type === 'group';
   
-  const name = isGroup ? convo.name : participant?.name;
+  const getDisplayName = (user: User) => {
+    return convo.nicknames?.[user.id] || user.name;
+  };
+
+  const name = isGroup ? convo.name : (participant ? getDisplayName(participant) : '');
   const avatarUser = isGroup ? undefined : participant;
   const avatarImage = isGroup ? convo.avatar : participant?.avatar;
 
@@ -303,7 +307,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     let prefix = '';
     
     if (isGroup && message.sender.id !== mockUsers[0].id) {
-      prefix = `${message.sender.name.split(' ')[0]}: `;
+      prefix = `${getDisplayName(message.sender).split(' ')[0]}: `;
     }
 
     if (message.image) {
@@ -407,6 +411,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const recordingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
     const [recordingDuration, setRecordingDuration] = React.useState(0);
     const { toast } = useToast();
+    
+    // State for @mentions
+    const [showMentionPopover, setShowMentionPopover] = React.useState(false);
+    const [mentionQuery, setMentionQuery] = React.useState('');
+    const mentionTriggerIndex = React.useRef<number | null>(null);
 
     // In-chat search state
     const [chatSearchQuery, setChatSearchQuery] = React.useState('');
@@ -418,6 +427,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const isGroup = conversation.type === 'group';
     const isAdmin = conversation.adminIds?.includes(currentUser.id) ?? false;
     const pinnedMessage = conversation.pinnedMessageId ? messages.find(m => m.id === conversation.pinnedMessageId) : null;
+    
+    const getDisplayName = (user: User) => {
+      return conversation.nicknames?.[user.id] || user.name;
+    };
+
 
     React.useEffect(() => {
         setMessages(conversation.messages);
@@ -513,6 +527,40 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
       setRecordingDuration(0);
     };
 
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const text = e.target.value;
+        setNewMessage(text);
+
+        const cursorPosition = e.target.selectionStart;
+        if (cursorPosition === null) return;
+        
+        const textBeforeCursor = text.substring(0, cursorPosition);
+        const atIndex = textBeforeCursor.lastIndexOf('@');
+        const spaceAfterAt = textBeforeCursor.indexOf(' ', atIndex);
+
+        if (atIndex > -1 && (spaceAfterAt === -1 || spaceAfterAt < atIndex)) {
+            const query = textBeforeCursor.substring(atIndex + 1);
+            setMentionQuery(query);
+            mentionTriggerIndex.current = atIndex;
+            setShowMentionPopover(true);
+        } else {
+            setShowMentionPopover(false);
+        }
+    };
+    
+    const handleMentionSelect = (user: User) => {
+        const text = newMessage;
+        const atIndex = mentionTriggerIndex.current;
+        if (atIndex === null) return;
+
+        const textBefore = text.substring(0, atIndex);
+        const textAfter = text.substring(atIndex + mentionQuery.length + 1);
+        
+        const newText = `${textBefore}@${user.username} ${textAfter}`;
+        setNewMessage(newText);
+        setShowMentionPopover(false);
+    };
+
 
     React.useEffect(() => {
         if (scrollAreaRef.current) {
@@ -605,18 +653,36 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         
         const showAvatar = isLastInGroup && !isOwn;
         
-        const contentWithHighlight = chatSearchQuery && isSearching && msg.content ? 
-            msg.content.split(new RegExp(`(${chatSearchQuery})`, 'gi')).map((part, i) => 
-                part.toLowerCase() === chatSearchQuery.toLowerCase() ? 
-                <mark key={i} className="bg-yellow-300/50 rounded-sm" ref={el => el && searchResultsRef.current.push(el)}>{part}</mark> : part
-            ) : msg.content;
+        const renderContent = (content: string) => {
+            const regex = /(@[\w_]+)/g;
+            const parts = content.split(regex);
+            
+            return parts.map((part, i) => {
+                if (part.match(regex)) {
+                    const username = part.substring(1);
+                    return (
+                        <Link key={i} href={`/profile/${username}`} className="font-semibold text-primary hover:underline">
+                            {part}
+                        </Link>
+                    )
+                }
+                if (chatSearchQuery && isSearching) {
+                    const searchRegex = new RegExp(`(${chatSearchQuery})`, 'gi');
+                    return part.split(searchRegex).map((subPart, j) => 
+                        subPart.toLowerCase() === chatSearchQuery.toLowerCase() ? 
+                        <mark key={j} className="bg-yellow-300/50 rounded-sm" ref={el => el && searchResultsRef.current.push(el)}>{subPart}</mark> : subPart
+                    );
+                }
+                return part;
+            });
+        };
         
         return (
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
                 {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className={cn("w-8", !isOwn && 'group-hover:w-8')} /> }
                 <div className="flex flex-col gap-1" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
                      {isGroup && isFirstInGroup && !isOwn && (
-                        <p className="text-xs text-muted-foreground ml-2">{msg.sender.name}</p>
+                        <p className="text-xs text-muted-foreground ml-2">{getDisplayName(msg.sender)}</p>
                     )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -636,7 +702,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                     className="rounded-lg object-cover w-full max-w-[300px]"
                                 />
                             ) : (
-                                <p className="break-words">{contentWithHighlight}</p>
+                                <p className="break-words">{renderContent(msg.content)}</p>
                             )}
                          </div>
                       </DropdownMenuTrigger>
@@ -720,7 +786,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 <ArrowLeft />
             </Button>
         )}
-        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} onUpdateConversation={onUpdateConversation} />
+        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} onUpdateConversation={onUpdateConversation} getDisplayName={getDisplayName} />
         <div className="ml-auto flex items-center gap-2">
             {!isGroup && participant && (
                 <>
@@ -765,7 +831,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </ThemeSelector>
                     <DropdownMenuSeparator/>
                     {isGroup && isAdmin && (
-                        <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser}>
+                        <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Manage Group</DropdownMenuItem>
                         </GroupMembersDialog>
                     )}
@@ -783,7 +849,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <div className="p-2 px-4 border-b bg-background/80 backdrop-blur-sm flex items-center gap-2 text-sm">
                 <Pin className="h-4 w-4 shrink-0 text-muted-foreground"/>
                 <p className="flex-1 text-muted-foreground truncate">
-                    <span className="font-semibold text-foreground">{pinnedMessage.sender.name.split(' ')[0]}:</span> {pinnedMessage.content}
+                    <span className="font-semibold text-foreground">{getDisplayName(pinnedMessage.sender)}:</span> {pinnedMessage.content}
                 </p>
                 <button onClick={() => handlePinMessage(null)} className="shrink-0"><X className="h-4 w-4 text-muted-foreground"/></button>
             </div>
@@ -810,6 +876,18 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         </div>
       )}
       <footer className="border-t p-2 sm:p-4 bg-background/80 backdrop-blur-sm">
+        <Popover open={showMentionPopover} onOpenChange={setShowMentionPopover}>
+            <PopoverTrigger asChild>
+                <div />
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-0" side="top" align="start">
+                <MentionPopover 
+                    query={mentionQuery}
+                    onSelect={handleMentionSelect}
+                    participants={conversation.participants}
+                />
+            </PopoverContent>
+        </Popover>
         {isRecording ? (
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
@@ -852,7 +930,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
               placeholder="Type a message..." 
               className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
               value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
+              onChange={handleInputChange}
             />
             {newMessage ? (
               <Button type="submit" size="icon" className="rounded-full shrink-0">
@@ -870,12 +948,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-function ChatHeader({ conversation, participant, currentUser, onUpdateConversation }: { conversation: Conversation; participant: User | undefined; currentUser: User; onUpdateConversation: (c: Conversation) => void; }) {
+function ChatHeader({ conversation, participant, currentUser, onUpdateConversation, getDisplayName }: { conversation: Conversation; participant: User | undefined; currentUser: User; onUpdateConversation: (c: Conversation) => void; getDisplayName: (user: User) => string;}) {
     const isGroup = conversation.type === 'group';
     
     if (isGroup) {
         return (
-            <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser}>
+            <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
                 <button className="flex items-center gap-3 text-left">
                      {conversation.avatar ? (
                          <Image src={conversation.avatar.imageUrl} alt={conversation.name || 'Group'} width={40} height={40} className="rounded-full h-10 w-10 object-cover" />
@@ -896,7 +974,7 @@ function ChatHeader({ conversation, participant, currentUser, onUpdateConversati
             <Link href={`/profile/${participant.username}`} className="flex items-center gap-3">
                 <UserAvatar user={participant} isOnline={participant.isOnline} />
                 <div className="flex-1">
-                    <p className="font-semibold">{participant.name}</p>
+                    <p className="font-semibold">{getDisplayName(participant)}</p>
                     <p className="text-xs text-muted-foreground">{participant.isOnline ? 'Online' : formatDistanceToNow(new Date().setHours(new Date().getHours() - 3), { addSuffix: true })}</p>
                 </div>
             </Link>
@@ -906,13 +984,15 @@ function ChatHeader({ conversation, participant, currentUser, onUpdateConversati
     return null;
 }
 
-function GroupMembersDialog({ conversation, children, onUpdateConversation, currentUser }: { conversation: Conversation, children: React.ReactNode, onUpdateConversation: (c: Conversation) => void; currentUser: User; }) {
+function GroupMembersDialog({ conversation, children, onUpdateConversation, currentUser, getDisplayName }: { conversation: Conversation, children: React.ReactNode, onUpdateConversation: (c: Conversation) => void; currentUser: User; getDisplayName: (user: User) => string; }) {
     const [name, setName] = React.useState(conversation.name || '');
     const [isEditingName, setIsEditingName] = React.useState(false);
     const [avatar, setAvatar] = React.useState<File | null>(null);
     const [avatarPreview, setAvatarPreview] = React.useState(conversation.avatar?.imageUrl);
     const avatarInputRef = React.useRef<HTMLInputElement>(null);
     const [isAddMemberOpen, setIsAddMemberOpen] = React.useState(false);
+    const [editingNicknameFor, setEditingNicknameFor] = React.useState<User | null>(null);
+    const [nickname, setNickname] = React.useState('');
 
     const { toast } = useToast();
     const isAdmin = conversation.adminIds?.includes(currentUser.id) ?? false;
@@ -955,7 +1035,28 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
         toast({ title: `${newMembers.length} member(s) added.`});
     };
 
+    const openNicknameEditor = (user: User) => {
+        setEditingNicknameFor(user);
+        setNickname(conversation.nicknames?.[user.id] || '');
+    };
+    
+    const handleSaveNickname = () => {
+        if (!editingNicknameFor) return;
+
+        const newNicknames = { ...(conversation.nicknames || {}) };
+        if (nickname.trim()) {
+            newNicknames[editingNicknameFor.id] = nickname.trim();
+        } else {
+            delete newNicknames[editingNicknameFor.id];
+        }
+
+        onUpdateConversation({ ...conversation, nicknames: newNicknames });
+        toast({ title: "Nickname updated!" });
+        setEditingNicknameFor(null);
+    };
+
     return (
+        <>
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="max-w-md">
@@ -1004,28 +1105,32 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
                         )}
                         {conversation.participants.map(user => {
                             const userIsAdmin = conversation.adminIds?.includes(user.id);
+                            const userNickname = getDisplayName(user);
                             return (
                                 <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent group">
                                     <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
                                     <div className="text-left flex-1">
                                         <Link href={`/profile/${user.username}`} className="font-semibold hover:underline flex items-center gap-2">
-                                            {user.name}
+                                            {userNickname}
                                             {userIsAdmin && <Crown className="w-4 h-4 text-amber-500"/>}
                                         </Link>
-                                        <p className="text-sm text-gray-400">@{user.username}</p>
+                                        {userNickname !== user.name && (
+                                            <p className="text-xs text-muted-foreground">{user.name}</p>
+                                        )}
                                     </div>
-                                    {isAdmin && user.id !== currentUser.id && (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreVertical className="w-4 h-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreVertical className="w-4 h-4" /></Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <DropdownMenuItem onSelect={() => openNicknameEditor(user)}>Set Nickname</DropdownMenuItem>
+                                            {isAdmin && user.id !== currentUser.id && (
                                                 <DropdownMenuItem onClick={() => handleRemoveMember(user.id)} className="text-destructive">
                                                     <UserMinus className="mr-2 h-4 w-4"/>Remove from Group
                                                 </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    )}
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
                             );
                         })}
@@ -1033,6 +1138,24 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
                 </ScrollArea>
             </DialogContent>
         </Dialog>
+        <Dialog open={!!editingNicknameFor} onOpenChange={(open) => !open && setEditingNicknameFor(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Set Nickname for {editingNicknameFor?.name}</DialogTitle>
+                </DialogHeader>
+                <Input 
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder={editingNicknameFor?.name}
+                    autoFocus
+                />
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => setEditingNicknameFor(null)}>Cancel</Button>
+                    <Button onClick={handleSaveNickname}>Save</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        </>
     )
 }
 
@@ -1067,6 +1190,42 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
             <Button onClick={() => onAddMembers(selectedUsers)} disabled={selectedUsers.length === 0}>Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Members</Button>
         </div>
     );
+}
+
+function MentionPopover({ query, onSelect, participants }: { query: string, onSelect: (user: User) => void, participants: User[] }) {
+  const filteredUsers = participants.filter(
+    (user) =>
+      user.name.toLowerCase().includes(query.toLowerCase()) ||
+      user.username.toLowerCase().includes(query.toLowerCase())
+  );
+  
+  if (filteredUsers.length === 0) {
+    return (
+      <div className="p-4 text-sm text-center text-muted-foreground">
+        No matching members
+      </div>
+    );
+  }
+
+  return (
+     <ScrollArea className="h-auto max-h-60">
+        <div className="flex flex-col gap-1 p-1">
+            {filteredUsers.map(user => (
+                <button
+                    key={user.id}
+                    className="flex items-center gap-3 p-2 rounded-md hover:bg-accent text-left w-full"
+                    onClick={() => onSelect(user)}
+                >
+                    <UserAvatar user={user} className="h-8 w-8" />
+                    <div className="flex-1">
+                        <p className="font-semibold text-sm">{user.name}</p>
+                        <p className="text-xs text-muted-foreground">@{user.username}</p>
+                    </div>
+                </button>
+            ))}
+        </div>
+    </ScrollArea>
+  );
 }
 
 
