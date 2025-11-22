@@ -47,7 +47,7 @@ const generateAnalytics = (post: Post) => ({
     { name: 'Hashtags', value: 7 },
   ],
   videoRetention: Array.from({ length: 10 }, (_, i) => ({
-    second: i * (post.video?.length || 10 / 10),
+    second: i * ((post.video?.length || 10) / 10),
     retention: 100 - (i * (Math.random() * 5 + 5)),
   })),
   pollResults: post.poll?.options.map(opt => ({
@@ -199,11 +199,11 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
                         </div>
                          <div>
                             <h3 className="font-semibold text-sm mb-2">Gender</h3>
-                             <ChartContainer config={genderChartConfig} className="h-[auto]">
+                             <ChartContainer config={genderChartConfig} className="h-auto">
                                 <BarChart data={analyticsData.demographics.gender} layout="vertical" barCategoryGap={0} className="h-[20px]">
                                     {Object.keys(genderChartConfig).map((key) => <Bar key={key} dataKey={key} stackId="a" fill={`var(--color-${key})`} />)}
                                 </BarChart>
-                                <ChartLegend content={<ChartLegendContent nameKey="name" />} />
+                                <ChartLegend content={<ChartLegendContent />} />
                             </ChartContainer>
                         </div>
                     </CardContent>
