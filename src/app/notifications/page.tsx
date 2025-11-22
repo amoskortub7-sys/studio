@@ -88,18 +88,21 @@ function NotificationGroup({ title, notifications }: { title: string; notificati
 function NotificationItem({ notification }: { notification: AppNotification }) {
     let icon, text, link, secondaryContent;
 
+    const postImageUrl = (notification.type === 'like' || notification.type === 'comment' || notification.type === 'mention') ? notification.post.images?.[0]?.imageUrl : null;
+
+
     switch (notification.type) {
         case 'like':
             icon = <div className="p-2 bg-red-100 rounded-full"><Heart className="h-5 w-5 text-red-500" /></div>;
             text = <><span className="font-bold">{notification.user.name}</span> liked your post.</>;
             link = `/post/${notification.post.id}`;
-            secondaryContent = <Image src={notification.post.images?.[0]?.imageUrl || ''} alt="post preview" width={44} height={44} className="rounded-md object-cover"/>
+            secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'comment':
             icon = <div className="p-2 bg-blue-100 rounded-full"><MessageSquare className="h-5 w-5 text-blue-500" /></div>;
             text = <><span className="font-bold">{notification.user.name}</span> commented: "{notification.comment}"</>;
             link = `/post/${notification.post.id}`;
-            secondaryContent = <Image src={notification.post.images?.[0]?.imageUrl || ''} alt="post preview" width={44} height={44} className="rounded-md object-cover"/>
+            secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'follow':
             icon = <div className="p-2 bg-green-100 rounded-full"><UserPlus className="h-5 w-5 text-green-500" /></div>;
@@ -111,7 +114,7 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
             icon = <div className="p-2 bg-purple-100 rounded-full"><AtSign className="h-5 w-5 text-purple-500" /></div>;
             text = <><span className="font-bold">{notification.user.name}</span> mentioned you in a post.</>;
             link = `/post/${notification.post.id}`;
-            secondaryContent = <Image src={notification.post.images?.[0]?.imageUrl || ''} alt="post preview" width={44} height={44} className="rounded-md object-cover"/>
+            secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'new_release':
             icon = <div className="p-2 bg-yellow-100 rounded-full"><Music className="h-5 w-5 text-yellow-500" /></div>;
