@@ -51,7 +51,7 @@ import {
   MoreVertical,
   Banknote,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges, User, mockEarnings, Earning, Post } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -79,6 +79,7 @@ import { getWeek, differenceInDays, format } from 'date-fns';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreatePostForm } from '@/components/create-post-form';
+import { Badge } from '@/components/ui/badge';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement", "Earnings"];
@@ -641,10 +642,10 @@ function WeeklyChecklistCard() {
       <CardContent>
         {isLoading ? (
             <div className="space-y-3">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-5 w-3/5" />
+                <div className="h-5 w-3/4 animate-pulse rounded-md bg-muted" />
+                <div className="h-5 w-1/2 animate-pulse rounded-md bg-muted" />
+                <div className="h-5 w-2/3 animate-pulse rounded-md bg-muted" />
+                <div className="h-5 w-3/5 animate-pulse rounded-md bg-muted" />
             </div>
         ) : (
             <div className="space-y-3">
@@ -974,5 +975,3 @@ const Skeleton = ({
     />
   );
 };
-
-    

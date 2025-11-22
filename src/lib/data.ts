@@ -1068,23 +1068,8 @@ export let mockNotifications: AppNotification[] = [
 
 
 // --- Dashboard/page.tsx specific imports ---
-export const badgeIcons = {
-    'Creator I': Users2,
-    'Creator II': Crown,
-    'Creator III': Star,
-    'Collaborator': Users,
-    'Trendsetter': Zap,
-    'Engager': MessageCircle,
-    'Power Poster': Calendar,
-    'Reel Rookie': VideoIcon,
-    'Reel Pro': Video,
-    'Loyal': Heart,
-};
-
 export const guideArticles: GuideArticleContent[] = [
     {id: 'g1', icon: ReceiptText, title: 'How to Write Engaging Captions', content: '...'},
     {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
     {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
 ];
-
-    
