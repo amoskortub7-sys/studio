@@ -37,6 +37,7 @@ import {
     UserMinus,
     Edit,
     BarChart3,
+    Camera,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
@@ -65,6 +66,7 @@ import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/compone
 import { Checkbox } from '@/components/ui/checkbox';
 import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 export default function MessagesPage() {
@@ -450,8 +452,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const newMessages = [...messages, message];
         onUpdateConversation({ ...conversation, messages: newMessages });
 
-
         // Simulate typing and read receipts
+        if (!isGroup) {
+            setIsTyping(true);
+        }
+
         setTimeout(() => {
           onUpdateConversation({ ...conversation, messages: newMessages.map(m => m.id === message.id ? {...m, status: 'delivered'} : m) });
         }, 500);
@@ -830,9 +835,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                          </DropdownMenuItem>
                     </ThemeSelector>
                     <DropdownMenuSeparator/>
-                    {isGroup && isAdmin && (
+                    {isGroup && (
                         <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Manage Group</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Group Info</DropdownMenuItem>
                         </GroupMembersDialog>
                     )}
                     {!isGroup && participant && (
@@ -869,6 +874,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </div>
           </ScrollArea>
        </div>
+       {isTyping && (
+           <div className="px-4 py-2 text-sm text-muted-foreground">
+               <p className="animate-pulse">Participant is typing...</p>
+           </div>
+       )}
        {isSearching && searchResultsRef.current.length > 0 && (
         <div className="border-t p-2 text-sm flex items-center justify-center gap-2">
             <p>{searchIndex + 1} of {searchResultsRef.current.length} results</p>
@@ -1055,87 +1065,115 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
         setEditingNicknameFor(null);
     };
 
+    const mediaMessages = React.useMemo(() => {
+        return conversation.messages.filter(m => m.image);
+    }, [conversation.messages]);
+
+
     return (
         <>
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="max-w-md">
-                <DialogHeader>
-                    <div className="flex flex-col items-center gap-4">
-                        <div className="relative group">
-                            <Avatar className="w-24 h-24">
-                                {avatarPreview ? <AvatarImage src={avatarPreview} /> : <AvatarFallback><Users className="w-10 h-10" /></AvatarFallback>}
-                            </Avatar>
-                            {isAdmin && (
-                                <button onClick={() => avatarInputRef.current?.click()} className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Edit className="w-8 h-8 text-white" />
-                                </button>
-                            )}
-                             <input type="file" accept="image/*" ref={avatarInputRef} onChange={handleAvatarChange} className="hidden" />
-                        </div>
-                        {isEditingName ? (
-                            <div className="flex items-center gap-2">
-                                <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus onBlur={handleNameSave} onKeyDown={(e) => e.key === 'Enter' && handleNameSave()} />
-                                <Button size="sm" onClick={handleNameSave}>Save</Button>
+            <DialogContent className="max-w-md p-0">
+                <Tabs defaultValue="members" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 rounded-b-none">
+                        <TabsTrigger value="members">Members</TabsTrigger>
+                        <TabsTrigger value="media">Media</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="members" className="mt-0">
+                        <div className="flex flex-col items-center gap-4 p-6 pt-4">
+                            <div className="relative group">
+                                <Avatar className="w-24 h-24">
+                                    {avatarPreview ? <AvatarImage src={avatarPreview} /> : <AvatarFallback><Users className="w-10 h-10" /></AvatarFallback>}
+                                </Avatar>
+                                {isAdmin && (
+                                    <button onClick={() => avatarInputRef.current?.click()} className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <Camera className="w-8 h-8 text-white" />
+                                    </button>
+                                )}
+                                <input type="file" accept="image/*" ref={avatarInputRef} onChange={handleAvatarChange} className="hidden" />
                             </div>
-                        ) : (
-                            <DialogTitle className="flex items-center gap-2 text-2xl">
-                                {conversation.name}
-                                {isAdmin && <button onClick={() => setIsEditingName(true)}><Edit className="w-4 h-4 text-muted-foreground" /></button>}
-                            </DialogTitle>
-                        )}
-                        <p className="text-sm text-muted-foreground">{conversation.participants.length} Members</p>
-                    </div>
-                </DialogHeader>
-                <ScrollArea className="h-64 mt-4 -mx-4">
-                    <div className="flex flex-col gap-2 px-4">
-                        {isAdmin && (
-                            <Dialog open={isAddMemberOpen} onOpenChange={setIsAddMemberOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" className="w-full"><UserPlus className="mr-2 h-4 w-4"/> Add Member</Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader><DialogTitle>Add Members</DialogTitle></DialogHeader>
-                                    <AddMembersDialog currentMembers={conversation.participants} onAddMembers={(newMembers) => {
-                                        handleAddMembers(newMembers);
-                                        setIsAddMemberOpen(false);
-                                    }}/>
-                                </DialogContent>
-                            </Dialog>
-                        )}
-                        {conversation.participants.map(user => {
-                            const userIsAdmin = conversation.adminIds?.includes(user.id);
-                            const userNickname = getDisplayName(user);
-                            return (
-                                <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent group">
-                                    <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
-                                    <div className="text-left flex-1">
-                                        <Link href={`/profile/${user.username}`} className="font-semibold hover:underline flex items-center gap-2">
-                                            {userNickname}
-                                            {userIsAdmin && <Crown className="w-4 h-4 text-amber-500"/>}
-                                        </Link>
-                                        {userNickname !== user.name && (
-                                            <p className="text-xs text-muted-foreground">{user.name}</p>
-                                        )}
-                                    </div>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreVertical className="w-4 h-4" /></Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            <DropdownMenuItem onSelect={() => openNicknameEditor(user)}>Set Nickname</DropdownMenuItem>
-                                            {isAdmin && user.id !== currentUser.id && (
-                                                <DropdownMenuItem onClick={() => handleRemoveMember(user.id)} className="text-destructive">
-                                                    <UserMinus className="mr-2 h-4 w-4"/>Remove from Group
-                                                </DropdownMenuItem>
-                                            )}
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                            {isEditingName ? (
+                                <div className="flex items-center gap-2">
+                                    <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus onBlur={handleNameSave} onKeyDown={(e) => e.key === 'Enter' && handleNameSave()} />
+                                    <Button size="sm" onClick={handleNameSave}>Save</Button>
                                 </div>
-                            );
-                        })}
-                    </div>
-                </ScrollArea>
+                            ) : (
+                                <DialogTitle className="flex items-center gap-2 text-2xl">
+                                    {conversation.name}
+                                    {isAdmin && <button onClick={() => setIsEditingName(true)}><Edit className="w-4 h-4 text-muted-foreground" /></button>}
+                                </DialogTitle>
+                            )}
+                            <p className="text-sm text-muted-foreground -mt-3">{conversation.participants.length} Members</p>
+                        </div>
+                        <ScrollArea className="h-64 px-2">
+                            <div className="flex flex-col gap-2 p-2">
+                                {isAdmin && (
+                                    <Dialog open={isAddMemberOpen} onOpenChange={setIsAddMemberOpen}>
+                                        <DialogTrigger asChild>
+                                            <Button variant="outline" className="w-full"><UserPlus className="mr-2 h-4 w-4"/> Add Member</Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader><DialogTitle>Add Members</DialogTitle></DialogHeader>
+                                            <AddMembersDialog currentMembers={conversation.participants} onAddMembers={(newMembers) => {
+                                                handleAddMembers(newMembers);
+                                                setIsAddMemberOpen(false);
+                                            }}/>
+                                        </DialogContent>
+                                    </Dialog>
+                                )}
+                                {conversation.participants.map(user => {
+                                    const userIsAdmin = conversation.adminIds?.includes(user.id);
+                                    const userNickname = getDisplayName(user);
+                                    return (
+                                        <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent group">
+                                            <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
+                                            <div className="text-left flex-1">
+                                                <Link href={`/profile/${user.username}`} className="font-semibold hover:underline flex items-center gap-2">
+                                                    {userNickname}
+                                                    {userIsAdmin && <Crown className="w-4 h-4 text-amber-500"/>}
+                                                </Link>
+                                                {userNickname !== user.name && (
+                                                    <p className="text-xs text-muted-foreground">{user.name}</p>
+                                                )}
+                                            </div>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreVertical className="w-4 h-4" /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => openNicknameEditor(user)}>Set Nickname</DropdownMenuItem>
+                                                    {isAdmin && user.id !== currentUser.id && (
+                                                        <DropdownMenuItem onClick={() => handleRemoveMember(user.id)} className="text-destructive">
+                                                            <UserMinus className="mr-2 h-4 w-4"/>Remove from Group
+                                                        </DropdownMenuItem>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </ScrollArea>
+                    </TabsContent>
+                    <TabsContent value="media" className="mt-0">
+                         <ScrollArea className="h-[500px]">
+                            {mediaMessages.length > 0 ? (
+                                <div className="grid grid-cols-3 gap-1 p-2">
+                                {mediaMessages.map(msg => (
+                                    <div key={msg.id} className="relative aspect-square">
+                                        <Image src={msg.image!.imageUrl} alt="Shared media" fill className="object-cover rounded-md"/>
+                                    </div>
+                                ))}
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                                    No media shared yet.
+                                </div>
+                            )}
+                         </ScrollArea>
+                    </TabsContent>
+                </Tabs>
             </DialogContent>
         </Dialog>
         <Dialog open={!!editingNicknameFor} onOpenChange={(open) => !open && setEditingNicknameFor(null)}>
