@@ -230,6 +230,14 @@ export type Badge = {
   progress: number;
 };
 
+export type Gift = {
+  id: string;
+  name: string;
+  icon: string; // Emoji
+  price: number;
+  currency: 'gold' | 'diamond';
+}
+
 export let mockUsers: User[] = [
   {
     id: 'user-1',
@@ -246,7 +254,7 @@ export let mockUsers: User[] = [
     homeTown: 'San Francisco, CA',
     website: 'https://unsplash.com',
     relationshipStatus: 'In a relationship',
-    followers: 12000,
+    followers: 55000,
     following: 340,
     highlights: [
         { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
@@ -272,10 +280,11 @@ export let mockUsers: User[] = [
     homeTown: 'Boston, MA',
     website: 'https://github.com',
     relationshipStatus: 'Single',
-    followers: 5800,
+    followers: 12000,
     following: 120,
     gold: 200,
     diamonds: 5,
+    creatorBalance: { gold: 100, diamonds: 2 },
   },
   {
     id: 'user-3',
@@ -757,6 +766,32 @@ export const mockBadges: Badge[] = [
     { id: 'b8', title: 'Reel Rookie', description: 'Post 10 reels', icon: VideoIcon, progress: 100 },
     { id: 'b9', title: 'Reel Pro', description: 'Get 1,000,000 total reel views', icon: Video, progress: 55 },
     { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
+];
+
+export const mockGoldGifts: Gift[] = [
+    { id: 'g1', name: 'Rose', icon: '🌹', price: 2, currency: 'gold' },
+    { id: 'g2', name: 'Heart', icon: '❤️', price: 5, currency: 'gold' },
+    { id: 'g3', name: 'Thumbs Up', icon: '👍', price: 5, currency: 'gold' },
+    { id: 'g4', name: 'Sparkles', icon: '✨', price: 10, currency: 'gold' },
+    { id: 'g5', name: 'Cake', icon: '🎂', price: 25, currency: 'gold' },
+    { id: 'g6', name: 'Confetti', icon: '🎉', price: 50, currency: 'gold' },
+    { id: 'g7', name: 'Money Bag', icon: '💰', price: 100, currency: 'gold' },
+    { id: 'g8', name: 'Diamond', icon: '💎', price: 150, currency: 'gold' },
+    { id: 'g9', name: 'Crown', icon: '👑', price: 200, currency: 'gold' },
+    { id: 'g10', name: 'Rocket', icon: '🚀', price: 250, currency: 'gold' },
+    { id: 'g11', name: 'Sports Car', icon: '🏎️', price: 250, currency: 'gold' },
+    { id: 'g12', name: 'Treasure Chest', icon: '👑', price: 250, currency: 'gold' },
+];
+
+export const mockDiamondGifts: Gift[] = [
+    { id: 'd1', name: 'Unicorn', icon: '🦄', price: 2, currency: 'diamond' },
+    { id: 'd2', name: 'Yacht', icon: '🛥️', price: 5, currency: 'diamond' },
+    { id: 'd3', name: 'Private Jet', icon: '✈️', price: 10, currency: 'diamond' },
+    { id: 'd4', name: 'Diamond Ring', icon: '💍', price: 15, currency: 'diamond' },
+    { id: 'd5', name: 'Castle', icon: '🏰', price: 25, currency: 'diamond' },
+    { id: 'd6', name: 'Island', icon: '🏝️', price: 35, currency: 'diamond' },
+    { id: 'd7', name: 'Planet', icon: '🪐', price: 45, currency: 'diamond' },
+    { id: 'd8', name: 'Galaxy', icon: '🌌', price: 50, currency: 'diamond' },
 ];
 
 // --- Dashboard/page.tsx specific imports ---

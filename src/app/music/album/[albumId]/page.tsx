@@ -4,15 +4,17 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { mockAlbums, mockPlaylists } from '@/lib/data';
-import { PlayCircle, Shuffle } from 'lucide-react';
+import { mockAlbums, mockPlaylists, mockUsers } from '@/lib/data';
+import { PlayCircle, Shuffle, Gift } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
+import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
   const { playSong } = useMusicPlayer();
   const { albumId } = React.use(params);
+  const currentUser = mockUsers[0];
   const album = mockAlbums.find((a) => a.id === albumId);
 
   if (!album) {
@@ -24,6 +26,8 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
       playSong(album.songs[0], album.songs);
     }
   };
+  
+  const creator = mockUsers.find(u => u.id === album.artist.id);
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -54,6 +58,14 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
+             {creator && (
+                <GiftingDialog currentUser={currentUser} creator={creator}>
+                    <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
+                        <Gift className="h-6 w-6"/>
+                        Gift
+                    </Button>
+                </GiftingDialog>
+            )}
         </div>
 
         <div className="flex flex-col">

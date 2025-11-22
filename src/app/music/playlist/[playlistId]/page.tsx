@@ -4,15 +4,17 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { mockPlaylists } from '@/lib/data';
-import { PlayCircle, Shuffle } from 'lucide-react';
+import { mockPlaylists, mockUsers } from '@/lib/data';
+import { PlayCircle, Shuffle, Gift } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
+import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function PlaylistPage({ params }: { params: Promise<{ playlistId: string }> }) {
   const { playSong } = useMusicPlayer();
   const { playlistId } = React.use(params);
+  const currentUser = mockUsers[0];
   const playlist = mockPlaylists.find((p) => p.id === playlistId);
 
   if (!playlist) {
@@ -24,6 +26,8 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
       playSong(playlist.songs[0], playlist.songs);
     }
   };
+  
+  const creator = mockUsers.find(u => u.id === playlist.createdBy);
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -40,7 +44,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                 <p className="text-sm uppercase text-muted-foreground font-bold">Playlist</p>
                 <h1 className="font-headline text-4xl sm:text-6xl font-extrabold mt-2">{playlist.title}</h1>
                 <p className="text-lg text-muted-foreground mt-4">{playlist.description}</p>
-                <p className="text-sm text-muted-foreground mt-2">Created by {playlist.createdBy}</p>
+                <p className="text-sm text-muted-foreground mt-2">Created by {creator?.name || playlist.createdBy}</p>
             </div>
         </div>
 
@@ -53,6 +57,14 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
+             {creator && (
+                <GiftingDialog currentUser={currentUser} creator={creator}>
+                    <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
+                        <Gift className="h-6 w-6"/>
+                        Gift
+                    </Button>
+                </GiftingDialog>
+            )}
         </div>
 
         <div className="flex flex-col">

@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -27,6 +27,7 @@ import { LikesDialog } from './likes-dialog';
 import { CommentsSheet } from './comments-sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
 import { mockUsers } from '@/lib/data';
+import { GiftingDialog } from './gifting-dialog';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -253,13 +254,18 @@ export function PostCard({ post }: { post: Post }) {
                     </div>
                 </div>
                 <Separator className="bg-white/20 my-2"/>
-                <div className="grid w-full grid-cols-3 text-white/90">
+                <div className="grid w-full grid-cols-4 text-white/90">
                       <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
                       <CommentsSheet post={post}>
                         <div role="button" className="w-full">
                            <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
                         </div>
                       </CommentsSheet>
+                      <GiftingDialog currentUser={currentUser} creator={post.author}>
+                        <div role="button" className="w-full">
+                           <ActionButton icon={Gift} label="Gift" isBackgroundPost />
+                        </div>
+                      </GiftingDialog>
                       <ShareDialog post={post} postUrl={postUrl}>
                         <div role="button" className="w-full">
                           <ActionButton icon={Share2} label="Share" isBackgroundPost />
@@ -358,6 +364,7 @@ export function PostCard({ post }: { post: Post }) {
 }
 
 function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string }) {
+    const currentUser = mockUsers[0];
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
             <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
@@ -379,13 +386,18 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post,
                 </div>
             </div>
             <Separator />
-            <div className="grid w-full grid-cols-3 text-muted-foreground">
+            <div className="grid w-full grid-cols-4 text-muted-foreground">
                 <ActionButton icon={Heart} label="Like" onClick={onLike} isLiked={isLiked} />
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label="Comment" />
                     </div>
                 </CommentsSheet>
+                <GiftingDialog currentUser={currentUser} creator={post.author}>
+                    <div role="button" className="w-full">
+                        <ActionButton icon={Gift} label="Gift" />
+                    </div>
+                </GiftingDialog>
                 <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
                         <ActionButton icon={Share2} label="Share" />

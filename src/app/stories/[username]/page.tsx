@@ -5,7 +5,7 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import { X, ChevronLeft, ChevronRight, Send, Eye } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Send, Eye, Gift } from 'lucide-react';
 import { mockStories, mockUsers } from '@/lib/data';
 import type { Story, StoryPage, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function StoryViewerPage() {
   const router = useRouter();
@@ -308,6 +309,13 @@ export default function StoryViewerPage() {
                     </Button>
                  )}
                </form>
+            )}
+            {!isOwner && (
+                <GiftingDialog currentUser={currentUser} creator={currentStory.user}>
+                     <button className="text-3xl hover:scale-125 transition-transform">
+                        <Gift className="h-7 w-7"/>
+                     </button>
+                </GiftingDialog>
             )}
            {['❤️', '😂', '🔥', '😮'].map(emoji => (
              <button key={emoji} onClick={() => handleReaction(emoji)} className="text-2xl hover:scale-125 transition-transform">
