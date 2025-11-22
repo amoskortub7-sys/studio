@@ -2,7 +2,7 @@
 
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
-import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users } from 'lucide-react';
+import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText } from 'lucide-react';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -25,6 +25,19 @@ export type User = {
   followers: number;
   following: number;
   highlights?: StoryHighlight[];
+  gold: number;
+  diamonds: number;
+};
+
+export type Transaction = {
+    id: string;
+    date: Date;
+    package: string;
+    currency: 'gold' | 'diamond';
+    amount: number;
+    price: string;
+    transactionCode: string;
+    status: 'Completed' | 'Pending' | 'Rejected';
 };
 
 export type Artist = {
@@ -235,7 +248,9 @@ export let mockUsers: User[] = [
     highlights: [
         { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
         { id: 'h2', title: 'Portraits', cover: getImage('profile2'), pages: [] },
-    ]
+    ],
+    gold: 5250,
+    diamonds: 120,
   },
   {
     id: 'user-2',
@@ -254,6 +269,8 @@ export let mockUsers: User[] = [
     relationshipStatus: 'Single',
     followers: 5800,
     following: 120,
+    gold: 200,
+    diamonds: 10,
   },
   {
     id: 'user-3',
@@ -274,7 +291,9 @@ export let mockUsers: User[] = [
     highlights: [
         { id: 'h3', title: 'Food', cover: getImage('post2'), pages: [] },
         { id: 'h4', title: 'Recipes', cover: getImage('story3-1'), pages: [] },
-    ]
+    ],
+    gold: 15000,
+    diamonds: 300,
   },
   {
     id: 'user-4',
@@ -292,6 +311,8 @@ export let mockUsers: User[] = [
     relationshipStatus: 'Single',
     followers: 25000,
     following: 50,
+    gold: 800,
+    diamonds: 50,
   },
   {
     id: 'user-5',
@@ -309,7 +330,16 @@ export let mockUsers: User[] = [
     relationshipStatus: 'In a relationship',
     followers: 800,
     following: 750,
+    gold: 1200,
+    diamonds: 25,
   },
+];
+
+export const mockTransactions: Transaction[] = [
+    { id: 'txn-1', date: new Date(new Date().setDate(new Date().getDate() - 2)), package: 'Hot', currency: 'gold', amount: 500, price: '$6.00 USD', transactionCode: 'VIM-A4C8', status: 'Completed' },
+    { id: 'txn-2', date: new Date(new Date().setDate(new Date().getDate() - 5)), package: 'Regular', currency: 'diamond', amount: 25, price: '$15.00 USD', transactionCode: 'VIM-B9D1', status: 'Completed' },
+    { id: 'txn-3', date: new Date(new Date().setDate(new Date().getDate() - 10)), package: 'VIP', currency: 'gold', amount: 2000, price: '$24.00 USD', transactionCode: 'VIM-C2E7', status: 'Rejected' },
+    { id: 'txn-4', date: new Date(), package: 'Regular', currency: 'gold', amount: 200, price: '500 LD', transactionCode: 'VIM-F8G3', status: 'Pending' },
 ];
 
 export const mockArtists: Artist[] = [
@@ -708,4 +738,24 @@ export const mockBadges: Badge[] = [
     { id: 'b8', title: 'Reel Rookie', description: 'Post 10 reels', icon: VideoIcon, progress: 100 },
     { id: 'b9', title: 'Reel Pro', description: 'Get 1,000,000 total reel views', icon: Video, progress: 55 },
     { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
+];
+
+// --- Dashboard/page.tsx specific imports ---
+export const badgeIcons = {
+    'Creator I': Users2,
+    'Creator II': Crown,
+    'Creator III': Star,
+    'Collaborator': Users,
+    'Trendsetter': Zap,
+    'Engager': MessageCircle,
+    'Power Poster': Calendar,
+    'Reel Rookie': VideoIcon,
+    'Reel Pro': Video,
+    'Loyal': Heart,
+};
+
+export const guideArticles: GuideArticleContent[] = [
+    {id: 'g1', icon: ReceiptText, title: 'How to Write Engaging Captions', content: '...'},
+    {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
+    {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
 ];

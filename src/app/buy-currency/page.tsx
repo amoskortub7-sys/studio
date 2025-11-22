@@ -3,12 +3,15 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, AlertTriangle, Gift, Tag, ReceiptText, Wallet, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
+import { mockUsers, mockTransactions } from '@/lib/data';
+import type { Transaction } from '@/lib/data';
+import { format } from 'date-fns';
 import {
   Dialog,
   DialogContent,
@@ -21,6 +24,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { UserAvatar } from '@/components/user-avatar';
+import { Separator } from '@/components/ui/separator';
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
@@ -31,6 +37,7 @@ interface Package {
   amount: number;
   prices: { currency: PaymentMethod; value: number; display: string }[];
   isVIP?: boolean;
+  bonus?: string;
 }
 
 const goldPackages: Package[] = [
@@ -42,6 +49,7 @@ const goldPackages: Package[] = [
       { currency: 'USD', value: 2.5, display: '$2.50 USD' },
       { currency: 'LD', value: 500, display: '500 LD' },
     ],
+    bonus: 'First Purchase Bonus! +10% Gold'
   },
   {
     id: 'gold-2',
@@ -83,9 +91,16 @@ const diamondPackages: Package[] = [
   },
 ];
 
+const testimonials = [
+    { user: mockUsers[1], text: "The VIP package is great value!" },
+    { user: mockUsers[2], text: "Fast and easy process." },
+    { user: mockUsers[3], text: "Got my diamonds instantly after review." },
+]
+
 
 export default function BuyCurrencyPage() {
   const router = useRouter();
+  const currentUser = mockUsers[0];
 
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
@@ -95,14 +110,19 @@ export default function BuyCurrencyPage() {
         </Button>
         <h1 className="font-headline text-3xl font-bold">Buy Currency</h1>
       </header>
+      
+      <WalletStatus user={currentUser} />
 
       <Tabs defaultValue="gold" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="gold" className="gap-2">
             <span className="text-xl">🪙</span> Gold
           </TabsTrigger>
           <TabsTrigger value="diamond" className="gap-2">
             <span className="text-xl">💎</span> Diamond
+          </TabsTrigger>
+           <TabsTrigger value="history" className="gap-2">
+            <ReceiptText className="h-5 w-5" /> History
           </TabsTrigger>
         </TabsList>
         <TabsContent value="gold" className="mt-6">
@@ -119,9 +139,34 @@ export default function BuyCurrencyPage() {
             ))}
           </div>
         </TabsContent>
+        <TabsContent value="history" className="mt-6">
+            <TransactionHistory />
+        </TabsContent>
       </Tabs>
+      
+      <Testimonials />
     </div>
   );
+}
+
+function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
+    return (
+        <Card className="mb-6">
+            <CardHeader className="flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-lg"><Wallet/> Your Wallet</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col items-center gap-2 rounded-lg bg-secondary p-4">
+                    <p className="text-3xl font-bold">{formatNumber(user.gold)}</p>
+                    <p className="flex items-center gap-1 text-sm font-medium">🪙 Gold</p>
+                </div>
+                 <div className="flex flex-col items-center gap-2 rounded-lg bg-secondary p-4">
+                    <p className="text-3xl font-bold">{formatNumber(user.diamonds)}</p>
+                    <p className="flex items-center gap-1 text-sm font-medium">💎 Diamond</p>
+                </div>
+            </CardContent>
+        </Card>
+    )
 }
 
 
@@ -129,7 +174,12 @@ function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Curren
   const [selectedPrice, setSelectedPrice] = React.useState(pkg.prices[0]);
 
   return (
-    <Card className={cn("flex flex-col", pkg.isVIP && "border-primary border-2")}>
+    <Card className={cn("flex flex-col relative", pkg.isVIP && "border-primary border-2")}>
+       {pkg.bonus && (
+        <Badge className="absolute -top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1" variant="destructive">
+            <Gift className="h-3 w-3"/> {pkg.bonus}
+        </Badge>
+      )}
       <CardHeader className="items-center text-center">
         <CardTitle className="flex items-center gap-2">
           <span className="text-3xl">{currencyType === 'gold' ? '🪙' : '💎'}</span>
@@ -171,6 +221,10 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
     const [screenshotPreview, setScreenshotPreview] = React.useState<string | null>(null);
 
+    const transactionCode = React.useMemo(() => {
+        return `VIM-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    }, []);
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
@@ -211,11 +265,19 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
                             </p>
                             <Alert variant="destructive" className="mb-4">
                                 <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>Important: Send Exact Amount</AlertTitle>
+                                <AlertTitle>Important: Use Your Transaction Code</AlertTitle>
                                 <AlertDescription>
-                                To ensure your purchase is approved quickly, please send the exact amount. Our system automatically matches payments, and incorrect amounts will cause delays.
+                                To ensure your purchase is approved quickly, please include your unique Transaction Code in the payment reference/note.
                                 </AlertDescription>
                             </Alert>
+                             <Card className="bg-blue-500/10 border-blue-500/30 text-center mb-4">
+                                <CardHeader className="p-3">
+                                    <CardTitle className="text-base text-blue-800 dark:text-blue-300">Your Transaction Code</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-3 pt-0">
+                                    <p className="text-2xl font-mono font-bold tracking-widest text-blue-900 dark:text-blue-200">{transactionCode}</p>
+                                </CardContent>
+                            </Card>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                 <Card className="bg-secondary/50">
                                     <CardHeader>
@@ -250,6 +312,9 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
                                 </div>
                             )}
                         </div>
+                        <div className="text-center text-xs text-muted-foreground">
+                            <a href="#" className="hover:underline">Having an issue? Contact Support</a>
+                        </div>
                     </div>
                 </ScrollArea>
                  <div className="p-6 pt-0">
@@ -263,4 +328,76 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
             </DialogContent>
         </Dialog>
     )
+}
+
+function TransactionHistory() {
+    const transactions = mockTransactions;
+
+    const getStatusBadge = (status: Transaction['status']) => {
+        switch (status) {
+            case 'Completed': return <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>;
+            case 'Pending': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+            case 'Rejected': return <Badge variant="destructive">Rejected</Badge>;
+            default: return <Badge variant="secondary">{status}</Badge>;
+        }
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Transaction History</CardTitle>
+                <CardDescription>Your past currency purchases and their status.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ScrollArea className="h-96">
+                     <div className="space-y-4">
+                        {transactions.map(tx => (
+                            <div key={tx.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-lg bg-secondary/50">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-background rounded-full">
+                                        {tx.currency === 'gold' ? '🪙' : '💎'}
+                                    </div>
+                                    <div>
+                                        <p className="font-bold">{tx.package} Package ({tx.amount} {tx.currency})</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {format(tx.date, 'MMM d, yyyy')} • {tx.price}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between sm:justify-end gap-4">
+                                     <p className="text-xs font-mono text-muted-foreground hidden sm:block">ID: {tx.transactionCode}</p>
+                                    {getStatusBadge(tx.status)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </CardContent>
+        </Card>
+    );
+}
+
+function Testimonials() {
+  const [current, setCurrent] = React.useState(0);
+
+  React.useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrent(prev => (prev + 1) % testimonials.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="mt-8 text-center">
+      <Card className="bg-transparent border-0 shadow-none">
+        <CardContent className="p-4">
+          <p className="italic text-muted-foreground">"{testimonials[current].text}"</p>
+          <div className="flex items-center justify-center gap-2 mt-2">
+            <UserAvatar user={testimonials[current].user} className="w-6 h-6"/>
+            <span className="text-sm font-semibold">@{testimonials[current].user.username}</span>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
