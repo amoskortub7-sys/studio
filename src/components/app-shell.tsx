@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels'];
+  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels', '/search'];
   const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
 
@@ -131,9 +131,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet/>
                 </SheetContent>
               </Sheet>
-              <Button variant="ghost" size="icon" className="rounded-full">
-                <Search className="h-6 w-6" />
-              </Button>
+              <Link href="/search">
+                  <Button variant="ghost" size="icon" className="rounded-full">
+                    <Search className="h-6 w-6" />
+                  </Button>
+              </Link>
               <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
                 <SheetTrigger asChild>
                    <Button variant="ghost" size="icon" className="rounded-full">

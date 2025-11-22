@@ -1,3 +1,4 @@
+
 import { config } from 'dotenv';
 config();
 
@@ -7,3 +8,4 @@ import '@/ai/flows/apply-video-effect.ts';
 import '@/ai/flows/creative-challenge.ts';
 import '@/ai/flows/generate-weekly-challenges.ts';
 import '@/ai/flows/analyze-payment-screenshot.ts';
+import '@/ai/flows/generate-chat-background.ts';

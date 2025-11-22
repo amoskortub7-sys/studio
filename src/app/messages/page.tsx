@@ -32,8 +32,9 @@ import {
     Play,
     Pause,
     Palette,
+    Loader2,
 } from 'lucide-react';
-import { mockConversations, mockUsers, getImage } from '@/lib/data';
+import { mockConversations, mockUsers, getImage, mockThemes, allMockThemes } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,6 +59,7 @@ import {
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
+import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 
 
 export default function MessagesPage() {
@@ -198,11 +200,13 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
   const [searchQuery, setSearchQuery] = React.useState('');
 
   const filteredConversations = conversations.filter(convo => {
+    if (searchQuery.length === 0) return true;
+    const lowerCaseQuery = searchQuery.toLowerCase();
     if (convo.type === 'group') {
-      return convo.name?.toLowerCase().includes(searchQuery.toLowerCase());
+      return convo.name?.toLowerCase().includes(lowerCaseQuery);
     }
     const participant = getParticipant(convo);
-    return participant?.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return participant?.name.toLowerCase().includes(lowerCaseQuery) || participant?.username.toLowerCase().includes(lowerCaseQuery);
   });
   
   const pinned = filteredConversations.filter(c => c.isPinned);
@@ -259,6 +263,11 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
                 getParticipant={getParticipant}
               />
             ))}
+             {filteredConversations.length === 0 && (
+                <div className="text-center text-muted-foreground py-10">
+                    <p>No conversations found.</p>
+                </div>
+            )}
           </div>
         </ScrollArea>
       </div>
@@ -516,7 +525,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 {showDate && (
                     <div className="relative my-4 flex justify-center">
                         <Separator className="absolute top-1/2 -z-10" />
-                        <span className="bg-secondary/30 px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
+                        <span className="bg-background/50 backdrop-blur-sm px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
                     </div>
                 )}
                  {group.map((msg, index) => renderMessageBubble(msg, group, index))}
@@ -546,7 +555,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
             return (
                 <div key={msg.id} className="flex justify-center my-2">
-                    <div className="text-xs text-muted-foreground bg-secondary/50 rounded-full px-3 py-1">
+                    <div className="text-xs text-muted-foreground bg-background/50 rounded-full px-3 py-1 backdrop-blur-sm">
                         {msg.content}
                     </div>
                 </div>
@@ -556,7 +565,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const bubbleClasses = cn(
             'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
              !msg.image && !msg.voiceMemo && 'px-3 py-2',
-            isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-card',
+            isOwn ? `bg-[--chat-outgoing] text-[--chat-outgoing-foreground]` : 'bg-background',
             isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
             isOwn ? (isLastInGroup ? 'rounded-br-lg' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-lg' : 'rounded-bl-sm'),
             isOwn ? 'ml-auto rounded-bl-lg' : 'rounded-br-lg'
@@ -651,10 +660,16 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
   }, [isSearching]);
 
+  const activeTheme = currentConversation.theme || allMockThemes[0];
+  const chatViewStyle = {
+    '--chat-outgoing': activeTheme.color.primary,
+    '--chat-outgoing-foreground': activeTheme.color.primaryForeground,
+    backgroundImage: activeTheme.backgroundImage ? `url(${activeTheme.backgroundImage})` : 'none',
+  } as React.CSSProperties;
 
   return (
-    <div className={cn("flex h-screen flex-col", currentConversation.theme && `theme-${currentConversation.theme}`)}>
-      <header className="flex items-center gap-3 border-b p-4 bg-card">
+    <div className="flex h-screen flex-col" style={chatViewStyle}>
+      <header className="flex items-center gap-3 border-b p-4 bg-background/80 backdrop-blur-sm">
         {onBack && (
             <Button variant="ghost" size="icon" onClick={onBack}>
                 <ArrowLeft />
@@ -676,9 +691,20 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </Link>
                 </>
             )}
-            <Button variant="ghost" size="icon" onClick={() => setIsSearching(!isSearching)}>
-              <Search className="h-5 w-5 text-muted-foreground" />
-            </Button>
+            <Dialog open={isSearching} onOpenChange={setIsSearching}>
+                <DialogTrigger asChild>
+                    <Button variant="ghost" size="icon">
+                        <Search className="h-5 w-5 text-muted-foreground" />
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader><DialogTitle>Search in Conversation</DialogTitle></DialogHeader>
+                    <form onSubmit={handleChatSearch} className="flex gap-2">
+                        <Input placeholder="Search messages..." value={chatSearchQuery} onChange={e => setChatSearchQuery(e.target.value)} autoFocus />
+                        <Button type="submit">Search</Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon">
@@ -686,7 +712,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <ThemeSelector onThemeChange={handleThemeChange}>
+                    <ThemeSelector onThemeChange={handleThemeChange} conversation={currentConversation}>
                          <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                            <Palette className="mr-2 h-4 w-4"/>
                            <span>Change Theme</span>
@@ -706,25 +732,28 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </DropdownMenu>
         </div>
       </header>
-      <ScrollArea ref={scrollAreaRef} className="flex-1 bg-secondary/30">
-        <div className="p-4 sm:p-6 flex flex-col gap-1">
-          {messageGroups.map((group, index) => renderMessageGroup(group, index))}
-           {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
-                <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
-                <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
-                <p>with {participant?.name}</p>
+      <div className="relative flex-1 bg-cover bg-center">
+          <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
+          <ScrollArea ref={scrollAreaRef} className="h-full">
+            <div className="p-4 sm:p-6 flex flex-col gap-1">
+              {messageGroups.map((group, index) => renderMessageGroup(group, index))}
+               {messages.length === 0 && (
+                <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
+                    <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
+                    <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
+                    <p>with {participant?.name}</p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </ScrollArea>
+          </ScrollArea>
+       </div>
        {isSearching && searchResultsRef.current.length > 0 && (
         <div className="border-t p-2 text-sm flex items-center justify-center gap-2">
             <p>{searchIndex + 1} of {searchResultsRef.current.length} results</p>
             <Button size="icon" variant="ghost" className="h-7 w-7"><ArrowDown className="h-4 w-4"/></Button>
         </div>
       )}
-      <footer className="border-t p-2 sm:p-4 bg-card">
+      <footer className="border-t p-2 sm:p-4 bg-background/80 backdrop-blur-sm">
         {isRecording ? (
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
@@ -847,7 +876,7 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
         return <CheckCheck className="h-4 w-4 text-muted-foreground/70" />;
     }
     if (status === 'read') {
-        return <CheckCheck className="h-4 w-4 text-blue-500" />;
+        return <CheckCheck className="h-4 w-4" style={{color: 'hsl(var(--primary))' }} />;
     }
     return null;
 }
@@ -1004,30 +1033,58 @@ function VoiceMessageBubble({ voiceMemo }: { voiceMemo: VoiceMemo }) {
   );
 }
 
-function ThemeSelector({ children, onThemeChange }: { children: React.ReactNode, onThemeChange: (theme: ConversationTheme) => void }) {
-  const themes: {name: ConversationTheme, color: string}[] = [
-    { name: 'default', color: 'bg-primary' },
-    { name: 'blue', color: 'bg-blue-500' },
-    { name: 'green', color: 'bg-green-500' },
-    { name: 'purple', color: 'bg-purple-500' },
-    { name: 'orange', color: 'bg-orange-500' },
-  ];
+function ThemeSelector({ children, onThemeChange, conversation }: { children: React.ReactNode, onThemeChange: (theme: ConversationTheme) => void, conversation: Conversation }) {
+    const [isGenerating, setIsGenerating] = React.useState<string | null>(null);
+
+    const handleSelect = async (theme: ConversationTheme) => {
+        if (theme.backgroundImage) {
+            onThemeChange(theme);
+            return;
+        }
+        
+        setIsGenerating(theme.name);
+        try {
+            const result = await generateChatBackground({ themeName: theme.name });
+            const updatedTheme = { ...theme, backgroundImage: result.imageUrl };
+            
+            const themeIndex = allMockThemes.findIndex(t => t.name === theme.name);
+            if(themeIndex > -1) {
+                allMockThemes[themeIndex] = updatedTheme;
+            }
+
+            onThemeChange(updatedTheme);
+        } catch (error) {
+            console.error("AI background generation failed:", error);
+        } finally {
+            setIsGenerating(null);
+        }
+    }
+
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent className="w-auto p-2">
-        <div className="flex gap-2">
-          {themes.map(theme => (
-            <PopoverClose key={theme.name} asChild>
-              <button 
-                onClick={() => onThemeChange(theme.name)} 
-                className={cn('h-8 w-8 rounded-full border-2 border-transparent hover:border-foreground', theme.color)} 
-              />
-            </PopoverClose>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Change Theme</DialogTitle></DialogHeader>
+        <ScrollArea className="h-96">
+            <div className="grid grid-cols-2 gap-4 p-4">
+            {allMockThemes.map(theme => (
+                <DialogClose key={theme.name} asChild>
+                    <button className="relative aspect-video rounded-lg overflow-hidden group border-2 border-transparent focus:border-primary" onClick={() => handleSelect(theme)}>
+                        <Image src={theme.previewImage} alt={theme.name} fill className="object-cover"/>
+                        <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                            {isGenerating === theme.name ? (
+                                <Loader2 className="h-8 w-8 text-white animate-spin"/>
+                            ) : (
+                                <p className="text-white font-bold text-lg drop-shadow-md">{theme.displayName}</p>
+                            )}
+                        </div>
+                    </button>
+                </DialogClose>
+            ))}
+            </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
   );
 }

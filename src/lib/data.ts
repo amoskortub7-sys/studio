@@ -161,7 +161,16 @@ export type Message = {
   reactions: MessageReaction[];
 };
 
-export type ConversationTheme = 'default' | 'blue' | 'green' | 'purple' | 'orange';
+export type ConversationTheme = {
+  name: string;
+  displayName: string;
+  color: {
+    primary: string;
+    primaryForeground: string;
+  };
+  previewImage: string;
+  backgroundImage?: string;
+};
 
 export type Conversation = {
   id: string;
@@ -351,6 +360,18 @@ export let mockUsers: User[] = [
     diamonds: 25,
   },
 ];
+
+export let allMockThemes: ConversationTheme[] = [
+  { name: 'default', displayName: 'Default', color: { primary: 'hsl(var(--primary))', primaryForeground: 'hsl(var(--primary-foreground))' }, previewImage: 'https://picsum.photos/seed/default-theme/400/400' },
+  { name: 'love', displayName: 'Love ❤️', color: { primary: '#e91e63', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/love-theme/400/400' },
+  { name: 'family', displayName: 'Family 👨‍👩‍👧‍👦', color: { primary: '#4caf50', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/family-theme/400/400' },
+  { name: 'best-friends', displayName: 'Best Friends 🤞', color: { primary: '#ff9800', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/friends-theme/400/400' },
+  { name: 'football', displayName: 'Football ⚽', color: { primary: '#009688', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/football-theme/400/400' },
+  { name: 'city', displayName: 'City 🏙️', color: { primary: '#2196f3', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/city-theme/400/400' },
+  { name: 'royal', displayName: 'Royal 👑', color: { primary: '#673ab7', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/royal-theme/400/400' },
+  { name: 'basketball', displayName: 'Basketball 🏀', color: { primary: '#ff5722', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/basketball-theme/400/400' },
+];
+
 
 export const mockTransactions: Transaction[] = [
     { id: 'txn-1', date: new Date(new Date().setDate(new Date().getDate() - 2)), package: 'Hot', currency: 'gold', amount: 500, price: '$6.00 USD', transactionCode: 'VIM-A4C8', status: 'Completed' },
@@ -658,10 +679,10 @@ const groupMessages: Message[] = [
 
 
 export let mockConversations: Conversation[] = [
-    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: 'green' },
-    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false, theme: 'blue' },
+    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
+    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
     { id: 'convo-2', type: 'direct', participants: [currentUser, mockUsers[2]], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
-    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false, theme: 'purple' },
+    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'royal') },
     { id: 'convo-4', type: 'direct', participants: [currentUser, mockUsers[4]], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
 ];
 
