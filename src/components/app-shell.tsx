@@ -241,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               const isActive = pathname === item.href;
               const notifCount = notifications[item.key as keyof typeof notifications] || 0;
               return (
-                 <Link href={item.href} key={item.href} onClick={() => clearNotification(item.key as keyof typeof notifications)}>
+                 <Link href={item.href} key={item.href} onClick={() => clearNotification(item.key as keyof typeof notifications)} aria-label={item.label}>
                     <div
                       className={cn(
                         'flex-1 flex-col h-full w-full flex items-center justify-center relative gap-1',
@@ -250,7 +250,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     >
                       <NotificationBadge count={notifCount} />
                       <item.icon className="h-6 w-6" />
-                      <span className="text-xs">{item.label}</span>
                     </div>
                 </Link>
               )
@@ -258,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
              <div className="flex justify-center flex-col items-center gap-1 text-muted-foreground h-full">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button>
+                    <button aria-label="Profile">
                        <UserAvatar user={currentUser} className="h-8 w-8"/>
                     </button>
                   </DropdownMenuTrigger>
@@ -271,7 +270,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuItem>Log out</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                 <span className="text-xs">Profile</span>
               </div>
           </div>
         </nav>
