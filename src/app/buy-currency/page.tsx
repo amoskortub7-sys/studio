@@ -18,6 +18,7 @@ import {
   DialogClose,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
@@ -123,28 +124,7 @@ export default function BuyCurrencyPage() {
 
 
 function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Currency }) {
-  const { toast } = useToast();
   const [selectedPrice, setSelectedPrice] = React.useState(pkg.prices[0]);
-
-  const handleSelect = (price: typeof pkg.prices[0]) => {
-     setSelectedPrice(price);
-     toast({
-         title: "Navigating to payment...",
-         description: `You selected the ${pkg.name} package for ${price.display}.`,
-     });
-     // Here you would navigate to the next page with the selected package details
-     // e.g., router.push(`/buy-currency/payment?packageId=${pkg.id}&currency=${price.currency}`);
-  }
-
-  const PurchaseButton = () => (
-    <Button 
-      className="w-full"
-      onClick={() => handleSelect(selectedPrice)}
-      variant={pkg.isVIP ? 'default' : 'secondary'}
-    >
-      Purchase
-    </Button>
-  );
 
   return (
     <Card className={cn("flex flex-col", pkg.isVIP && "border-primary border-2")}>
@@ -175,15 +155,9 @@ function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Curren
         )}
       </CardContent>
       <CardFooter>
-        {pkg.prices.length > 1 ? (
-           <PaymentDialog pkg={pkg} price={selectedPrice}>
-             <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
-           </PaymentDialog>
-        ) : (
-           <PaymentDialog pkg={pkg} price={pkg.prices[0]}>
-             <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
-           </PaymentDialog>
-        )}
+        <PaymentDialog pkg={pkg} price={selectedPrice}>
+            <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
+        </PaymentDialog>
       </CardFooter>
     </Card>
   );
