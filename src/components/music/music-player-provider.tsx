@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
+import { InterstitialAd } from './interstitial-ad';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
 
@@ -16,6 +17,8 @@ interface MusicPlayerState {
   repeatMode: RepeatMode;
   likedSongs: Set<string>;
   trackProgress: number;
+  interactionCount: number;
+  showInterstitial: boolean;
 }
 
 interface MusicPlayerContextType extends MusicPlayerState {
@@ -30,6 +33,8 @@ interface MusicPlayerContextType extends MusicPlayerState {
   setPlayerState: (state: Partial<MusicPlayerState>) => void;
   seek: (progress: number) => void;
   stopAndClearPlayer: () => void;
+  incrementInteraction: () => void;
+  triggerInterstitial: () => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -43,7 +48,11 @@ const initialState: MusicPlayerState = {
   repeatMode: 'off',
   likedSongs: new Set(),
   trackProgress: 0,
+  interactionCount: 0,
+  showInterstitial: false,
 };
+
+const AD_TRIGGER_COUNT = 6;
 
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MusicPlayerState>(initialState);
@@ -72,16 +81,31 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [state.isPlaying, state.currentSong]);
 
+  const incrementInteraction = useCallback(() => {
+    const newCount = state.interactionCount + 1;
+    if (newCount >= AD_TRIGGER_COUNT) {
+      setPlayerState({ showInterstitial: true, interactionCount: 0 });
+    } else {
+      setPlayerState({ interactionCount: newCount });
+    }
+  }, [state.interactionCount]);
+
+  const triggerInterstitial = () => {
+    setPlayerState({ showInterstitial: true, interactionCount: 0 });
+  };
+
   const playSong = useCallback((song: Song, playlist?: Song[]) => {
     const newPlaylist = playlist || [song];
     originalPlaylistRef.current = newPlaylist;
+
+    incrementInteraction();
 
     setPlayerState({ 
         currentSong: song,
         playlist: state.isShuffled ? shuffleArray([...newPlaylist]) : newPlaylist,
         isPlaying: true,
     });
-  }, [state.isShuffled]);
+  }, [state.isShuffled, incrementInteraction]);
 
   const playNext = useCallback(() => {
     if (!state.currentSong || state.playlist.length === 0) return;
@@ -91,8 +115,6 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (state.repeatMode === 'playlist') {
         nextIndex = 0;
       } else {
-        // If not repeating, stop at the end.
-        // Or could clear player state. For now, just pause.
         setPlayerState({ isPlaying: false });
         return;
       }
@@ -204,9 +226,10 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }
 
   return (
-    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer }}>
+    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer, incrementInteraction, triggerInterstitial }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
+      {state.showInterstitial && <InterstitialAd onClose={() => setPlayerState({ showInterstitial: false })} />}
     </MusicPlayerContext.Provider>
   );
 };
@@ -218,3 +241,5 @@ export const useMusicPlayer = (): MusicPlayerContextType => {
   }
   return context;
 };
+
+    

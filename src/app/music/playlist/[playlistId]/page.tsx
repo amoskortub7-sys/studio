@@ -5,14 +5,14 @@ import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { mockPlaylists, mockUsers } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function PlaylistPage({ params }: { params: Promise<{ playlistId: string }> }) {
-  const { playSong } = useMusicPlayer();
+  const { playSong, triggerInterstitial } = useMusicPlayer();
   const { playlistId } = React.use(params);
   const currentUser = mockUsers[0];
   const playlist = mockPlaylists.find((p) => p.id === playlistId);
@@ -58,6 +58,10 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={triggerInterstitial}>
+                <Download className="h-6 w-6"/>
+                Download
+            </Button>
              {creator && !isOwnPlaylist && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
@@ -76,3 +80,5 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
     </div>
   );
 }
+
+    

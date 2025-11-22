@@ -5,14 +5,14 @@ import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { mockAlbums, mockPlaylists, mockUsers } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
-  const { playSong } = useMusicPlayer();
+  const { playSong, triggerInterstitial } = useMusicPlayer();
   const { albumId } = React.use(params);
   const currentUser = mockUsers[0];
   const album = mockAlbums.find((a) => a.id === albumId);
@@ -59,6 +59,10 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={triggerInterstitial}>
+                <Download className="h-6 w-6"/>
+                Download
+            </Button>
              {creator && !isOwnAlbum && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
@@ -77,3 +81,5 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
     </div>
   );
 }
+
+    
