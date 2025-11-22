@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -61,7 +61,7 @@ const renderContent = (content: string, isExpanded: boolean) => {
 };
 
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
@@ -73,7 +73,7 @@ export function PostCard({ post }: { post: Post }) {
   const [isUnlocked, setIsUnlocked] = React.useState(false);
   const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
-  const [isBoosted, setIsBoosted] = React.useState(false);
+  
   const { toast } = useToast();
 
   const isOwnPost = post.author.id === currentUser.id;
@@ -183,7 +183,7 @@ export function PostCard({ post }: { post: Post }) {
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -203,7 +203,7 @@ export function PostCard({ post }: { post: Post }) {
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
             </div>
         ) : hasBackground ? (
             <div
@@ -239,7 +239,7 @@ export function PostCard({ post }: { post: Post }) {
                     </DropdownMenuTrigger>
                      <DropdownMenuContent>
                         {isOwnPost ? (
-                            <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                            <BoostPostDialog onBoost={onBoostPost} user={currentUser}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
                             </BoostPostDialog>
                         ) : (
@@ -258,7 +258,7 @@ export function PostCard({ post }: { post: Post }) {
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
               <footer className="relative flex-col items-start gap-2 z-10">
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={() => setIsBoosted(true)} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} />
               </footer>
             </div>
         ) : (
@@ -281,7 +281,7 @@ export function PostCard({ post }: { post: Post }) {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <p>{post.createdAt}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
-                  {isBoosted && <span className="text-primary font-bold">Boosted</span>}
+                  {post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
                 </div>
               </div>
               <DropdownMenu>
@@ -292,7 +292,7 @@ export function PostCard({ post }: { post: Post }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                     {isOwnPost ? (
-                        <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                        <BoostPostDialog onBoost={onBoostPost} user={currentUser}>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
                         </BoostPostDialog>
                     ) : (
@@ -342,7 +342,7 @@ export function PostCard({ post }: { post: Post }) {
               )}
             </CardContent>
 
-            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
+            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
           </>
         )}
         {isLocked && (

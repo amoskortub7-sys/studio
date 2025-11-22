@@ -136,6 +136,7 @@ export type Post = {
   shares: number;
   createdAt: string;
   isPinned?: boolean;
+  isBoosted?: boolean;
   unlockPrice?: number; // In Gold
 };
 
