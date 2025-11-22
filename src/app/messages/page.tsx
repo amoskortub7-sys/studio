@@ -34,7 +34,7 @@ import {
     Palette,
     Loader2,
 } from 'lucide-react';
-import { mockConversations, mockUsers, getImage, mockThemes, allMockThemes } from '@/lib/data';
+import { mockConversations, mockUsers, getImage, allMockThemes } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -384,8 +384,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 }
 
 function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined;}) {
-    const [currentConversation, setCurrentConversation] = React.useState(conversation);
-    const [messages, setMessages] = React.useState(currentConversation.messages);
+    const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const [isTyping, setIsTyping] = React.useState(false);
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
@@ -400,11 +399,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const [searchIndex, setSearchIndex] = React.useState(0);
     const searchResultsRef = React.useRef<HTMLElement[]>([]);
     
-    const participant = getParticipant(currentConversation);
-    const isGroup = currentConversation.type === 'group';
+    const participant = getParticipant(conversation);
+    const isGroup = conversation.type === 'group';
 
     React.useEffect(() => {
-        setCurrentConversation(conversation);
         setMessages(conversation.messages);
     }, [conversation])
 
@@ -420,7 +418,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         };
         const newMessages = [...messages, message];
         setMessages(newMessages);
-        onUpdateConversation({ ...currentConversation, messages: newMessages });
+        onUpdateConversation({ ...conversation, messages: newMessages });
 
 
         // Simulate typing and read receipts
@@ -648,8 +646,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   }
 
   const handleThemeChange = (theme: ConversationTheme) => {
-    const updatedConvo = { ...currentConversation, theme };
-    setCurrentConversation(updatedConvo);
+    const updatedConvo = { ...conversation, theme };
     onUpdateConversation(updatedConvo);
   }
 
@@ -660,7 +657,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
   }, [isSearching]);
 
-  const activeTheme = currentConversation.theme || allMockThemes[0];
+  const activeTheme = conversation.theme || allMockThemes[0];
   const chatViewStyle = {
     '--chat-outgoing': activeTheme.color.primary,
     '--chat-outgoing-foreground': activeTheme.color.primaryForeground,
@@ -675,16 +672,16 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 <ArrowLeft />
             </Button>
         )}
-        <ChatHeader conversation={currentConversation} participant={participant} currentUser={currentUser} />
+        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} />
         <div className="ml-auto flex items-center gap-2">
             {!isGroup && participant && (
                 <>
-                    <Link href={`/call?type=video&userId=${participant.id}&conversationId=${currentConversation.id}`} passHref>
+                    <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                         <Button variant="ghost" size="icon">
                             <Video className="h-5 w-5 text-muted-foreground" />
                         </Button>
                     </Link>
-                    <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${currentConversation.id}`} passHref>
+                    <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                         <Button variant="ghost" size="icon">
                             <Phone className="h-5 w-5 text-muted-foreground" />
                         </Button>
@@ -712,7 +709,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <ThemeSelector onThemeChange={handleThemeChange} conversation={currentConversation}>
+                    <ThemeSelector onThemeChange={handleThemeChange} conversation={conversation}>
                          <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                            <Palette className="mr-2 h-4 w-4"/>
                            <span>Change Theme</span>
