@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle, AlertTriangle, Gift, Tag, ReceiptText, Wallet, Info } from 'lucide-react';
+import { ArrowLeft, CheckCircle, AlertTriangle, Gift, Tag, ReceiptText, Wallet, Info, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -27,6 +27,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { Separator } from '@/components/ui/separator';
+import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
@@ -218,8 +219,11 @@ function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Curren
 
 function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { currency: PaymentMethod; value: number; display: string; }, children: React.ReactNode }) {
     const { toast } = useToast();
+    const [step, setStep] = React.useState(1);
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
     const [screenshotPreview, setScreenshotPreview] = React.useState<string | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = React.useState(false);
+    const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
 
     const transactionCode = React.useMemo(() => {
         return `VIM-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
@@ -235,15 +239,32 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
         }
     };
 
-    const handleSubmit = () => {
-        if (!screenshot) {
+    const handleInitialSubmit = async () => {
+        if (!screenshot || !screenshotPreview) {
             toast({ variant: 'destructive', title: "Screenshot is required" });
             return;
         }
-        toast({
+
+        setIsAnalyzing(true);
+        try {
+            const result = await analyzePaymentScreenshot({ photoDataUri: screenshotPreview });
+            setAnalysisResult(result);
+        } catch (error) {
+            console.error("AI Analysis failed:", error);
+            // If AI fails, we can allow manual submission anyway.
+            setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis failed. Please verify details manually." });
+        } finally {
+            setIsAnalyzing(false);
+            setStep(2);
+        }
+    }
+    
+    const handleFinalSubmit = () => {
+         toast({
             title: "Purchase Submitted",
             description: "Your purchase is under review. Currency will be added within 24 hours upon confirmation.",
         });
+        // Here you would close the dialog, which the DialogClose will handle
     }
 
     return (
@@ -252,78 +273,129 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
             <DialogContent className="max-w-lg p-0">
                  <DialogHeader className="p-6 pb-0">
                     <DialogTitle>Complete Your Purchase</DialogTitle>
-                    <DialogDescription>
-                        You are purchasing the {pkg.name} package for {price.display}.
-                    </DialogDescription>
+                    {step === 1 && (
+                        <DialogDescription>
+                            You are purchasing the {pkg.name} package for {price.display}.
+                        </DialogDescription>
+                    )}
+                     {step === 2 && (
+                        <DialogDescription>
+                            Please confirm the details detected by our AI.
+                        </DialogDescription>
+                    )}
                 </DialogHeader>
                 <ScrollArea className="max-h-[80vh] sm:max-h-none">
-                    <div className="space-y-6 px-6 py-4">
-                        <div>
-                            <h3 className="font-semibold mb-2">1. Send Payment</h3>
-                            <p className="text-sm text-muted-foreground mb-4">
-                                Choose one of the mobile money accounts below and send the exact amount.
-                            </p>
-                            <Alert variant="destructive" className="mb-4">
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>Important: Use Your Transaction Code</AlertTitle>
-                                <AlertDescription>
-                                To ensure your purchase is approved quickly, please include your unique Transaction Code in the payment reference/note.
-                                </AlertDescription>
-                            </Alert>
-                             <Card className="bg-blue-500/10 border-blue-500/30 text-center mb-4">
-                                <CardHeader className="p-3">
-                                    <CardTitle className="text-base text-blue-800 dark:text-blue-300">Your Transaction Code</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-3 pt-0">
-                                    <p className="text-2xl font-mono font-bold tracking-widest text-blue-900 dark:text-blue-200">{transactionCode}</p>
-                                </CardContent>
-                            </Card>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                <Card className="bg-secondary/50">
-                                    <CardHeader>
-                                        <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
+                    {step === 1 && (
+                        <div className="space-y-6 px-6 py-4">
+                            <div>
+                                <h3 className="font-semibold mb-2">1. Send Payment</h3>
+                                <p className="text-sm text-muted-foreground mb-4">
+                                    Choose one of the mobile money accounts below and send the exact amount.
+                                </p>
+                                <Alert variant="destructive" className="mb-4">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertTitle>Important: Use Your Transaction Code</AlertTitle>
+                                    <AlertDescription>
+                                    To ensure your purchase is approved quickly, please include your unique Transaction Code in the payment reference/note.
+                                    </AlertDescription>
+                                </Alert>
+                                <Card className="bg-blue-500/10 border-blue-500/30 text-center mb-4">
+                                    <CardHeader className="p-3">
+                                        <CardTitle className="text-base text-blue-800 dark:text-blue-300">Your Transaction Code</CardTitle>
                                     </CardHeader>
-                                    <CardContent className="space-y-1">
-                                        <p><strong>Name:</strong> Amos Kortu</p>
-                                        <p><strong>Number:</strong> 0778451835</p>
+                                    <CardContent className="p-3 pt-0">
+                                        <p className="text-2xl font-mono font-bold tracking-widest text-blue-900 dark:text-blue-200">{transactionCode}</p>
                                     </CardContent>
                                 </Card>
-                                <Card className="bg-secondary/50">
-                                    <CardHeader>
-                                        <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="space-y-1">
-                                        <p><strong>Name:</strong> Kortu Joseph</p>
-                                        <p><strong>Number:</strong> 0886567961</p>
-                                    </CardContent>
-                                </Card>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                    <Card className="bg-secondary/50">
+                                        <CardHeader>
+                                            <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="space-y-1">
+                                            <p><strong>Name:</strong> Amos Kortu</p>
+                                            <p><strong>Number:</strong> 0778451835</p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card className="bg-secondary/50">
+                                        <CardHeader>
+                                            <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="space-y-1">
+                                            <p><strong>Name:</strong> Kortu Joseph</p>
+                                            <p><strong>Number:</strong> 0886567961</p>
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
+                                <p className="text-sm text-muted-foreground mb-2">
+                                Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
+                                </p>
+                                <Input type="file" accept="image/*" onChange={handleFileChange} />
+                                {screenshotPreview && (
+                                    <div className="mt-4 p-2 border rounded-lg">
+                                        <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
+                                        <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
+                                    </div>
+                                )}
+                            </div>
+                            <div className="text-center text-xs text-muted-foreground">
+                                <a href="#" className="hover:underline">Having an issue? Contact Support</a>
                             </div>
                         </div>
-                        <div>
-                            <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
-                            <p className="text-sm text-muted-foreground mb-2">
-                            Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
-                            </p>
-                            <Input type="file" accept="image/*" onChange={handleFileChange} />
-                            {screenshotPreview && (
-                                <div className="mt-4 p-2 border rounded-lg">
-                                    <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
-                                    <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
-                                </div>
-                            )}
+                    )}
+                    {step === 2 && analysisResult && (
+                        <div className="space-y-4 px-6 py-4">
+                             <Alert variant={analysisResult.isPaymentScreenshot ? "default" : "destructive"} className="bg-secondary">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>AI Analysis Complete</AlertTitle>
+                                <AlertDescription>
+                                    {analysisResult.isPaymentScreenshot 
+                                        ? "Our AI has extracted the following details from your screenshot. Please confirm they are correct."
+                                        : `Our AI could not confirm this is a valid payment screenshot. Reason: ${analysisResult.reason}. You can still submit for manual review.`
+                                    }
+                                </AlertDescription>
+                            </Alert>
+                             <Card>
+                                <CardContent className="p-4 space-y-3 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">Payment Method:</span>
+                                        <span className="font-semibold">{analysisResult.paymentMethod || 'Not found'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">Amount Detected:</span>
+                                        <span className="font-semibold">{analysisResult.amountSent || 'Not found'}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">Transaction Code:</span>
+                                        <span className="font-semibold">{analysisResult.transactionCode || 'Not found'}</span>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                             <div className="p-2 border rounded-lg">
+                                <p className="text-xs text-muted-foreground mb-2">Your Uploaded Screenshot:</p>
+                                <img src={screenshotPreview!} alt="Screenshot preview" className="max-w-full rounded-md" />
+                            </div>
                         </div>
-                        <div className="text-center text-xs text-muted-foreground">
-                            <a href="#" className="hover:underline">Having an issue? Contact Support</a>
-                        </div>
-                    </div>
+                    )}
                 </ScrollArea>
-                 <div className="p-6 pt-0">
-                    <DialogClose asChild>
-                        <Button onClick={handleSubmit} disabled={!screenshot} className="w-full">
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            Submit for Review
+                <div className="p-6 pt-0">
+                    {step === 1 && (
+                        <Button onClick={handleInitialSubmit} disabled={!screenshot || isAnalyzing} className="w-full">
+                            {isAnalyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
+                            {isAnalyzing ? 'Analyzing...' : 'Submit for Review'}
                         </Button>
-                    </DialogClose>
+                    )}
+                    {step === 2 && (
+                         <DialogClose asChild>
+                            <Button onClick={handleFinalSubmit} className="w-full">
+                                <CheckCircle className="mr-2 h-4 w-4" />
+                                Confirm and Submit
+                            </Button>
+                        </DialogClose>
+                    )}
                  </div>
             </DialogContent>
         </Dialog>
