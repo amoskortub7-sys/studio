@@ -71,6 +71,13 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
   const conversionRate = analyticsData.unlockFunnel.impressions > 0 
     ? ((analyticsData.unlockFunnel.unlocks / analyticsData.unlockFunnel.impressions) * 100).toFixed(1) 
     : 0;
+    
+  const genderChartConfig = {
+    Woman: { label: 'Woman', color: 'hsl(var(--chart-1))' },
+    Man: { label: 'Man', color: 'hsl(var(--chart-2))' },
+    Other: { label: 'Other', color: 'hsl(var(--chart-3))' },
+  } satisfies import('@/components/ui/chart').ChartConfig;
+
 
   return (
     <Dialog>
@@ -186,12 +193,12 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
                         </div>
                          <div>
                             <h3 className="font-semibold text-sm mb-2">Gender</h3>
-                             <ChartContainer config={{}} className="h-[20px]">
-                                <BarChart data={analyticsData.demographics.gender} layout="vertical" barCategoryGap={0}>
-                                    {analyticsData.demographics.gender.map((d, i) => <Bar key={d.name} dataKey="value" stackId="a" fill={`hsl(var(--chart-${i+2}))`} />)}
+                             <ChartContainer config={genderChartConfig} className="h-[auto]">
+                                <BarChart data={analyticsData.demographics.gender} layout="vertical" barCategoryGap={0} className="h-[20px]">
+                                    {Object.keys(genderChartConfig).map((key) => <Bar key={key} dataKey={key} stackId="a" fill={`var(--color-${key})`} />)}
                                 </BarChart>
+                                <ChartLegend content={<ChartLegendContent nameKey="name" />} />
                             </ChartContainer>
-                             <ChartLegend content={<ChartLegendContent />} />
                         </div>
                     </CardContent>
                 </Card>
