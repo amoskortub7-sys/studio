@@ -46,8 +46,12 @@ import {
   Zap,
   Check,
   Megaphone,
+  Diamond,
+  Gift,
+  MoreVertical,
+  Banknote,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges, User } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges, User, mockEarnings, Earning, Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -70,14 +74,14 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { PostCard } from '@/components/post-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { getWeek } from 'date-fns';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { getWeek, differenceInDays, format } from 'date-fns';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreatePostForm } from '@/components/create-post-form';
 
 
-const navItems = ["Home", "Insights", "Content", "Engagement"];
+const navItems = ["Home", "Insights", "Content", "Engagement", "Earnings"];
 
 const initialChallenges: Challenge[] = [
     { id: 'c1', text: 'Post a Reel this week', isCompleted: false },
@@ -214,6 +218,8 @@ export default function DashboardPage() {
                 <TopFansCard topFans={topFans} creator={currentUser}/>
             </section>
          )
+      case 'Earnings':
+          return <EarningsDashboard user={currentUser} />;
       default:
         return null;
     }
@@ -790,6 +796,173 @@ function TopFansCard({ topFans, creator }: { topFans: User[], creator: User }) {
 }
 
 
+function EarningsDashboard({ user }: { user: User }) {
+    
+    const earningsByDay = React.useMemo(() => {
+        const data: { [key: string]: { gold: number, diamonds: number }} = {};
+        for(let i=0; i<30; i++) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            const dateString = format(date, 'MMM d');
+            data[dateString] = { gold: 0, diamonds: 0};
+        }
+        mockEarnings.forEach(earning => {
+            const dateString = format(earning.timestamp, 'MMM d');
+            if(data[dateString]) {
+                data[dateString][earning.currency] += earning.amount;
+            }
+        });
+        return Object.entries(data).map(([date, values]) => ({ date, ...values })).reverse();
+    }, []);
+
+    const totalGold = mockEarnings.reduce((acc, curr) => curr.currency === 'gold' ? acc + curr.amount : acc, 0);
+    const totalDiamonds = mockEarnings.reduce((acc, curr) => curr.currency === 'diamond' ? acc + curr.amount : acc, 0);
+
+    return (
+        <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <Card className="flex flex-col justify-between">
+                    <CardHeader>
+                        <CardTitle className="text-lg text-muted-foreground">Gold Balance</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-4xl font-bold flex items-center">
+                            🪙 {formatNumber(user.creatorBalance?.gold || 0)}
+                        </p>
+                    </CardContent>
+                </Card>
+                <Card className="flex flex-col justify-between">
+                    <CardHeader>
+                        <CardTitle className="text-lg text-muted-foreground">Diamond Balance</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-4xl font-bold flex items-center">
+                            💎 {formatNumber(user.creatorBalance?.diamonds || 0)}
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+            
+            <Card>
+                <CardHeader>
+                    <CardTitle>Earnings (Last 30 Days)</CardTitle>
+                    <CardDescription>
+                       Total: 🪙 {formatNumber(totalGold)} and 💎 {formatNumber(totalDiamonds)}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="h-64">
+                   <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={earningsByDay}>
+                            <XAxis dataKey="date" fontSize={10} tickLine={false} axisLine={false} />
+                            <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="gold" stackId="a" fill="hsl(var(--primary))" name="Gold" radius={[4, 4, 0, 0]}/>
+                            <Bar dataKey="diamonds" stackId="a" fill="hsl(var(--chart-2))" name="Diamonds" />
+                        </BarChart>
+                    </ResponsiveContainer>
+                </CardContent>
+                 <CardFooter>
+                    <Button className="w-full">
+                        <Banknote className="mr-2 h-4 w-4"/> Cash Out Earnings
+                    </Button>
+                </CardFooter>
+            </Card>
+
+            <MonetizationStatusCard user={user} />
+
+            <Card>
+                <CardHeader><CardTitle>Recent Earnings</CardTitle></CardHeader>
+                <CardContent>
+                    <ScrollArea className="h-72">
+                        <div className="space-y-4">
+                        {mockEarnings.map(earning => (
+                            <div key={earning.id} className="flex items-center">
+                                <div className="p-2 rounded-full bg-secondary mr-3">
+                                   {earning.type === 'gift' ? <Gift className="h-5 w-5 text-secondary-foreground"/> : <MoreVertical className="h-5 w-5 text-secondary-foreground"/>}
+                                </div>
+                                <div className="flex-1">
+                                    <p className="text-sm font-semibold">
+                                        {earning.type === 'gift' && `Gift from @${earning.from.username}`}
+                                        {earning.type === 'unlock' && `Post unlock by @${earning.from.username}`}
+                                        {earning.type === 'subscription' && `New subscriber @${earning.from.username}`}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">{format(earning.timestamp, 'MMM d, yyyy')}</p>
+                                </div>
+                                <p className={cn("font-bold text-sm", earning.currency === 'gold' ? 'text-amber-500' : 'text-blue-500')}>
+                                    + {earning.amount} {earning.currency === 'gold' ? '🪙' : '💎'}
+                                </p>
+                            </div>
+                        ))}
+                        </div>
+                    </ScrollArea>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
+
+function MonetizationStatusCard({ user }: { user: User }) {
+    const accountAge = differenceInDays(new Date(), user.createdAt);
+
+    const canUseGifts = user.followers >= 1000 && accountAge >= 30;
+    const canUseLockedPosts = user.followers >= 1000 && accountAge >= 30;
+    const canUseSubscriptions = user.followers >= 50000 && accountAge >= 180;
+    
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Monetization Tools</CardTitle>
+                <CardDescription>Unlock features by growing your audience.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <MonetizationItem 
+                    title="Gifting & Locked Posts"
+                    isUnlocked={canUseGifts}
+                    criteria={[
+                        { label: 'Followers', current: user.followers, required: 1000 },
+                        { label: 'Account Age (Days)', current: accountAge, required: 30 }
+                    ]}
+                />
+                 <MonetizationItem 
+                    title="Subscriptions"
+                    isUnlocked={canUseSubscriptions}
+                    criteria={[
+                        { label: 'Followers', current: user.followers, required: 50000 },
+                        { label: 'Account Age (Days)', current: accountAge, required: 180 }
+                    ]}
+                />
+            </CardContent>
+        </Card>
+    );
+}
+
+function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUnlocked: boolean, criteria: { label: string, current: number, required: number }[] }) {
+    return (
+        <div>
+            <div className="flex justify-between items-center mb-2">
+                <h3 className="font-semibold">{title}</h3>
+                {isUnlocked 
+                    ? <Badge variant="secondary" className="bg-green-100 text-green-800">Unlocked</Badge>
+                    : <Badge variant="destructive">Locked</Badge>
+                }
+            </div>
+            {!isUnlocked && (
+                <div className="space-y-2 text-sm">
+                    {criteria.map(c => (
+                         <div key={c.label}>
+                            <div className="flex justify-between text-xs mb-1">
+                                <span>{c.label}</span>
+                                <span>{formatNumber(c.current)} / {formatNumber(c.required)}</span>
+                            </div>
+                            <Progress value={(c.current / c.required) * 100} className="h-2" />
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
 const Skeleton = ({
   className,
   ...props
@@ -801,3 +974,5 @@ const Skeleton = ({
     />
   );
 };
+
+    

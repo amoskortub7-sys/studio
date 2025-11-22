@@ -29,6 +29,7 @@ export type User = {
   diamonds: number;
   subscriptions?: string[]; // Array of creator IDs
   creatorBalance?: { gold: number; diamonds: number; };
+  createdAt: Date;
 };
 
 export type Transaction = {
@@ -40,6 +41,16 @@ export type Transaction = {
     price: string;
     transactionCode: string;
     status: 'Completed' | 'Pending' | 'Rejected';
+};
+
+export type Earning = {
+  id: string;
+  type: 'gift' | 'unlock' | 'subscription';
+  from: User;
+  amount: number;
+  currency: 'gold' | 'diamond';
+  post?: Post;
+  timestamp: Date;
 };
 
 export type Artist = {
@@ -325,7 +336,8 @@ export let mockUsers: User[] = [
     gold: 5250,
     diamonds: 120,
     subscriptions: ['user-4'],
-    creatorBalance: { gold: 500, diamonds: 20 },
+    creatorBalance: { gold: 12500, diamonds: 88 },
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 400)),
   },
   {
     id: 'user-2',
@@ -347,6 +359,7 @@ export let mockUsers: User[] = [
     gold: 200,
     diamonds: 5,
     creatorBalance: { gold: 100, diamonds: 2 },
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 200)),
   },
   {
     id: 'user-3',
@@ -371,6 +384,7 @@ export let mockUsers: User[] = [
     gold: 15000,
     diamonds: 300,
     creatorBalance: { gold: 1200, diamonds: 8 },
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 500)),
   },
   {
     id: 'user-4',
@@ -391,6 +405,7 @@ export let mockUsers: User[] = [
     gold: 800,
     diamonds: 50,
     creatorBalance: { gold: 2000, diamonds: 0 },
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 800)),
   },
   {
     id: 'user-5',
@@ -410,6 +425,7 @@ export let mockUsers: User[] = [
     following: 750,
     gold: 1200,
     diamonds: 25,
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 25)),
   },
 ];
 
@@ -842,6 +858,14 @@ export const mockBadges: Badge[] = [
     { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
 ];
 
+export const mockEarnings: Earning[] = [
+    { id: 'earn-1', type: 'gift', from: mockUsers[1], amount: 200, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 1)) },
+    { id: 'earn-2', type: 'subscription', from: mockUsers[2], amount: 8, currency: 'diamond', timestamp: new Date(new Date().setDate(new Date().getDate() - 2)) },
+    { id: 'earn-3', type: 'unlock', from: mockUsers[3], post: mockPosts[1], amount: 40, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 3)) },
+    { id: 'earn-4', type: 'gift', from: mockUsers[4], amount: 50, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 4)) },
+];
+
+
 export const mockGoldGifts: Gift[] = [
     { id: 'g1', name: 'Rose', icon: '🌹', price: 2, currency: 'gold' },
     { id: 'g2', name: 'Heart', icon: '❤️', price: 5, currency: 'gold' },
@@ -1062,3 +1086,5 @@ export const guideArticles: GuideArticleContent[] = [
     {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
     {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
 ];
+
+    
