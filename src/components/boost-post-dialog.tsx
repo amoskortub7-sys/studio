@@ -37,8 +37,8 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
 
 
   const calculateReach = (currentBudget: number, currentDuration: number) => {
-    const baseReach = 4000;
-    const maxReach = 80000;
+    const baseReach = 8000;
+    const maxReach = 140000;
     const budgetFactor = (currentBudget - 5) / (50 - 5);
     const durationFactor = (currentDuration - 4) / (20 - 4);
     const reach = baseReach + (maxReach - baseReach) * (budgetFactor * 0.7 + durationFactor * 0.3);
