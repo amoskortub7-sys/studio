@@ -77,11 +77,11 @@ export function PostCard({ post }: { post: Post }) {
   const [isBoosted, setIsBoosted] = React.useState(false);
   const { toast } = useToast();
 
-  const isLocked = post.unlockPrice && !isUnlocked;
+  const isOwnPost = post.author.id === currentUser.id;
+  const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
-  const isOwnPost = post.author.id === currentUser.id;
 
   
   const handleLike = () => {
@@ -600,5 +600,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-    

@@ -28,6 +28,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
   };
   
   const creator = mockUsers.find(u => u.id === playlist.createdBy);
+  const isOwnPlaylist = creator?.id === currentUser.id;
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -57,7 +58,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
-             {creator && (
+             {creator && !isOwnPlaylist && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
                         <Gift className="h-6 w-6"/>

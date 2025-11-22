@@ -28,6 +28,7 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
   };
   
   const creator = mockUsers.find(u => u.id === album.artist.id);
+  const isOwnAlbum = creator?.id === currentUser.id;
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -58,7 +59,7 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
-             {creator && (
+             {creator && !isOwnAlbum && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
                         <Gift className="h-6 w-6"/>
