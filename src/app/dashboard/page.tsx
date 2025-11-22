@@ -44,6 +44,7 @@ import {
   Crown,
   Star,
   Zap,
+  Check,
 } from 'lucide-react';
 import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
@@ -69,9 +70,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLe
 import { PostCard } from '@/components/post-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { getWeek } from 'date-fns';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { motion, AnimatePresence } from 'framer-motion';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement"];
@@ -197,7 +198,7 @@ export default function DashboardPage() {
           <section>
             <h2 className="text-xl font-bold mb-4">Top Content</h2>
             <div className="space-y-4">
-              {topPosts.map(post => <PostCard key={post.id} post={post} />)}
+              {topPosts.map(post => <PostCard key={post.id} post={post} onBoostPost={()=>{}} />)}
             </div>
           </section>
         );
@@ -749,4 +750,5 @@ const Skeleton = ({
   );
 };
 
+    
     
