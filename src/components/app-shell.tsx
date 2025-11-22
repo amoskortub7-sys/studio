@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -17,12 +18,13 @@ import {
   LogOut,
   Video,
   Wallet,
+  Bell,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockUsers, mockConversations } from '@/lib/data';
+import { mockUsers, mockConversations, mockNotifications } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
@@ -43,6 +45,7 @@ const desktopNavItems = [
   { href: '/reels', label: 'Reels', icon: Video },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/friends', label: 'Friends', icon: Users },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
 ];
 
 
@@ -51,6 +54,7 @@ const mobileNavItems = [
   { key: 'music', href: '/music', label: 'Music', icon: Music },
   { key: 'reels', href: '/reels', label: 'Reels', icon: Video },
   { key: 'messages', href: '/messages', label: 'Messages', icon: MessageCircle },
+  { key: 'notifications', href: '/notifications', label: 'Notifications', icon: Bell },
 ];
 
 function NotificationBadge({ count }: { count: number }) {
@@ -87,12 +91,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     music: 1,
     reels: 5,
     messages: 0,
+    notifications: 0,
   });
 
   React.useEffect(() => {
     // Calculate message notifications dynamically
     const unreadMessages = mockConversations.reduce((sum, convo) => sum + convo.unreadCount, 0);
-    setNotifications(prev => ({ ...prev, messages: unreadMessages }));
+    const unreadNotifications = mockNotifications.filter(n => !n.read).length;
+    setNotifications(prev => ({ ...prev, messages: unreadMessages, notifications: unreadNotifications }));
   }, []);
 
   const clearNotification = (section: keyof typeof notifications) => {
@@ -230,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {currentSong && <MiniPlayer variant="top" />}
 
         <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
-          <div className="grid h-16 grid-cols-5 items-center p-2">
+          <div className="grid h-16 grid-cols-6 items-center p-2">
             {mobileNavItems.map((item) => {
               const isActive = pathname === item.href;
               const notifCount = notifications[item.key as keyof typeof notifications] || 0;
@@ -358,5 +364,3 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
-
-    

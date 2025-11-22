@@ -2,7 +2,7 @@
 
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
-import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText } from 'lucide-react';
+import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -248,6 +248,54 @@ export type Gift = {
   currency: 'gold' | 'diamond';
 }
 
+// --- Notification Types ---
+
+type BaseNotification = {
+  id: string;
+  timestamp: Date;
+  read: boolean;
+};
+
+export type LikeNotification = BaseNotification & {
+  type: 'like';
+  user: User;
+  post: Post;
+};
+
+export type CommentNotification = BaseNotification & {
+  type: 'comment';
+  user: User;
+  post: Post;
+  comment: string;
+};
+
+export type FollowNotification = BaseNotification & {
+  type: 'follow';
+  user: User;
+};
+
+export type MentionNotification = BaseNotification & {
+  type: 'mention';
+  user: User;
+  post: Post;
+};
+
+export type NewReleaseNotification = BaseNotification & {
+  type: 'new_release';
+  artist: Artist;
+  album: Album;
+};
+
+export type AppNotification =
+  | LikeNotification
+  | CommentNotification
+  | FollowNotification
+  | MentionNotification
+  | NewReleaseNotification;
+  
+// --- End Notification Types ---
+
+
 export let mockUsers: User[] = [
   {
     id: 'user-1',
@@ -366,7 +414,7 @@ export let allMockThemes: ConversationTheme[] = [
   { name: 'love', displayName: 'Love ❤️', color: { primary: '#e91e63', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/love-theme/400/400' },
   { name: 'family', displayName: 'Family 👨‍👩‍👧‍👦', color: { primary: '#4caf50', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/family-theme/400/400' },
   { name: 'best-friends', displayName: 'Best Friends 🤞', color: { primary: '#ff9800', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/friends-theme/400/400' },
-  { name: 'football', displayName: 'Football ⚽', color: { primary: '#009688', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/football-theme/400/400' },
+  { name: 'football', displayName: 'Football ⚽️', color: { primary: '#009688', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/football-theme/400/400' },
   { name: 'city', displayName: 'City 🏙️', color: { primary: '#2196f3', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/city-theme/400/400' },
   { name: 'royal', displayName: 'Royal 👑', color: { primary: '#673ab7', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/royal-theme/400/400' },
   { name: 'basketball', displayName: 'Basketball 🏀', color: { primary: '#ff5722', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/basketball-theme/400/400' },
@@ -945,6 +993,51 @@ export const mockDiamondGifts: Gift[] = [
     { id: 'd49', name: 'Lucky Charm', icon: '🍀', price: 5, currency: 'diamond' },
     { id: 'd50', name: 'Diamond Heart', icon: '💎', price: 50, currency: 'diamond' },
 ];
+
+// --- Mock Notifications ---
+export let mockNotifications: AppNotification[] = [
+  {
+    id: 'notif-1',
+    type: 'like',
+    user: mockUsers[1],
+    post: mockPosts[1],
+    timestamp: new Date(now.setHours(now.getHours() - 1)),
+    read: false,
+  },
+  {
+    id: 'notif-2',
+    type: 'follow',
+    user: mockUsers[2],
+    timestamp: new Date(now.setHours(now.getHours() - 3)),
+    read: false,
+  },
+  {
+    id: 'notif-3',
+    type: 'comment',
+    user: mockUsers[3],
+    post: mockPosts[1],
+    comment: 'This is amazing! 🔥',
+    timestamp: new Date(now.setHours(now.getHours() - 5)),
+    read: true,
+  },
+    {
+    id: 'notif-4',
+    type: 'new_release',
+    artist: mockArtists[0],
+    album: mockAlbums[0],
+    timestamp: new Date(yesterday.setDate(yesterday.getDate() - 1)),
+    read: true,
+  },
+  {
+    id: 'notif-5',
+    type: 'mention',
+    user: mockUsers[4],
+    post: mockPosts[0],
+    timestamp: new Date(twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)),
+    read: true,
+  },
+];
+
 
 // --- Dashboard/page.tsx specific imports ---
 export const badgeIcons = {
