@@ -16,6 +16,7 @@ import {
   Settings,
   LogOut,
   Video,
+  Wallet,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -170,6 +171,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <MessageCircle /> Messages
                                 </Button>
                             </Link>
+                            <Link href="/buy-currency" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <Wallet /> Buy Currency
+                                </Button>
+                            </Link>
                         </nav>
                         <Separator />
                         <footer className="p-2">
@@ -258,6 +264,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                     <User className="h-5 w-5" />
                     <span>Profile</span>
+                </Button>
+            </Link>
+             <Link href="/buy-currency">
+                <Button
+                    variant={pathname === '/buy-currency' ? 'secondary' : 'ghost'}
+                    className="w-full justify-start gap-3 px-4 py-6 text-base"
+                >
+                    <Wallet className="h-5 w-5" />
+                    <span>Buy Currency</span>
                 </Button>
             </Link>
              <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
