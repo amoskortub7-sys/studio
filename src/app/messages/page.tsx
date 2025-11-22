@@ -36,9 +36,10 @@ import {
     Crown,
     UserMinus,
     Edit,
+    BarChart3,
 } from 'lucide-react';
-import { mockConversations, mockUsers, getImage, allMockThemes } from '@/lib/data';
-import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder } from '@/lib/data';
+import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -63,6 +64,7 @@ import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { generateChatBackground } from '@/ai/flows/generate-chat-background';
+import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 
 
 export default function MessagesPage() {
@@ -140,9 +142,17 @@ export default function MessagesPage() {
     router.push('/messages');
   };
 
-  const handleUpdateConversation = (updatedConvo: Conversation) => {
-    setConversations(prev => prev.map(c => c.id === updatedConvo.id ? updatedConvo : c));
-  }
+ const handleUpdateConversation = (updatedConvo: Conversation) => {
+    setConversations(prev => {
+      const newConversations = prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c));
+      // Also update the mockConversations array to persist changes across navigations
+      const mockIndex = mockConversations.findIndex(c => c.id === updatedConvo.id);
+      if (mockIndex > -1) {
+        mockConversations[mockIndex] = updatedConvo;
+      }
+      return newConversations;
+    });
+  };
   
   const handleCreateConversation = (newConvo: Conversation) => {
     // Check if a conversation with these participants already exists for direct messages
@@ -159,6 +169,7 @@ export default function MessagesPage() {
     }
 
     setConversations(prev => [newConvo, ...prev]);
+    mockConversations.unshift(newConvo); // Persist for mock
     handleSelectConvo(newConvo.id);
   }
 
@@ -301,6 +312,9 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     if (message.voiceMemo) {
         content = "Sent a voice message";
     }
+    if (message.poll) {
+        content = "Sent a poll";
+    }
 
     const fullPreview = `${prefix}${content}`;
     const words = fullPreview.split(' ');
@@ -403,6 +417,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const participant = getParticipant(conversation);
     const isGroup = conversation.type === 'group';
     const isAdmin = conversation.adminIds?.includes(currentUser.id) ?? false;
+    const pinnedMessage = conversation.pinnedMessageId ? messages.find(m => m.id === conversation.pinnedMessageId) : null;
 
     React.useEffect(() => {
         setMessages(conversation.messages);
@@ -465,6 +480,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         sendMessage({ image: getImage('post1') });
     }
     
+    const handleSendPoll = (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] }) => {
+       const newPoll: Poll = {
+            question: poll.question,
+            options: poll.options.map(opt => ({ text: opt, votes: 0 })),
+            totalVotes: 0,
+       };
+       sendMessage({ poll: newPoll });
+    }
+
     const handleStartRecording = () => {
       setIsRecording(true);
       setRecordingDuration(0);
@@ -495,6 +519,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight });
         }
     }, [messages]);
+    
+    const handlePinMessage = (messageId: string | null) => {
+        onUpdateConversation({ ...conversation, pinnedMessageId: messageId });
+        toast({ title: messageId ? 'Message pinned!' : 'Message unpinned.' });
+    };
 
     const renderMessageGroup = (group: Message[], groupIndex: number) => {
         const messageDate = group[0].timestamp;
@@ -559,10 +588,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 </div>
             )
         }
+        
+        const onMessageLongPress = (e: React.MouseEvent) => {
+            e.preventDefault();
+            // Implement dropdown logic here if needed
+        };
 
         const bubbleClasses = cn(
             'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
-             !msg.image && !msg.voiceMemo && 'px-3 py-2',
+             !msg.image && !msg.voiceMemo && !msg.poll && 'px-3 py-2',
             isOwn ? `bg-[--chat-outgoing] text-[--chat-outgoing-foreground]` : 'bg-background',
             isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
             isOwn ? (isLastInGroup ? 'rounded-br-lg' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-lg' : 'rounded-bl-sm'),
@@ -584,33 +618,47 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                      {isGroup && isFirstInGroup && !isOwn && (
                         <p className="text-xs text-muted-foreground ml-2">{msg.sender.name}</p>
                     )}
-                    <div className={bubbleClasses}>
-                        {msg.voiceMemo ? (
-                            <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
-                        ) : msg.image ? (
-                            <Image 
-                                src={msg.image.imageUrl} 
-                                alt="Sent image" 
-                                width={300} 
-                                height={300}
-                                className="rounded-lg object-cover w-full max-w-[300px]"
-                            />
-                        ) : (
-                            <p className="break-words">{contentWithHighlight}</p>
-                        )}
-                         <AnimatePresence>
-                            <motion.div 
-                                initial={{ opacity: 0, scale: 0.5, y: 10 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.5, y: 10 }}
-                                className="absolute -top-3 -right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1"
-                            >
-                                <button onClick={() => handleReaction(msg.id, '❤️')} className="bg-card rounded-full p-1 shadow-md hover:scale-110 transition-transform">
-                                    <Heart className="h-4 w-4 text-muted-foreground" />
-                                </button>
-                            </motion.div>
-                        </AnimatePresence>
-                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                         <div onContextMenu={onMessageLongPress} className={bubbleClasses}>
+                            {msg.poll ? (
+                                <div className="p-3">
+                                   <PostPoll poll={msg.poll} postId={msg.id} />
+                                </div>
+                            ) : msg.voiceMemo ? (
+                                <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
+                            ) : msg.image ? (
+                                <Image 
+                                    src={msg.image.imageUrl} 
+                                    alt="Sent image" 
+                                    width={300} 
+                                    height={300}
+                                    className="rounded-lg object-cover w-full max-w-[300px]"
+                                />
+                            ) : (
+                                <p className="break-words">{contentWithHighlight}</p>
+                            )}
+                         </div>
+                      </DropdownMenuTrigger>
+                       <DropdownMenuContent>
+                            <DropdownMenuItem onClick={() => handleReaction(msg.id, '❤️')}>React with ❤️</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleReaction(msg.id, '👍')}>React with 👍</DropdownMenuItem>
+                            {isAdmin && isGroup && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    {conversation.pinnedMessageId === msg.id ? (
+                                         <DropdownMenuItem onClick={() => handlePinMessage(null)}>
+                                            <PinOff className="mr-2 h-4 w-4" /> Unpin Message
+                                        </DropdownMenuItem>
+                                    ) : (
+                                        <DropdownMenuItem onClick={() => handlePinMessage(msg.id)}>
+                                            <Pin className="mr-2 h-4 w-4" /> Pin Message
+                                        </DropdownMenuItem>
+                                    )}
+                                </>
+                            )}
+                       </DropdownMenuContent>
+                    </DropdownMenu>
                     {msg.reactions && msg.reactions.length > 0 && (
                         <div className="flex gap-1 bg-card border rounded-full px-2 py-0.5 -mt-2 z-10 shadow-sm">
                             {msg.reactions.map((r, i) => (
@@ -731,6 +779,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </DropdownMenu>
         </div>
       </header>
+       {pinnedMessage && (
+            <div className="p-2 px-4 border-b bg-background/80 backdrop-blur-sm flex items-center gap-2 text-sm">
+                <Pin className="h-4 w-4 shrink-0 text-muted-foreground"/>
+                <p className="flex-1 text-muted-foreground truncate">
+                    <span className="font-semibold text-foreground">{pinnedMessage.sender.name.split(' ')[0]}:</span> {pinnedMessage.content}
+                </p>
+                <button onClick={() => handlePinMessage(null)} className="shrink-0"><X className="h-4 w-4 text-muted-foreground"/></button>
+            </div>
+       )}
       <div className="relative flex-1 bg-cover bg-center">
           <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
           <ScrollArea ref={scrollAreaRef} className="h-full">
@@ -779,6 +836,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                           <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
                               <ImageIcon className="h-4 w-4" /> Photo or Video
                           </Button>
+                          {isGroup && (
+                              <CreatePollButton setPoll={handleSendPoll}>
+                                  <div role="button" className="w-full">
+                                    <Button variant="ghost" className="justify-start gap-2 w-full">
+                                      <BarChart3 className="h-4 w-4" /> Poll
+                                    </Button>
+                                  </div>
+                              </CreatePollButton>
+                          )}
                       </div>
                   </PopoverContent>
               </Popover>

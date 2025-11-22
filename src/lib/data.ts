@@ -156,6 +156,7 @@ export type Message = {
   content: string;
   image?: ImagePlaceholder;
   voiceMemo?: VoiceMemo;
+  poll?: Poll;
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
@@ -184,6 +185,7 @@ export type Conversation = {
   isPinned?: boolean;
   isMuted?: boolean;
   theme?: ConversationTheme;
+  pinnedMessageId?: string | null;
 };
 
 type NewAlbumFeedItem = {
