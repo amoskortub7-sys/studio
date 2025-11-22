@@ -261,11 +261,13 @@ export function PostCard({ post }: { post: Post }) {
                            <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
                         </div>
                       </CommentsSheet>
-                      <GiftingDialog currentUser={currentUser} creator={post.author}>
-                        <div role="button" className="w-full">
-                           <ActionButton icon={Gift} label="Gift" isBackgroundPost />
-                        </div>
-                      </GiftingDialog>
+                      {post.author.followers > 1000 && (
+                        <GiftingDialog currentUser={currentUser} creator={post.author}>
+                          <div role="button" className="w-full">
+                             <ActionButton icon={Gift} label="Gift" isBackgroundPost />
+                          </div>
+                        </GiftingDialog>
+                      )}
                       <ShareDialog post={post} postUrl={postUrl}>
                         <div role="button" className="w-full">
                           <ActionButton icon={Share2} label="Share" isBackgroundPost />
@@ -365,6 +367,8 @@ export function PostCard({ post }: { post: Post }) {
 
 function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string }) {
     const currentUser = mockUsers[0];
+    const canGift = post.author.followers > 1000;
+
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
             <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
@@ -386,18 +390,20 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post,
                 </div>
             </div>
             <Separator />
-            <div className="grid w-full grid-cols-4 text-muted-foreground">
+            <div className={cn("grid w-full text-muted-foreground", canGift ? "grid-cols-4" : "grid-cols-3")}>
                 <ActionButton icon={Heart} label="Like" onClick={onLike} isLiked={isLiked} />
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label="Comment" />
                     </div>
                 </CommentsSheet>
-                <GiftingDialog currentUser={currentUser} creator={post.author}>
-                    <div role="button" className="w-full">
-                        <ActionButton icon={Gift} label="Gift" />
-                    </div>
-                </GiftingDialog>
+                {canGift && (
+                  <GiftingDialog currentUser={currentUser} creator={post.author}>
+                      <div role="button" className="w-full">
+                          <ActionButton icon={Gift} label="Gift" />
+                      </div>
+                  </GiftingDialog>
+                )}
                 <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
                         <ActionButton icon={Share2} label="Share" />

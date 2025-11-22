@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -15,10 +16,11 @@ import {
     Flag,
     ThumbsDown,
     Link as LinkIcon,
+    Gift,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import type { Post } from '@/lib/data';
+import type { Post, User } from '@/lib/data';
 import { cn, formatNumber } from '@/lib/utils';
 import { UserAvatar } from './user-avatar';
 import { Button } from './ui/button';
@@ -32,6 +34,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { mockUsers } from '@/lib/data';
+import { GiftingDialog } from './gifting-dialog';
 
 
 const CONTENT_LENGTH_THRESHOLD = 100;
@@ -44,6 +48,7 @@ export function VideoPost({ post }: { post: Post }) {
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const { toast } = useToast();
+  const currentUser = mockUsers[0];
   
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
@@ -143,6 +148,8 @@ export function VideoPost({ post }: { post: Post }) {
     return <>{children}</>;
   };
 
+  const canGift = post.author.followers > 1000;
+
   return (
     <div className="relative h-full w-full bg-black flex items-center justify-center" onClick={handleVideoTap}>
       <video
@@ -196,19 +203,19 @@ export function VideoPost({ post }: { post: Post }) {
 
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-6">
-                <div className="flex flex-col items-center">
-                    <Button variant="ghost" className="h-auto p-0" onClick={handleLike}>
-                        <Heart className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
-                    </Button>
-                    <button className="text-sm font-bold drop-shadow-md cursor-pointer">
-                        {formatNumber(likeCount)}
-                    </button>
-                </div>
+                <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
                 <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label={formatNumber(post.comments.length)} />
                     </div>
                 </CommentsSheet>
+                {canGift && (
+                    <GiftingDialog currentUser={currentUser} creator={post.author}>
+                        <div role="button" className="w-full">
+                            <ActionButton icon={Gift} label="Gift" />
+                        </div>
+                    </GiftingDialog>
+                )}
                 <ShareDialog post={post} postUrl={postUrl}>
                      <div role="button" className="w-full">
                         <ActionButton icon={Share2} label={formatNumber(post.shares)} />
