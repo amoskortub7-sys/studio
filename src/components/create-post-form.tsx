@@ -81,8 +81,8 @@ const getDailyAiBackground = () => {
   return `https://picsum.photos/seed/${seed}/800/800`;
 };
 
-export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; onPostCreated?: () => void; isSheet?: boolean; }) {
-  const [content, setContent] = React.useState('');
+export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = '' }: { user: User; onPostCreated?: () => void; isSheet?: boolean; initialContent?: string; }) {
+  const [content, setContent] = React.useState(initialContent);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
@@ -98,6 +98,10 @@ export function CreatePostForm({ user, onPostCreated, isSheet }: { user: User; o
   const [background, setBackground] = React.useState<string>('bg-white');
   const [isBackgroundSelectorOpen, setIsBackgroundSelectorOpen] = React.useState(false);
   const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
+  
+  React.useEffect(() => {
+    setContent(initialContent);
+  }, [initialContent]);
 
   const isEligibleForLock = user.followers > 10000;
   const isTextOnlyPost = imagePreviews.length === 0 && !poll;
@@ -862,5 +866,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-    

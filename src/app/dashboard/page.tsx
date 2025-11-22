@@ -45,8 +45,9 @@ import {
   Star,
   Zap,
   Check,
+  Megaphone,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, CreatorAnalyticsData, GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, Challenge, Badge, mockBadges, User } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import {
   Select,
@@ -73,6 +74,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { getWeek } from 'date-fns';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { motion, AnimatePresence } from 'framer-motion';
+import { CreatePostForm } from '@/components/create-post-form';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement"];
@@ -112,6 +114,9 @@ export default function DashboardPage() {
       .sort((a, b) => (b.likedBy.length + b.comments.length) - (a.likedBy.length + a.comments.length))
       .slice(0, 5);
   }, [currentUser.id]);
+  
+  // For simulation, let's say top fans are the first few users who are not the creator
+  const topFans = mockUsers.filter(u => u.id !== currentUser.id).slice(0, 3);
 
   const renderContent = () => {
     switch(activeTab) {
@@ -204,20 +209,9 @@ export default function DashboardPage() {
         );
       case 'Engagement':
          return (
-             <section>
-                <h2 className="text-xl font-bold mb-2">Engagement</h2>
-                <Card>
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <div className="bg-secondary p-3 rounded-full">
-                            <BarChart3 className="h-6 w-6 text-secondary-foreground" />
-                        </div>
-                        <div className="flex-1">
-                            <h3 className="font-bold">Recognize your newest top fans</h3>
-                            <p className="text-sm text-muted-foreground">You have new top fans. Mentioning them to show appreciation can help engagement.</p>
-                        </div>
-                        <ChevronRight className="text-muted-foreground" />
-                    </CardContent>
-                </Card>
+             <section className="space-y-6">
+                <h2 className="text-xl font-bold">Engagement</h2>
+                <TopFansCard topFans={topFans} creator={currentUser}/>
             </section>
          )
       default:
@@ -650,7 +644,7 @@ function WeeklyChecklistCard() {
             <div className="space-y-3">
               {challenges.map(challenge => (
                 <div key={challenge.id} className="flex items-center space-x-3">
-                  <div className="flex h-5 w-5 items-center justify-center rounded-sm border border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground">
+                  <div className="flex h-5 w-5 items-center justify-center rounded-sm border border-primary">
                     <AnimatePresence>
                       {challenge.isCompleted && (
                         <motion.div
@@ -659,7 +653,7 @@ function WeeklyChecklistCard() {
                           exit={{ scale: 0, opacity: 0 }}
                           transition={{ duration: 0.2 }}
                         >
-                          <Check className="h-4 w-4" />
+                          <Check className="h-4 w-4 text-primary" />
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -738,6 +732,64 @@ function BadgesCard() {
     );
 }
 
+function TopFansCard({ topFans, creator }: { topFans: User[], creator: User }) {
+  const [isMentionDialogOpen, setIsMentionDialogOpen] = React.useState(false);
+  const [mentionUser, setMentionUser] = React.useState<User | null>(null);
+
+  const handleMention = (fan: User) => {
+    setMentionUser(fan);
+    setIsMentionDialogOpen(true);
+  };
+  
+  const initialContent = mentionUser ? `Huge thanks to @${mentionUser.username} for being a top fan! Your support means the world to me. 🚀` : '';
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Recognize Your Top Fans</CardTitle>
+          <CardDescription>Show appreciation to your most engaged followers. Mentioning them can help increase engagement.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {topFans.map(fan => (
+              <div key={fan.id} className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <UserAvatar user={fan} />
+                  <div>
+                    <p className="font-semibold">{fan.name}</p>
+                    <p className="text-sm text-muted-foreground">@{fan.username}</p>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => handleMention(fan)}>
+                  <Megaphone className="mr-2 h-4 w-4" />
+                  Mention
+                </Button>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+      
+      <Dialog open={isMentionDialogOpen} onOpenChange={setIsMentionDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Mention Your Top Fan</DialogTitle>
+            </DialogHeader>
+            <div className="pt-4">
+              <CreatePostForm 
+                user={creator} 
+                onPostCreated={() => setIsMentionDialogOpen(false)} 
+                initialContent={initialContent}
+              />
+            </div>
+          </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+
 const Skeleton = ({
   className,
   ...props
@@ -749,6 +801,3 @@ const Skeleton = ({
     />
   );
 };
-
-    
-    
