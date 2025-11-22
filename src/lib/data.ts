@@ -178,6 +178,7 @@ export type Conversation = {
   name?: string; // Group name
   avatar?: ImagePlaceholder; // Group avatar
   participants: User[];
+  adminIds?: string[]; // For group chats
   messages: Message[];
   unreadCount: number;
   isPinned?: boolean;
@@ -727,7 +728,7 @@ const groupMessages: Message[] = [
 
 
 export let mockConversations: Conversation[] = [
-    { id: 'convo-group-1', type: 'group', name: 'Project Team', avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
+    { id: 'convo-group-1', type: 'group', name: 'Project Team', adminIds: ['user-1', 'user-2'], avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
     { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
     { id: 'convo-2', type: 'direct', participants: [currentUser, mockUsers[2]], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
     { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'royal') },

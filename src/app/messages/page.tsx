@@ -33,9 +33,12 @@ import {
     Pause,
     Palette,
     Loader2,
+    Crown,
+    UserMinus,
+    Edit,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes } from '@/lib/data';
-import type { Conversation, Message, User, VoiceMemo, ConversationTheme } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -45,7 +48,7 @@ import { cn, formatTime } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow, isSameDay } from 'date-fns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
@@ -104,9 +107,7 @@ export default function MessagesPage() {
             const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
             
             // This is a key change: update the state in a safe way
-            setConversations(prevConvos => 
-                prevConvos.map(c => c.id === updatedConvo.id ? updatedConvo : c)
-            );
+            handleUpdateConversation(updatedConvo);
         }
 
         // Clean up URL params to prevent re-triggering
@@ -401,6 +402,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     
     const participant = getParticipant(conversation);
     const isGroup = conversation.type === 'group';
+    const isAdmin = conversation.adminIds?.includes(currentUser.id) ?? false;
 
     React.useEffect(() => {
         setMessages(conversation.messages);
@@ -417,17 +419,16 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             ...messageData,
         };
         const newMessages = [...messages, message];
-        setMessages(newMessages);
         onUpdateConversation({ ...conversation, messages: newMessages });
 
 
         // Simulate typing and read receipts
         setTimeout(() => {
-          setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'delivered'} : m));
+          onUpdateConversation({ ...conversation, messages: newMessages.map(m => m.id === message.id ? {...m, status: 'delivered'} : m) });
         }, 500);
         
         setTimeout(() => {
-           setMessages(prev => prev.map(m => m.id === message.id ? {...m, status: 'read'} : m));
+           onUpdateConversation({ ...conversation, messages: newMessages.map(m => m.id === message.id ? {...m, status: 'read'} : m) });
            if (!isGroup) setIsTyping(false);
         }, 2000);
     };
@@ -441,24 +442,23 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
     
     const handleReaction = (messageId: string, emoji: string) => {
-      setMessages(prevMessages => 
-        prevMessages.map(msg => {
-          if (msg.id === messageId) {
-            const existingReactionIndex = msg.reactions.findIndex(r => r.userId === currentUser.id);
-            if (existingReactionIndex > -1) {
-              const newReactions = [...msg.reactions];
-              if (newReactions[existingReactionIndex].emoji === emoji) {
-                return { ...msg, reactions: newReactions.filter((_, i) => i !== existingReactionIndex) };
-              }
-              newReactions[existingReactionIndex].emoji = emoji;
-              return { ...msg, reactions: newReactions };
-            } else {
-              return { ...msg, reactions: [...msg.reactions, { userId: currentUser.id, emoji }] };
+      const newMessages = messages.map(msg => {
+        if (msg.id === messageId) {
+          const existingReactionIndex = msg.reactions.findIndex(r => r.userId === currentUser.id);
+          if (existingReactionIndex > -1) {
+            const newReactions = [...msg.reactions];
+            if (newReactions[existingReactionIndex].emoji === emoji) {
+              return { ...msg, reactions: newReactions.filter((_, i) => i !== existingReactionIndex) };
             }
+            newReactions[existingReactionIndex].emoji = emoji;
+            return { ...msg, reactions: newReactions };
+          } else {
+            return { ...msg, reactions: [...msg.reactions, { userId: currentUser.id, emoji }] };
           }
-          return msg;
-        })
-      );
+        }
+        return msg;
+      });
+      onUpdateConversation({ ...conversation, messages: newMessages });
     };
 
     const handleSendImage = () => {
@@ -672,7 +672,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 <ArrowLeft />
             </Button>
         )}
-        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} />
+        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} onUpdateConversation={onUpdateConversation} />
         <div className="ml-auto flex items-center gap-2">
             {!isGroup && participant && (
                 <>
@@ -716,14 +716,16 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                          </DropdownMenuItem>
                     </ThemeSelector>
                     <DropdownMenuSeparator/>
+                    {isGroup && isAdmin && (
+                        <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Manage Group</DropdownMenuItem>
+                        </GroupMembersDialog>
+                    )}
                     {!isGroup && participant && (
                         <>
                             <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
                             <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
                         </>
-                    )}
-                    {isGroup && (
-                         <DropdownMenuItem><UserPlus className="mr-2 h-4 w-4"/> Add Member</DropdownMenuItem>
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -802,15 +804,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-function ChatHeader({ conversation, participant, currentUser }: { conversation: Conversation; participant: User | undefined; currentUser: User;}) {
+function ChatHeader({ conversation, participant, currentUser, onUpdateConversation }: { conversation: Conversation; participant: User | undefined; currentUser: User; onUpdateConversation: (c: Conversation) => void; }) {
     const isGroup = conversation.type === 'group';
     
     if (isGroup) {
         return (
-            <GroupMembersDialog conversation={conversation}>
+            <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser}>
                 <button className="flex items-center gap-3 text-left">
                      {conversation.avatar ? (
-                         <Image src={conversation.avatar.imageUrl} alt={conversation.name || 'Group'} width={40} height={40} className="rounded-full h-10 w-10" />
+                         <Image src={conversation.avatar.imageUrl} alt={conversation.name || 'Group'} width={40} height={40} className="rounded-full h-10 w-10 object-cover" />
                      ) : (
                         <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center"><Users className="h-5 w-5"/></div>
                      )}
@@ -838,32 +840,169 @@ function ChatHeader({ conversation, participant, currentUser }: { conversation: 
     return null;
 }
 
-function GroupMembersDialog({ conversation, children }: { conversation: Conversation, children: React.ReactNode }) {
+function GroupMembersDialog({ conversation, children, onUpdateConversation, currentUser }: { conversation: Conversation, children: React.ReactNode, onUpdateConversation: (c: Conversation) => void; currentUser: User; }) {
+    const [name, setName] = React.useState(conversation.name || '');
+    const [isEditingName, setIsEditingName] = React.useState(false);
+    const [avatar, setAvatar] = React.useState<File | null>(null);
+    const [avatarPreview, setAvatarPreview] = React.useState(conversation.avatar?.imageUrl);
+    const avatarInputRef = React.useRef<HTMLInputElement>(null);
+    const [isAddMemberOpen, setIsAddMemberOpen] = React.useState(false);
+
+    const { toast } = useToast();
+    const isAdmin = conversation.adminIds?.includes(currentUser.id) ?? false;
+    
+    const handleNameSave = () => {
+        onUpdateConversation({ ...conversation, name });
+        setIsEditingName(false);
+        toast({ title: 'Group name updated!' });
+    };
+    
+    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setAvatar(file);
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const result = reader.result as string;
+                setAvatarPreview(result);
+                onUpdateConversation({ ...conversation, avatar: { ...(conversation.avatar || getImage('album-art-1')), imageUrl: result } });
+                toast({ title: 'Group avatar updated!' });
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+    
+    const handleRemoveMember = (memberId: string) => {
+        const newParticipants = conversation.participants.filter(p => p.id !== memberId);
+        onUpdateConversation({ ...conversation, participants: newParticipants });
+        toast({ title: 'Member removed.' });
+    };
+
+    const handleAddMembers = (newMembers: User[]) => {
+        const updatedParticipants = [...conversation.participants];
+        newMembers.forEach(newMember => {
+            if (!updatedParticipants.some(p => p.id === newMember.id)) {
+                updatedParticipants.push(newMember);
+            }
+        });
+        onUpdateConversation({ ...conversation, participants: updatedParticipants });
+        toast({ title: `${newMembers.length} member(s) added.`});
+    };
+
     return (
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                    <DialogTitle>{conversation.name}</DialogTitle>
-                    <p className="text-sm text-muted-foreground">{conversation.participants.length} Members</p>
-                </DialogHeader>
-                <ScrollArea className="h-96 mt-4">
-                    <div className="flex flex-col gap-2 p-1">
-                        {conversation.participants.map(user => (
-                            <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent">
-                                <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
-                                <div className="text-left">
-                                    <Link href={`/profile/${user.username}`} className="font-semibold hover:underline">{user.name}</Link>
-                                    <p className="text-sm text-gray-400">@{user.username}</p>
-                                 </div>
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="relative group">
+                            <Avatar className="w-24 h-24">
+                                {avatarPreview ? <AvatarImage src={avatarPreview} /> : <AvatarFallback><Users className="w-10 h-10" /></AvatarFallback>}
+                            </Avatar>
+                            {isAdmin && (
+                                <button onClick={() => avatarInputRef.current?.click()} className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Edit className="w-8 h-8 text-white" />
+                                </button>
+                            )}
+                             <input type="file" accept="image/*" ref={avatarInputRef} onChange={handleAvatarChange} className="hidden" />
+                        </div>
+                        {isEditingName ? (
+                            <div className="flex items-center gap-2">
+                                <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus onBlur={handleNameSave} onKeyDown={(e) => e.key === 'Enter' && handleNameSave()} />
+                                <Button size="sm" onClick={handleNameSave}>Save</Button>
                             </div>
-                        ))}
+                        ) : (
+                            <DialogTitle className="flex items-center gap-2 text-2xl">
+                                {conversation.name}
+                                {isAdmin && <button onClick={() => setIsEditingName(true)}><Edit className="w-4 h-4 text-muted-foreground" /></button>}
+                            </DialogTitle>
+                        )}
+                        <p className="text-sm text-muted-foreground">{conversation.participants.length} Members</p>
+                    </div>
+                </DialogHeader>
+                <ScrollArea className="h-64 mt-4 -mx-4">
+                    <div className="flex flex-col gap-2 px-4">
+                        {isAdmin && (
+                            <Dialog open={isAddMemberOpen} onOpenChange={setIsAddMemberOpen}>
+                                <DialogTrigger asChild>
+                                    <Button variant="outline" className="w-full"><UserPlus className="mr-2 h-4 w-4"/> Add Member</Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader><DialogTitle>Add Members</DialogTitle></DialogHeader>
+                                    <AddMembersDialog currentMembers={conversation.participants} onAddMembers={(newMembers) => {
+                                        handleAddMembers(newMembers);
+                                        setIsAddMemberOpen(false);
+                                    }}/>
+                                </DialogContent>
+                            </Dialog>
+                        )}
+                        {conversation.participants.map(user => {
+                            const userIsAdmin = conversation.adminIds?.includes(user.id);
+                            return (
+                                <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent group">
+                                    <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
+                                    <div className="text-left flex-1">
+                                        <Link href={`/profile/${user.username}`} className="font-semibold hover:underline flex items-center gap-2">
+                                            {user.name}
+                                            {userIsAdmin && <Crown className="w-4 h-4 text-amber-500"/>}
+                                        </Link>
+                                        <p className="text-sm text-gray-400">@{user.username}</p>
+                                    </div>
+                                    {isAdmin && user.id !== currentUser.id && (
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreVertical className="w-4 h-4" /></Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent>
+                                                <DropdownMenuItem onClick={() => handleRemoveMember(user.id)} className="text-destructive">
+                                                    <UserMinus className="mr-2 h-4 w-4"/>Remove from Group
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 </ScrollArea>
             </DialogContent>
         </Dialog>
     )
 }
+
+function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: User[], onAddMembers: (newMembers: User[]) => void }) {
+    const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
+    const nonMemberFriends = mockUsers.filter(u => u.role !== 'artist' && !currentMembers.some(cm => cm.id === u.id));
+
+    const handleToggleUser = (user: User) => {
+        setSelectedUsers(prev => 
+            prev.some(su => su.id === user.id)
+                ? prev.filter(su => su.id !== user.id)
+                : [...prev, user]
+        );
+    };
+
+    return (
+        <div className="flex flex-col gap-4">
+             <ScrollArea className="h-96 mt-4 -mx-4">
+                    <div className="flex flex-col gap-2 px-4">
+                        {nonMemberFriends.map(user => (
+                            <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent cursor-pointer" onClick={() => handleToggleUser(user)}>
+                                <Checkbox checked={selectedUsers.some(su => su.id === user.id)} />
+                                <UserAvatar user={user} />
+                                <div>
+                                    <p className="font-semibold">{user.name}</p>
+                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+            </ScrollArea>
+            <Button onClick={() => onAddMembers(selectedUsers)} disabled={selectedUsers.length === 0}>Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Members</Button>
+        </div>
+    );
+}
+
 
 function ReadReceipt({ status }: { status: Message['status'] }) {
     if (status === 'sent') {
@@ -908,6 +1047,7 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                 type: 'group',
                 name: `Group with ${selectedUsers.map(u => u.name.split(' ')[0]).join(', ')}`,
                 participants: [currentUser, ...selectedUsers],
+                adminIds: [currentUser.id],
                 messages: [],
                 unreadCount: 0,
             };
