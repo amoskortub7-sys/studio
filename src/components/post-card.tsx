@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3 } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from './image-lightbox';
@@ -28,6 +29,8 @@ import { CommentsSheet } from './comments-sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
 import { mockUsers } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
+import { PostAnalyticsDialog } from './post-analytics-dialog';
+import { BoostPostDialog } from './boost-post-dialog';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -71,12 +74,14 @@ export function PostCard({ post }: { post: Post }) {
   const [isUnlocked, setIsUnlocked] = React.useState(false);
   const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const [isBoosted, setIsBoosted] = React.useState(false);
   const { toast } = useToast();
 
   const isLocked = post.unlockPrice && !isUnlocked;
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
+  const isOwnPost = post.author.id === currentUser.id;
 
   
   const handleLike = () => {
@@ -179,7 +184,7 @@ export function PostCard({ post }: { post: Post }) {
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -199,7 +204,7 @@ export function PostCard({ post }: { post: Post }) {
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
             </div>
         ) : hasBackground ? (
             <div
@@ -227,53 +232,32 @@ export function PostCard({ post }: { post: Post }) {
                     </Link>
                     <p className="text-xs text-white/70">{post.createdAt}</p>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
-                      <MoreHorizontal className="h-5 w-5" />
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
+                          <MoreHorizontal className="h-5 w-5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                     <DropdownMenuContent>
+                        {isOwnPost && (
+                            <>
+                                <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
+                                </BoostPostDialog>
+                                <DropdownMenuSeparator />
+                            </>
+                        )}
+                        <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
+                        <DropdownMenuItem>Mute post</DropdownMenuItem>
+                        <DropdownMenuItem>Block user</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </header>
               <div className="relative flex-1 flex items-center justify-center">
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
               <footer className="relative flex-col items-start gap-2 z-10">
-                <div className="flex w-full items-center justify-between text-sm text-white/80">
-                    <LikesDialog post={post} likeCount={likeCount}>
-                      <button className="flex items-center gap-1">
-                          <div className="p-1 rounded-full bg-white/90">
-                              <Heart className="h-3 w-3 text-red-500 fill-current" />
-                          </div>
-                          <span>{formatNumber(likeCount)}</span>
-                      </button>
-                    </LikesDialog>
-                     <div className="flex items-center gap-4">
-                        <CommentsSheet post={post}>
-                          <button>{formatNumber(post.comments.length)} comments</button>
-                        </CommentsSheet>
-                        <ShareDialog post={post} postUrl={postUrl}>
-                          <button>{formatNumber(post.shares)} shares</button>
-                        </ShareDialog>
-                    </div>
-                </div>
-                <Separator className="bg-white/20 my-2"/>
-                <div className="grid w-full grid-cols-4 text-white/90">
-                      <ActionButton icon={Heart} label="Like" isBackgroundPost onClick={handleLike} isLiked={isLiked} />
-                      <CommentsSheet post={post}>
-                        <div role="button" className="w-full">
-                           <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost />
-                        </div>
-                      </CommentsSheet>
-                      {post.author.followers > 1000 && (
-                        <GiftingDialog currentUser={currentUser} creator={post.author}>
-                          <div role="button" className="w-full">
-                             <ActionButton icon={Gift} label="Gift" isBackgroundPost />
-                          </div>
-                        </GiftingDialog>
-                      )}
-                      <ShareDialog post={post} postUrl={postUrl}>
-                        <div role="button" className="w-full">
-                          <ActionButton icon={Share2} label="Share" isBackgroundPost />
-                        </div>
-                      </ShareDialog>
-                  </div>
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={() => setIsBoosted(true)} />
               </footer>
             </div>
         ) : (
@@ -296,6 +280,7 @@ export function PostCard({ post }: { post: Post }) {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <p>{post.createdAt}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
+                  {isBoosted && <span className="text-primary font-bold">Boosted</span>}
                 </div>
               </div>
               <DropdownMenu>
@@ -305,6 +290,14 @@ export function PostCard({ post }: { post: Post }) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
+                    {isOwnPost && (
+                        <>
+                            <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
+                            </BoostPostDialog>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
                   <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
                   <DropdownMenuItem>Mute post</DropdownMenuItem>
                   <DropdownMenuItem>Block user</DropdownMenuItem>
@@ -346,7 +339,7 @@ export function PostCard({ post }: { post: Post }) {
               )}
             </CardContent>
 
-            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} />
+            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={() => setIsBoosted(true)} />
           </>
         )}
         {isLocked && (
@@ -365,51 +358,58 @@ export function PostCard({ post }: { post: Post }) {
   );
 }
 
-function PostFooter({ post, likeCount, isLiked, onLike, postUrl }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string }) {
+function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; }) {
     const currentUser = mockUsers[0];
     const canGift = post.author.followers > 1000;
 
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
-            <div className="flex w-full items-center justify-between text-sm text-muted-foreground">
+            <div className={cn("flex w-full items-center justify-between text-sm", isBackgroundPost ? "text-white/80" : "text-muted-foreground")}>
                 <LikesDialog post={post} likeCount={likeCount}>
-                    <button className="flex items-center gap-1 hover:underline">
-                        <div className="p-1 rounded-full bg-primary/90">
-                            <Heart className="h-3 w-3 text-primary-foreground fill-current" />
-                        </div>
-                        <span>{formatNumber(likeCount)}</span>
-                    </button>
+                      <button className="flex items-center gap-1 hover:underline">
+                          <div className={cn("p-1 rounded-full", isBackgroundPost ? "bg-white/90" : "bg-primary/90")}>
+                              <Heart className={cn("h-3 w-3", isBackgroundPost ? "text-red-500 fill-current" : "text-primary-foreground fill-current")} />
+                          </div>
+                          <span>{formatNumber(likeCount)}</span>
+                      </button>
                 </LikesDialog>
-                <div className="flex items-center gap-4">
+                 <div className="flex items-center gap-4">
                     <CommentsSheet post={post}>
-                        <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
+                      <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
                     </CommentsSheet>
                     <ShareDialog post={post} postUrl={postUrl}>
-                        <button className="hover:underline">{formatNumber(post.shares)} shares</button>
+                      <button className="hover:underline">{formatNumber(post.shares)} shares</button>
                     </ShareDialog>
                 </div>
             </div>
-            <Separator />
-            <div className={cn("grid w-full text-muted-foreground", canGift ? "grid-cols-4" : "grid-cols-3")}>
-                <ActionButton icon={Heart} label="Like" onClick={onLike} isLiked={isLiked} />
-                <CommentsSheet post={post}>
+            <Separator className={cn(isBackgroundPost ? "bg-white/20" : "")}/>
+            <div className={cn("grid w-full", canGift ? "grid-cols-4" : "grid-cols-3", isOwnPost && "grid-cols-4")}>
+                  <ActionButton icon={Heart} label="Like" isBackgroundPost={isBackgroundPost} onClick={onLike} isLiked={isLiked} />
+                  <CommentsSheet post={post}>
                     <div role="button" className="w-full">
-                        <ActionButton icon={MessageCircle} label="Comment" />
+                       <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost={isBackgroundPost} />
                     </div>
-                </CommentsSheet>
-                {canGift && (
-                  <GiftingDialog currentUser={currentUser} creator={post.author}>
+                  </CommentsSheet>
+                  {canGift && (
+                    <GiftingDialog currentUser={currentUser} creator={post.author}>
                       <div role="button" className="w-full">
-                          <ActionButton icon={Gift} label="Gift" />
+                         <ActionButton icon={Gift} label="Gift" isBackgroundPost={isBackgroundPost} />
                       </div>
-                  </GiftingDialog>
-                )}
-                <ShareDialog post={post} postUrl={postUrl}>
+                    </GiftingDialog>
+                  )}
+                  <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
-                        <ActionButton icon={Share2} label="Share" />
+                      <ActionButton icon={Share2} label="Share" isBackgroundPost={isBackgroundPost} />
                     </div>
-                </ShareDialog>
-            </div>
+                  </ShareDialog>
+                  {isOwnPost && !canGift && (
+                    <PostAnalyticsDialog post={post}>
+                        <div role="button" className="w-full">
+                            <ActionButton icon={BarChart3} label="Analytics" isBackgroundPost={isBackgroundPost} />
+                        </div>
+                    </PostAnalyticsDialog>
+                  )}
+              </div>
         </CardFooter>
     );
 }
