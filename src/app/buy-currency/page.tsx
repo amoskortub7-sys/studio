@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,6 +19,8 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
@@ -193,63 +195,71 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
     return (
         <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="max-w-lg">
-                <DialogHeader>
+            <DialogContent className="max-w-lg p-0">
+                 <DialogHeader className="p-6 pb-0">
                     <DialogTitle>Complete Your Purchase</DialogTitle>
                     <DialogDescription>
                         You are purchasing the {pkg.name} package for {price.display}.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-6 py-4">
-                    <div>
-                        <h3 className="font-semibold mb-2">1. Send Payment</h3>
-                        <p className="text-sm text-muted-foreground mb-4">
-                            Choose one of the mobile money accounts below and send the exact amount.
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                            <Card className="bg-secondary/50">
-                                <CardHeader>
-                                    <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-1">
-                                    <p><strong>Name:</strong> Amos Kortu</p>
-                                    <p><strong>Number:</strong> 0778451835</p>
-                                </CardContent>
-                            </Card>
-                             <Card className="bg-secondary/50">
-                                <CardHeader>
-                                    <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-1">
-                                    <p><strong>Name:</strong> Kortu Joseph</p>
-                                    <p><strong>Number:</strong> 0886567961</p>
-                                </CardContent>
-                            </Card>
-                        </div>
-                         <div className="mt-4 p-3 rounded-lg border border-destructive/50 bg-destructive/10 text-destructive-foreground text-xs">
-                           Please send the exact amount for the package. If the amount is incorrect, your payment will not be approved.
-                        </div>
-                    </div>
-                    <div>
-                        <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
-                         <p className="text-sm text-muted-foreground mb-2">
-                           Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
-                        </p>
-                        <Input type="file" accept="image/*" onChange={handleFileChange} />
-                         {screenshotPreview && (
-                            <div className="mt-4 p-2 border rounded-lg">
-                                <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
-                                <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
+                <ScrollArea className="max-h-[80vh] sm:max-h-none">
+                    <div className="space-y-6 px-6 py-4">
+                        <div>
+                            <h3 className="font-semibold mb-2">1. Send Payment</h3>
+                            <p className="text-sm text-muted-foreground mb-4">
+                                Choose one of the mobile money accounts below and send the exact amount.
+                            </p>
+                            <Alert variant="destructive" className="mb-4">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Important: Send Exact Amount</AlertTitle>
+                                <AlertDescription>
+                                To ensure your purchase is approved quickly, please send the exact amount. Our system automatically matches payments, and incorrect amounts will cause delays.
+                                </AlertDescription>
+                            </Alert>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                <Card className="bg-secondary/50">
+                                    <CardHeader>
+                                        <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-1">
+                                        <p><strong>Name:</strong> Amos Kortu</p>
+                                        <p><strong>Number:</strong> 0778451835</p>
+                                    </CardContent>
+                                </Card>
+                                <Card className="bg-secondary/50">
+                                    <CardHeader>
+                                        <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-1">
+                                        <p><strong>Name:</strong> Kortu Joseph</p>
+                                        <p><strong>Number:</strong> 0886567961</p>
+                                    </CardContent>
+                                </Card>
                             </div>
-                        )}
+                        </div>
+                        <div>
+                            <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
+                            <p className="text-sm text-muted-foreground mb-2">
+                            Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
+                            </p>
+                            <Input type="file" accept="image/*" onChange={handleFileChange} />
+                            {screenshotPreview && (
+                                <div className="mt-4 p-2 border rounded-lg">
+                                    <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
+                                    <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
+                                </div>
+                            )}
+                        </div>
                     </div>
-                </div>
-                 <DialogClose asChild>
-                    <Button onClick={handleSubmit} disabled={!screenshot}>
-                        <CheckCircle className="mr-2 h-4 w-4" />
-                        Submit for Review
-                    </Button>
-                </DialogClose>
+                </ScrollArea>
+                 <div className="p-6 pt-0">
+                    <DialogClose asChild>
+                        <Button onClick={handleSubmit} disabled={!screenshot} className="w-full">
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Submit for Review
+                        </Button>
+                    </DialogClose>
+                 </div>
             </DialogContent>
         </Dialog>
     )
