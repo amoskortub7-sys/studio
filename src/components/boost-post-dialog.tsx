@@ -15,13 +15,15 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { User, Post } from '@/lib/data';
-import { Diamond, TrendingUp, Lightbulb, UserCheck, Maximize, Loader2, ArrowLeft } from 'lucide-react';
+import { Diamond, TrendingUp, Lightbulb, UserCheck, Maximize, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { formatNumber } from '@/lib/utils';
 import Link from 'next/link';
 import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { cn } from '@/lib/utils';
+import { Slider } from './ui/slider';
+
 
 interface BoostPostDialogProps {
   children: React.ReactNode;
@@ -30,6 +32,7 @@ interface BoostPostDialogProps {
 }
 
 type BoostGoal = 'reach' | 'engagement' | 'followers';
+
 type AiPlan = {
   goal: BoostGoal;
   targetAudience: string;
@@ -44,10 +47,29 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
   const [step, setStep] = React.useState(1);
   const [goal, setGoal] = React.useState<BoostGoal>('reach');
   const [budget, setBudget] = React.useState<number>(10);
+  const [duration, setDuration] = React.useState<number>(7);
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [aiPlan, setAiPlan] = React.useState<AiPlan | null>(null);
   
   const [localUser, setLocalUser] = React.useState(user);
+
+  const estimatedReach = React.useMemo(() => {
+    const baseReach = 8000;
+    const maxReach = 140000;
+    
+    // Budget influence (5-50)
+    const budgetFactor = (budget - 5) / (50 - 5); // Normalized 0-1
+    
+    // Duration influence (4-20)
+    const durationFactor = (duration - 4) / (20 - 4); // Normalized 0-1
+    
+    // Give budget more weight
+    const totalFactor = budgetFactor * 0.7 + durationFactor * 0.3;
+    
+    const reach = baseReach + totalFactor * (maxReach - baseReach);
+    
+    return Math.round(reach / 100) * 100; // Round to nearest 100
+  }, [budget, duration]);
 
 
   const handleGeneratePlan = () => {
@@ -60,9 +82,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
     setTimeout(() => {
         let targetAudience = '';
         let predictedOutcome = '';
-        const duration = Math.ceil(budget / 5) + 3; // Simple formula for duration
-        const estimatedReach = formatNumber(4000 + (budget - 5) * 2800);
-
+        
         switch (goal) {
             case 'engagement':
                 targetAudience = "Users who frequently like and comment on similar content.";
@@ -75,7 +95,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
             case 'reach':
             default:
                 targetAudience = "A broad audience interested in your post's topics.";
-                predictedOutcome = `Up to ${estimatedReach} people reached`;
+                predictedOutcome = `Up to ${formatNumber(estimatedReach)} people reached`;
                 break;
         }
 
@@ -83,7 +103,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
             goal,
             targetAudience,
             duration,
-            estimatedReach,
+            estimatedReach: formatNumber(estimatedReach),
             predictedOutcome,
             cost: budget
         });
@@ -155,19 +175,23 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                     </div>
                 </div>
                  <div>
-                    <Label htmlFor="budget" className="font-semibold">2. Set your budget</Label>
-                     <div className="relative mt-2">
-                        <Diamond className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            id="budget"
-                            type="number"
-                            value={budget}
-                            onChange={(e) => setBudget(Number(e.target.value))}
-                            className="pl-9"
-                            min={5}
-                        />
-                    </div>
-                     <p className="text-xs text-muted-foreground mt-1">Your current balance: {formatNumber(localUser.diamonds)} 💎</p>
+                    <Label htmlFor="budget" className="font-semibold flex justify-between">
+                        <span>2. Set your budget</span>
+                        <span className="font-bold text-primary">{budget} 💎</span>
+                    </Label>
+                    <Slider id="budget" value={[budget]} onValueChange={(val) => setBudget(val[0])} min={5} max={50} step={1} className="mt-2" />
+                    <p className="text-xs text-muted-foreground mt-1">Your current balance: {formatNumber(localUser.diamonds)} 💎</p>
+                </div>
+                 <div>
+                    <Label htmlFor="duration" className="font-semibold flex justify-between">
+                        <span>3. Set the duration</span>
+                        <span className="font-bold text-primary">{duration} days</span>
+                    </Label>
+                    <Slider id="duration" value={[duration]} onValueChange={(val) => setDuration(val[0])} min={4} max={20} step={1} className="mt-2" />
+                </div>
+                <div className="text-center bg-secondary p-3 rounded-lg">
+                    <p className="text-sm text-muted-foreground">Estimated Reach</p>
+                    <p className="text-3xl font-bold">{formatNumber(estimatedReach)}</p>
                 </div>
                 <Button onClick={handleGeneratePlan} className="w-full" disabled={isGenerating}>
                     {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4"/>}
@@ -186,7 +210,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                         </div>
                          <div>
                             <p className="text-sm text-muted-foreground">Predicted Outcome</p>
-                            <p className="text-2xl font-bold flex items-center justify-center gap-1">{aiPlan.predictedOutcome}</p>
+                            <p className="text-xl font-bold flex items-center justify-center gap-1">{aiPlan.predictedOutcome}</p>
                         </div>
                     </CardContent>
                 </Card>
