@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3 } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -239,17 +239,19 @@ export function PostCard({ post }: { post: Post }) {
                       </Button>
                     </DropdownMenuTrigger>
                      <DropdownMenuContent>
-                        {isOwnPost && (
+                        {isOwnPost ? (
+                            <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
+                            </BoostPostDialog>
+                        ) : (
                             <>
-                                <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
-                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
-                                </BoostPostDialog>
+                                <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
+                                <DropdownMenuItem>Mute post</DropdownMenuItem>
                                 <DropdownMenuSeparator />
+                                <DropdownMenuItem><ShieldX className="mr-2 h-4 w-4" /> Block user</DropdownMenuItem>
+                                <DropdownMenuItem><AlertTriangle className="mr-2 h-4 w-4" /> Report post</DropdownMenuItem>
                             </>
                         )}
-                        <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
-                        <DropdownMenuItem>Mute post</DropdownMenuItem>
-                        <DropdownMenuItem>Block user</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
               </header>
@@ -290,17 +292,19 @@ export function PostCard({ post }: { post: Post }) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                    {isOwnPost && (
+                    {isOwnPost ? (
+                        <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
+                        </BoostPostDialog>
+                    ) : (
                         <>
-                            <BoostPostDialog onBoost={() => setIsBoosted(true)} user={currentUser}>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
-                            </BoostPostDialog>
+                            <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
+                            <DropdownMenuItem>Mute post</DropdownMenuItem>
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem><ShieldX className="mr-2 h-4 w-4" /> Block user</DropdownMenuItem>
+                            <DropdownMenuItem><AlertTriangle className="mr-2 h-4 w-4" /> Report post</DropdownMenuItem>
                         </>
                     )}
-                  <DropdownMenuItem>Follow {post.author.name}</DropdownMenuItem>
-                  <DropdownMenuItem>Mute post</DropdownMenuItem>
-                  <DropdownMenuItem>Block user</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </CardHeader>
@@ -360,7 +364,12 @@ export function PostCard({ post }: { post: Post }) {
 
 function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; }) {
     const currentUser = mockUsers[0];
-    const canGift = post.author.followers > 1000;
+    const canGift = post.author.followers > 1000 && !isOwnPost;
+    
+    let gridCols = 'grid-cols-3';
+    if (canGift && isOwnPost) gridCols = 'grid-cols-4';
+    else if (canGift || isOwnPost) gridCols = 'grid-cols-4';
+
 
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
@@ -383,7 +392,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBa
                 </div>
             </div>
             <Separator className={cn(isBackgroundPost ? "bg-white/20" : "")}/>
-            <div className={cn("grid w-full", canGift ? "grid-cols-4" : "grid-cols-3", isOwnPost && "grid-cols-4")}>
+            <div className={cn("grid w-full", gridCols)}>
                   <ActionButton icon={Heart} label="Like" isBackgroundPost={isBackgroundPost} onClick={onLike} isLiked={isLiked} />
                   <CommentsSheet post={post}>
                     <div role="button" className="w-full">
@@ -402,7 +411,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBa
                       <ActionButton icon={Share2} label="Share" isBackgroundPost={isBackgroundPost} />
                     </div>
                   </ShareDialog>
-                  {isOwnPost && !canGift && (
+                  {isOwnPost && (
                     <PostAnalyticsDialog post={post}>
                         <div role="button" className="w-full">
                             <ActionButton icon={BarChart3} label="Analytics" isBackgroundPost={isBackgroundPost} />
@@ -591,3 +600,5 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
+
+    
