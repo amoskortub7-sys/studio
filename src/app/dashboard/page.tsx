@@ -53,8 +53,8 @@ import {
   Info,
   BadgeHelp,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post } from '@/lib/data';
-import { formatNumber, cn } from '@/lib/utils';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post, allMockSongs } from '@/lib/data';
+import { formatNumber, cn, isTippingEligible } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -64,7 +64,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
+import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
 import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -922,6 +922,7 @@ function EarningsDashboard({ user }: { user: User }) {
                                         {earning.type === 'gift' && `Gift from @${earning.from.username}`}
                                         {earning.type === 'unlock' && `Post unlock by @${earning.from.username}`}
                                         {earning.type === 'subscription' && `New subscriber @${earning.from.username}`}
+                                        {earning.type === 'tip' && `Tip from @${earning.from.username}`}
                                     </p>
                                     <p className="text-xs text-muted-foreground">{format(earning.timestamp, 'MMM d, yyyy')}</p>
                                 </div>
@@ -943,13 +944,12 @@ function MonetizationStatusCard({ user }: { user: User }) {
 
   const canUseGiftsAndLock = user.followers >= 1000 && accountAge >= 30;
   const canUseSubscriptions = user.followers >= 50000 && accountAge >= 180;
+  
+  const creatorSongs = allMockSongs.filter(s => s.artist.id === user.id);
+  const tenSongsWith5kPlays = creatorSongs.filter(s => s.streams >= 5000).length >= 10;
+  const totalDownloads = creatorSongs.reduce((sum, song) => sum + song.downloads, 0);
 
-  const totalPlays = user.totalPlays || 0;
-  const totalDownloads = user.totalDownloads || 0;
-
-  const hasEnoughPlays = totalPlays >= 50000; // 10 songs * 5000 plays
-  const hasEnoughDownloads = totalDownloads >= 1000;
-  const canUseTipping = user.followers >= 10000 && accountAge >= 60 && (hasEnoughPlays || hasEnoughDownloads);
+  const canUseTipping = isTippingEligible(user, allMockSongs);
 
   return (
     <Card>
@@ -973,10 +973,10 @@ function MonetizationStatusCard({ user }: { user: User }) {
             { label: 'Followers', current: user.followers, required: 10000 },
             { label: 'Account Age (Days)', current: accountAge, required: 60 },
             { 
-              label: '10 songs with 5k plays each OR 1k total downloads',
+              label: 'Content Performance',
               isCombined: true,
-              c1: { current: totalPlays, required: 50000 },
-              c2: { current: totalDownloads, required: 1000 }
+              c1: { current: tenSongsWith5kPlays ? 10 : creatorSongs.filter(s => s.streams >= 5000).length, required: 10, label: "10 songs w/ 5k plays" },
+              c2: { current: totalDownloads, required: 1000, label: "1k downloads" }
             }
           ]}
         />
@@ -1008,16 +1008,16 @@ function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUn
                     if (c.isCombined) {
                         const isComplete = c.c1.current >= c.c1.required || c.c2.current >= c.c2.required;
                         return (
-                            <div key={index}>
+                             <div key={index}>
                                 <div className="flex justify-between text-xs mb-1">
                                     <span className="flex items-center gap-1.5">
                                         {isComplete ? <CheckCircle className="h-3 w-3 text-green-500" /> : <div className="h-3 w-3" />}
                                         <UiTooltip>
                                             <TooltipTrigger asChild>
-                                                <span className="flex items-center gap-1">Content Performance <BadgeHelp className="h-3 w-3" /></span>
+                                                <span className="flex items-center gap-1">{c.label} <BadgeHelp className="h-3 w-3" /></span>
                                             </TooltipTrigger>
                                             <TooltipContent>
-                                                <p>10 songs with 5k plays each (est. 50k total) OR 1k total downloads.</p>
+                                                <p>10 songs with 5k plays each OR 1k total downloads.</p>
                                             </TooltipContent>
                                         </UiTooltip>
                                     </span>
