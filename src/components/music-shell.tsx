@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { MiniPlayer } from './music/mini-player';
 import { useMusicPlayer } from './music/music-player-provider';
-import { AdBanner } from './music/ad-banner';
 
 const musicNavItems = [
   { href: '/music/discover', label: 'Discover', icon: Compass },
@@ -52,7 +51,6 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 overflow-y-auto pb-36">{children}</main>
       
-      <AdBanner />
       {currentSong && <MiniPlayer />}
 
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t bg-background/95 backdrop-blur-sm">
@@ -79,5 +77,3 @@ export function MusicShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
-    

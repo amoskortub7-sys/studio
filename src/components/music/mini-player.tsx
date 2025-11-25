@@ -57,17 +57,16 @@ export function MiniPlayer({ variant = 'bottom' }: MiniPlayerProps) {
     }
   };
 
-  const isTopVariant = variant === 'top';
+  const isTopVariant = variant === 'top' && isMobile;
 
   return (
     <motion.div
       className={cn(
-        "fixed left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-b cursor-grab active:cursor-grabbing",
+        "fixed left-0 right-0 z-40 bg-background/95 backdrop-blur-sm cursor-grab active:cursor-grabbing",
         isTopVariant 
-          ? "top-14 border-b" // Position under the header
-          : "bottom-0 border-t", // Default bottom position
-        isMobile ? "h-20" : "h-24", // Standard height
-        !isMobile && !isTopVariant && "left-64" // Desktop sidebar adjustment for bottom variant
+          ? "top-14 border-b h-20"
+          : "bottom-16 border-t h-20 md:bottom-0 md:h-24", 
+        !isMobile && "left-0"
       )}
       drag="y"
       dragConstraints={{ top: 0, bottom: 0 }}

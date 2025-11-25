@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -15,6 +16,7 @@ import {
   Mic,
   ListMusic,
   Repeat1,
+  Download,
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
@@ -40,6 +42,8 @@ export function NowPlaying() {
     trackProgress,
     setPlayerState,
     seek,
+    downloadSong,
+    isDownloaded,
   } = useMusicPlayer();
   
   const controls = useAnimation();
@@ -69,6 +73,10 @@ export function NowPlaying() {
       controls.start({ y: 0 });
     }
   };
+
+  const handleDownload = () => {
+    downloadSong(currentSong);
+  }
 
   return (
     <motion.div 
@@ -155,6 +163,9 @@ export function NowPlaying() {
          <div className="flex items-center justify-between p-4 mb-4 flex-shrink-0">
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <Mic className="h-5 w-5"/> Lyrics
+            </button>
+            <button onClick={handleDownload} disabled={isDownloaded(currentSong.id)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground disabled:text-primary disabled:cursor-not-allowed">
+                <Download className="h-5 w-5"/> {isDownloaded(currentSong.id) ? 'Downloaded' : 'Download'}
             </button>
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <ListMusic className="h-5 w-5"/> Queue

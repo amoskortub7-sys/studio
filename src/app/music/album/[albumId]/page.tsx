@@ -12,7 +12,7 @@ import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 
 export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
-  const { playSong, triggerInterstitial } = useMusicPlayer();
+  const { playSong, downloadPlaylist } = useMusicPlayer();
   const { albumId } = React.use(params);
   const currentUser = mockUsers[0];
   const album = mockAlbums.find((a) => a.id === albumId);
@@ -27,6 +27,12 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
     }
   };
   
+  const handleDownloadAlbum = () => {
+    if (album.songs.length > 0) {
+      downloadPlaylist(album.songs);
+    }
+  }
+
   const creator = mockUsers.find(u => u.id === album.artist.id);
   const isOwnAlbum = creator?.id === currentUser.id;
 
@@ -59,7 +65,7 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                 <Shuffle className="h-6 w-6"/>
                 Shuffle
             </Button>
-            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={triggerInterstitial}>
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleDownloadAlbum}>
                 <Download className="h-6 w-6"/>
                 Download
             </Button>

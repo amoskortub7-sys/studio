@@ -5,8 +5,14 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
 import { InterstitialAd } from './interstitial-ad';
+import { mockDownloadedSongIds } from '@/lib/data';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
+
+type InterstitialRequest = {
+  adCount: number;
+  onComplete: () => void;
+} | null;
 
 interface MusicPlayerState {
   currentSong: Song | null;
@@ -16,9 +22,9 @@ interface MusicPlayerState {
   isShuffled: boolean;
   repeatMode: RepeatMode;
   likedSongs: Set<string>;
+  downloadedSongs: Set<string>;
   trackProgress: number;
-  interactionCount: number;
-  showInterstitial: boolean;
+  interstitialRequest: InterstitialRequest;
 }
 
 interface MusicPlayerContextType extends MusicPlayerState {
@@ -30,11 +36,12 @@ interface MusicPlayerContextType extends MusicPlayerState {
   toggleRepeat: () => void;
   toggleLike: (songId: string) => void;
   isLiked: (songId: string) => boolean;
+  isDownloaded: (songId: string) => boolean;
   setPlayerState: (state: Partial<MusicPlayerState>) => void;
   seek: (progress: number) => void;
   stopAndClearPlayer: () => void;
-  incrementInteraction: () => void;
-  triggerInterstitial: () => void;
+  downloadSong: (song: Song) => void;
+  downloadPlaylist: (songs: Song[]) => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -47,12 +54,11 @@ const initialState: MusicPlayerState = {
   isShuffled: false,
   repeatMode: 'off',
   likedSongs: new Set(),
+  downloadedSongs: new Set(mockDownloadedSongIds),
   trackProgress: 0,
-  interactionCount: 0,
-  showInterstitial: false,
+  interstitialRequest: null,
 };
 
-const AD_TRIGGER_COUNT = 6;
 
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MusicPlayerState>(initialState);
@@ -81,31 +87,16 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [state.isPlaying, state.currentSong]);
 
-  const incrementInteraction = useCallback(() => {
-    const newCount = state.interactionCount + 1;
-    if (newCount >= AD_TRIGGER_COUNT) {
-      setPlayerState({ showInterstitial: true, interactionCount: 0 });
-    } else {
-      setPlayerState({ interactionCount: newCount });
-    }
-  }, [state.interactionCount]);
-
-  const triggerInterstitial = () => {
-    setPlayerState({ showInterstitial: true, interactionCount: 0 });
-  };
-
   const playSong = useCallback((song: Song, playlist?: Song[]) => {
     const newPlaylist = playlist || [song];
     originalPlaylistRef.current = newPlaylist;
-
-    incrementInteraction();
 
     setPlayerState({ 
         currentSong: song,
         playlist: state.isShuffled ? shuffleArray([...newPlaylist]) : newPlaylist,
         isPlaying: true,
     });
-  }, [state.isShuffled, incrementInteraction]);
+  }, [state.isShuffled]);
 
   const playNext = useCallback(() => {
     if (!state.currentSong || state.playlist.length === 0) return;
@@ -216,20 +207,58 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
   
   const isLiked = (songId: string) => state.likedSongs.has(songId);
+  const isDownloaded = (songId: string) => state.downloadedSongs.has(songId);
   
   const stopAndClearPlayer = () => {
     if(audioRef.current) {
         audioRef.current.pause();
         audioRef.current.src = '';
     }
-    setState(initialState);
+    // Keep liked and downloaded songs
+    setPlayerState({
+      ...initialState,
+      likedSongs: state.likedSongs,
+      downloadedSongs: state.downloadedSongs,
+    });
   }
 
+  const handleAdClose = () => {
+    if (state.interstitialRequest) {
+      state.interstitialRequest.onComplete();
+    }
+    setPlayerState({ interstitialRequest: null });
+  };
+
+  const downloadSong = (song: Song) => {
+    setPlayerState({
+      interstitialRequest: {
+        adCount: 1,
+        onComplete: () => {
+          setPlayerState({ downloadedSongs: new Set(state.downloadedSongs).add(song.id) });
+        }
+      }
+    });
+  };
+  
+  const downloadPlaylist = (songs: Song[]) => {
+     setPlayerState({
+      interstitialRequest: {
+        adCount: 2,
+        onComplete: () => {
+          const newDownloadedSongs = new Set(state.downloadedSongs);
+          songs.forEach(song => newDownloadedSongs.add(song.id));
+          setPlayerState({ downloadedSongs: newDownloadedSongs });
+        }
+      }
+    });
+  };
+
+
   return (
-    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer, incrementInteraction, triggerInterstitial }}>
+    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer, downloadSong, downloadPlaylist, isDownloaded }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
-      {state.showInterstitial && <InterstitialAd onClose={() => setPlayerState({ showInterstitial: false })} />}
+      {state.interstitialRequest && <InterstitialAd onClose={handleAdClose} adCount={state.interstitialRequest.adCount} />}
     </MusicPlayerContext.Provider>
   );
 };
@@ -241,5 +270,3 @@ export const useMusicPlayer = (): MusicPlayerContextType => {
   }
   return context;
 };
-
-    

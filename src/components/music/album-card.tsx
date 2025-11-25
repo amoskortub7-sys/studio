@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Album } from '@/lib/data';
 import { PlayCircle } from 'lucide-react';
-import { useMusicPlayer } from './music-player-provider';
 import React from 'react';
 
 interface AlbumCardProps {
@@ -17,15 +16,12 @@ interface AlbumCardProps {
 }
 
 export function AlbumCard({ album, className, width, height }: AlbumCardProps) {
-  const { incrementInteraction } = useMusicPlayer();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     // We stop propagation to prevent parent Link components from navigating
     // if the user intends to click a button inside the card.
     if ((e.target as HTMLElement).closest('button')) {
       e.preventDefault();
-    } else {
-      incrementInteraction();
     }
   };
 
@@ -55,5 +51,3 @@ export function AlbumCard({ album, className, width, height }: AlbumCardProps) {
     </div>
   );
 }
-
-    

@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Playlist } from '@/lib/data';
 import { PlayCircle } from 'lucide-react';
-import { useMusicPlayer } from './music-player-provider';
 import React from 'react';
 
 interface PlaylistCardProps {
@@ -15,10 +14,9 @@ interface PlaylistCardProps {
 }
 
 export function PlaylistCard({ playlist, className }: PlaylistCardProps) {
-  const { incrementInteraction } = useMusicPlayer();
   
   return (
-    <Link href={`/music/playlist/${playlist.id}`} onClick={() => incrementInteraction()}>
+    <Link href={`/music/playlist/${playlist.id}`}>
       <div className={cn("relative overflow-hidden rounded-lg group", className)}>
         <Image
           src={playlist.cover.imageUrl}
@@ -39,5 +37,3 @@ export function PlaylistCard({ playlist, className }: PlaylistCardProps) {
     </Link>
   );
 }
-
-    

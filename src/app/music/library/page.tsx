@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Play, Download } from 'lucide-react';
+import { Play, Download, Check } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -17,7 +17,6 @@ import {
   mockFriends,
   mockSavedPlaylists,
   mockSavedAlbums,
-  mockDownloadedSongIds,
   Song,
 } from '@/lib/data';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -27,7 +26,7 @@ import { SongListItem } from '@/components/music/song-list-item';
 import { UserAvatar } from '@/components/user-avatar';
 
 export default function LibraryPage() {
-  const { playSong, likedSongs } = useMusicPlayer();
+  const { playSong, likedSongs, downloadedSongs } = useMusicPlayer();
   const currentUser = mockUsers[0];
 
   const userPlaylists = mockPlaylists.filter(
@@ -44,7 +43,9 @@ export default function LibraryPage() {
     .map(friend => mockUsers.find(u => u.id === friend.id))
     .filter(user => user?.role === 'artist');
 
-  const downloadedSongs = allMockSongs.filter(song => mockDownloadedSongIds.includes(song.id));
+  const downloadedSongsList = React.useMemo(() => {
+    return allMockSongs.filter(song => downloadedSongs.has(song.id));
+  }, [downloadedSongs]);
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -59,7 +60,11 @@ export default function LibraryPage() {
               <TabsTrigger value="songs">Liked</TabsTrigger>
               <TabsTrigger value="albums">Albums</TabsTrigger>
               <TabsTrigger value="artists">Artists</TabsTrigger>
-              <TabsTrigger value="downloads">Downloads</TabsTrigger>
+              <TabsTrigger value="downloads">
+                  <div className="flex items-center gap-2">
+                    <Check className="h-4 w-4" /> Downloads
+                  </div>
+              </TabsTrigger>
             </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -101,7 +106,7 @@ export default function LibraryPage() {
         </TabsContent>
 
         <TabsContent value="downloads" className="mt-6">
-            <SongListWithPlay songList={downloadedSongs} playlistTitle="Downloaded Songs" />
+            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" />
         </TabsContent>
       </Tabs>
     </div>

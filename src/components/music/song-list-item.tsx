@@ -2,9 +2,11 @@
 'use client';
 
 import Image from 'next/image';
-import { MoreHorizontal, Play } from 'lucide-react';
+import { MoreHorizontal, Play, Download, Check } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import type { Song } from '@/lib/data';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface SongListItemProps {
   song: Song;
@@ -13,14 +15,22 @@ interface SongListItemProps {
 }
 
 export function SongListItem({ song, playlist, index }: SongListItemProps) {
-  const { playSong, currentSong, isPlaying } = useMusicPlayer();
+  const { playSong, currentSong, isPlaying, downloadSong, isDownloaded } = useMusicPlayer();
   const isActive = currentSong?.id === song.id;
+  const { toast } = useToast();
 
   const handlePlay = () => {
-    // Start playing the new song. If a playlist is provided, play it in that context.
-    // Otherwise, play it as a single track.
     playSong(song, playlist);
   };
+  
+  const handleDownload = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if(isDownloaded(song.id)) {
+        toast({ title: 'Already downloaded', description: 'This song is already in your library for offline listening.' });
+        return;
+    }
+    downloadSong(song);
+  }
 
   return (
     <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent group">
@@ -35,15 +45,20 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
         </button>
       </div>
       <div className="flex-1 overflow-hidden">
-        <p className={`font-semibold truncate ${isActive ? 'text-primary' : ''}`}>
+        <p className={cn("font-semibold truncate", isActive && "text-primary")}>
           {song.title}
         </p>
         <p className="text-sm text-muted-foreground truncate">{song.artist.name}</p>
       </div>
       <div className="text-sm text-muted-foreground font-mono">{song.duration}</div>
-      <button className="p-2 text-muted-foreground hover:text-foreground">
-        <MoreHorizontal className="h-5 w-5" />
-      </button>
+      <div className="flex items-center">
+        <button onClick={handleDownload} className={cn("p-2 text-muted-foreground hover:text-foreground", isDownloaded(song.id) && "text-primary")}>
+            {isDownloaded(song.id) ? <Check className="h-5 w-5" /> : <Download className="h-5 w-5" />}
+        </button>
+        <button className="p-2 text-muted-foreground hover:text-foreground">
+            <MoreHorizontal className="h-5 w-5" />
+        </button>
+      </div>
     </div>
   );
 }
