@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -50,6 +49,7 @@ import {
   Gift,
   MoreVertical,
   Banknote,
+  Info,
 } from 'lucide-react';
 import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
@@ -894,12 +894,15 @@ function EarningsDashboard({ user }: { user: User }) {
                     </ChartContainer>
                 </CardContent>
                  <CardFooter>
-                    <Button className="w-full">
-                        <Banknote className="mr-2 h-4 w-4"/> Cash Out Earnings
-                    </Button>
+                    <Link href="/dashboard/cash-out" className="w-full">
+                        <Button className="w-full">
+                            <Banknote className="mr-2 h-4 w-4"/> Cash Out Earnings
+                        </Button>
+                    </Link>
                 </CardFooter>
             </Card>
 
+            <ConversionRatesCard />
             <MonetizationStatusCard user={user} />
 
             <Card>
@@ -989,12 +992,36 @@ function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUn
                                 </span>
                                 <span>{formatNumber(c.current)} / {formatNumber(c.required)}</span>
                             </div>
-                            <Progress value={(c.current / c.required) * 100} className="h-2" />
+                            <Progress value={isComplete ? 100 : (c.current / c.required) * 100} className="h-2" />
                         </div>
                     );
                 })}
             </div>
         </div>
+    );
+}
+
+
+function ConversionRatesCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Info /> Conversion Rates</CardTitle>
+                <CardDescription>The value of platform currency for payouts.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="space-y-2 rounded-lg bg-secondary p-4">
+                    <h3 className="font-bold">💎 Diamond Value</h3>
+                    <p>1 Diamond = <span className="font-semibold">$0.50 USD</span></p>
+                    <p>1 Diamond = <span className="font-semibold">100 LD</span></p>
+                </div>
+                <div className="space-y-2 rounded-lg bg-secondary p-4">
+                    <h3 className="font-bold">🪙 Gold Value</h3>
+                    <p>1 Gold = <span className="font-semibold">$0.01 USD</span></p>
+                    <p>1 Gold = <span className="font-semibold">1.9 LD</span></p>
+                </div>
+            </CardContent>
+        </Card>
     );
 }
 

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -19,6 +18,7 @@ import {
   Video,
   Wallet,
   Bell,
+  LayoutDashboard,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -46,6 +46,7 @@ const desktopNavItems = [
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/friends', label: 'Friends', icon: Users },
   { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
 ];
 
 
