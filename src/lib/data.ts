@@ -30,6 +30,9 @@ export type User = {
   subscriptions?: string[]; // Array of creator IDs
   creatorBalance?: { gold: number; diamonds: number; };
   createdAt: Date;
+  // For tipping eligibility
+  totalPlays?: number;
+  totalDownloads?: number;
 };
 
 export type Transaction = {
@@ -45,7 +48,7 @@ export type Transaction = {
 
 export type Earning = {
   id: string;
-  type: 'gift' | 'unlock' | 'subscription';
+  type: 'gift' | 'unlock' | 'subscription' | 'tip';
   from: User;
   amount: number;
   currency: 'gold' | 'diamond';
@@ -63,18 +66,19 @@ export type Artist = {
 export type Song = {
   id: string;
   title: string;
-  artist: Artist;
+  artist: User; // Changed from Artist to User to access full user data
   album: Omit<Album, 'songs'>;
   duration: string; // "m:ss"
   src: string; // audio file source
   isUsableAsSound?: boolean;
   streams: number;
+  downloads: number;
 };
 
 export type Album = {
   id: string;
   title: string;
-  artist: Artist;
+  artist: User; // Changed from Artist to User
   cover: ImagePlaceholder;
   songs: Song[];
   streams: number;
@@ -297,7 +301,7 @@ export type MentionNotification = BaseNotification & {
 
 export type NewReleaseNotification = BaseNotification & {
   type: 'new_release';
-  artist: Artist;
+  artist: User; // Changed from Artist
   album: Album;
 };
 
@@ -338,6 +342,8 @@ export let mockUsers: User[] = [
     subscriptions: ['user-4'],
     creatorBalance: { gold: 12500, diamonds: 88 },
     createdAt: new Date(new Date().setDate(new Date().getDate() - 400)),
+    totalPlays: 1500000,
+    totalDownloads: 1200
   },
   {
     id: 'user-2',
@@ -360,6 +366,8 @@ export let mockUsers: User[] = [
     diamonds: 5,
     creatorBalance: { gold: 100, diamonds: 2 },
     createdAt: new Date(new Date().setDate(new Date().getDate() - 200)),
+    totalPlays: 3200000,
+    totalDownloads: 800
   },
   {
     id: 'user-3',
@@ -375,7 +383,7 @@ export let mockUsers: User[] = [
     education: 'The Culinary Institute of America',
     homeTown: 'New York, NY',
     relationshipStatus: 'Married',
-    followers: 65000,
+    followers: 8500,
     following: 6100,
     highlights: [
         { id: 'h3', title: 'Food', cover: getImage('post2'), pages: [] },
@@ -384,7 +392,9 @@ export let mockUsers: User[] = [
     gold: 15000,
     diamonds: 300,
     creatorBalance: { gold: 1200, diamonds: 8 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 500)),
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 50)),
+     totalPlays: 850000,
+    totalDownloads: 300
   },
   {
     id: 'user-4',
@@ -406,6 +416,8 @@ export let mockUsers: User[] = [
     diamonds: 50,
     creatorBalance: { gold: 2000, diamonds: 0 },
     createdAt: new Date(new Date().setDate(new Date().getDate() - 800)),
+    totalPlays: 5200000,
+    totalDownloads: 5000
   },
   {
     id: 'user-5',
@@ -426,6 +438,8 @@ export let mockUsers: User[] = [
     gold: 1200,
     diamonds: 25,
     createdAt: new Date(new Date().setDate(new Date().getDate() - 25)),
+    totalPlays: 78000,
+    totalDownloads: 50,
   },
 ];
 
@@ -448,17 +462,11 @@ export const mockTransactions: Transaction[] = [
     { id: 'txn-4', date: new Date(), package: 'Regular', currency: 'gold', amount: 200, price: '500 LD', transactionCode: 'VIM-F8G3', status: 'Pending' },
 ];
 
-export const mockArtists: Artist[] = [
-  { id: 'user-1', name: 'Alex Doe', avatar: getImage('profile1'), monthlyListeners: 1500000 },
-  { id: 'user-2', name: 'Jane Smith', avatar: getImage('profile2'), monthlyListeners: 3200000 },
-  { id: 'user-3', name: 'Chris Lee', avatar: getImage('profile3'), monthlyListeners: 850000 },
-  { id: 'user-4', name: 'Mia Wong', avatar: getImage('profile4'), monthlyListeners: 5200000 },
-  { id: 'user-5', name: 'Leo Garcia', avatar: getImage('profile5'), monthlyListeners: 780000 },
-];
+export const mockArtists: User[] = mockUsers.filter(u => u.role === 'artist');
 
 const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
 
-const createAlbum = (id: string, title: string, artist: Artist, cover: ImagePlaceholder): Album => {
+const createAlbum = (id: string, title: string, artist: User, cover: ImagePlaceholder): Album => {
     const songCount = Math.floor(Math.random() * 8) + 8; // 8-15 songs
     let totalAlbumStreams = 0;
     const album: Omit<Album, 'songs' | 'streams'> = { id, title, artist, cover };
@@ -474,6 +482,7 @@ const createAlbum = (id: string, title: string, artist: Artist, cover: ImagePlac
         src: mockAudioSrc,
         isUsableAsSound: Math.random() > 0.3, // 70% chance of being usable
         streams: songStreams,
+        downloads: Math.floor(songStreams / (Math.random() * 50 + 50)),
       };
     });
     return { ...album, songs, streams: totalAlbumStreams };
@@ -1051,7 +1060,7 @@ export let mockNotifications: AppNotification[] = [
     {
     id: 'notif-4',
     type: 'new_release',
-    artist: mockArtists[0],
+    artist: mockUsers[0],
     album: mockAlbums[0],
     timestamp: new Date(yesterday.setDate(yesterday.getDate() - 1)),
     read: true,

@@ -1,15 +1,18 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { mockPlaylists, mockUsers } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift, Download } from 'lucide-react';
+import { mockPlaylists, mockUsers, allMockSongs } from '@/lib/data';
+import { PlayCircle, Shuffle, Gift, Download, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
+import { SupportDialog } from '@/components/support-dialog';
+import { isTippingEligible } from '@/lib/utils';
 
 export default function PlaylistPage({ params }: { params: Promise<{ playlistId: string }> }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
@@ -35,6 +38,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
   
   const creator = mockUsers.find(u => u.id === playlist.createdBy);
   const isOwnPlaylist = creator?.id === currentUser.id;
+  const canBeTipped = creator ? isTippingEligible(creator, allMockSongs) : false;
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -75,6 +79,14 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                         Gift
                     </Button>
                 </GiftingDialog>
+            )}
+            {creator && !isOwnPlaylist && canBeTipped && (
+                <SupportDialog currentUser={currentUser} creator={creator}>
+                    <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2 bg-amber-400/20 text-amber-600 hover:bg-amber-400/30">
+                        <Heart className="h-6 w-6"/>
+                        Support
+                    </Button>
+                </SupportDialog>
             )}
         </div>
 

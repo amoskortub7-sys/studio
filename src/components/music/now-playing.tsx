@@ -17,12 +17,15 @@ import {
   ListMusic,
   Repeat1,
   Download,
+  Wallet,
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
-import { formatTime, cn } from '@/lib/utils';
+import { formatTime, cn, isTippingEligible } from '@/lib/utils';
 import { useMemo } from 'react';
 import { motion, useAnimation } from 'framer-motion';
+import { SupportDialog } from '../support-dialog';
+import { mockUsers, allMockSongs } from '@/lib/data';
 
 const DRAG_THRESHOLD = 100;
 
@@ -47,6 +50,7 @@ export function NowPlaying() {
   } = useMusicPlayer();
   
   const controls = useAnimation();
+  const currentUser = mockUsers[0];
 
   const duration = useMemo(() => {
     if (!currentSong) return 0;
@@ -77,6 +81,9 @@ export function NowPlaying() {
   const handleDownload = () => {
     downloadSong(currentSong);
   }
+  
+  const canBeTipped = isTippingEligible(currentSong.artist, allMockSongs);
+  const isOwnSong = currentSong.artist.id === currentUser.id;
 
   return (
     <motion.div 
@@ -164,6 +171,13 @@ export function NowPlaying() {
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <Mic className="h-5 w-5"/> Lyrics
             </button>
+             {canBeTipped && !isOwnSong && (
+                <SupportDialog currentUser={currentUser} creator={currentSong.artist}>
+                    <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                        <Wallet className="h-5 w-5"/> Support
+                    </button>
+                </SupportDialog>
+            )}
             <button onClick={handleDownload} disabled={isDownloaded(currentSong.id)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground disabled:text-primary disabled:cursor-not-allowed">
                 <Download className="h-5 w-5"/> {isDownloaded(currentSong.id) ? 'Downloaded' : 'Download'}
             </button>

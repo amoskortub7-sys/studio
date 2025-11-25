@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -50,6 +51,7 @@ import {
   MoreVertical,
   Banknote,
   Info,
+  BadgeHelp,
 } from 'lucide-react';
 import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
@@ -62,7 +64,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
 import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -937,40 +939,61 @@ function EarningsDashboard({ user }: { user: User }) {
 }
 
 function MonetizationStatusCard({ user }: { user: User }) {
-    const accountAge = differenceInDays(new Date(), user.createdAt);
+  const accountAge = differenceInDays(new Date(), user.createdAt);
 
-    const canUseGiftsAndLock = user.followers >= 1000 && accountAge >= 30;
-    const canUseSubscriptions = user.followers >= 50000 && accountAge >= 180;
-    
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Monetization Tools</CardTitle>
-                <CardDescription>Unlock features by growing your audience.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <MonetizationItem 
-                    title="Gifting & Locked Posts"
-                    isUnlocked={canUseGiftsAndLock}
-                    criteria={[
-                        { label: 'Followers', current: user.followers, required: 1000 },
-                        { label: 'Account Age (Days)', current: accountAge, required: 30 }
-                    ]}
-                />
-                 <MonetizationItem 
-                    title="Subscriptions"
-                    isUnlocked={canUseSubscriptions}
-                    criteria={[
-                        { label: 'Followers', current: user.followers, required: 50000 },
-                        { label: 'Account Age (Days)', current: accountAge, required: 180 }
-                    ]}
-                />
-            </CardContent>
-        </Card>
-    );
+  const canUseGiftsAndLock = user.followers >= 1000 && accountAge >= 30;
+  const canUseSubscriptions = user.followers >= 50000 && accountAge >= 180;
+
+  const totalPlays = user.totalPlays || 0;
+  const totalDownloads = user.totalDownloads || 0;
+
+  const hasEnoughPlays = totalPlays >= 50000; // 10 songs * 5000 plays
+  const hasEnoughDownloads = totalDownloads >= 1000;
+  const canUseTipping = user.followers >= 10000 && accountAge >= 60 && (hasEnoughPlays || hasEnoughDownloads);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Monetization Tools</CardTitle>
+        <CardDescription>Unlock features by growing your audience and content.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <MonetizationItem 
+          title="Gifting & Locked Posts"
+          isUnlocked={canUseGiftsAndLock}
+          criteria={[
+            { label: 'Followers', current: user.followers, required: 1000 },
+            { label: 'Account Age (Days)', current: accountAge, required: 30 }
+          ]}
+        />
+        <MonetizationItem 
+          title="Music Tipping"
+          isUnlocked={canUseTipping}
+          criteria={[
+            { label: 'Followers', current: user.followers, required: 10000 },
+            { label: 'Account Age (Days)', current: accountAge, required: 60 },
+            { 
+              label: '10 songs with 5k plays each OR 1k total downloads',
+              isCombined: true,
+              c1: { current: totalPlays, required: 50000 },
+              c2: { current: totalDownloads, required: 1000 }
+            }
+          ]}
+        />
+        <MonetizationItem 
+          title="Subscriptions"
+          isUnlocked={canUseSubscriptions}
+          criteria={[
+            { label: 'Followers', current: user.followers, required: 50000 },
+            { label: 'Account Age (Days)', current: accountAge, required: 180 }
+          ]}
+        />
+      </CardContent>
+    </Card>
+  );
 }
 
-function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUnlocked: boolean, criteria: { label: string, current: number, required: number }[] }) {
+function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUnlocked: boolean, criteria: any[] }) {
     return (
         <div>
             <div className="flex justify-between items-center mb-2">
@@ -980,8 +1003,29 @@ function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUn
                     : <Badge variant="destructive">Locked</Badge>
                 }
             </div>
-            <div className="space-y-2 text-sm mt-2">
-                {criteria.map(c => {
+            <div className="space-y-3 text-sm mt-2">
+                {criteria.map((c, index) => {
+                    if (c.isCombined) {
+                        const isComplete = c.c1.current >= c.c1.required || c.c2.current >= c.c2.required;
+                        return (
+                            <div key={index}>
+                                <div className="flex justify-between text-xs mb-1">
+                                    <span className="flex items-center gap-1.5">
+                                        {isComplete ? <CheckCircle className="h-3 w-3 text-green-500" /> : <div className="h-3 w-3" />}
+                                        <UiTooltip>
+                                            <TooltipTrigger asChild>
+                                                <span className="flex items-center gap-1">Content Performance <BadgeHelp className="h-3 w-3" /></span>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p>10 songs with 5k plays each (est. 50k total) OR 1k total downloads.</p>
+                                            </TooltipContent>
+                                        </UiTooltip>
+                                    </span>
+                                </div>
+                                <Progress value={isComplete ? 100 : Math.max((c.c1.current / c.c1.required) * 100, (c.c2.current / c.c2.required) * 100)} className="h-2" />
+                            </div>
+                        )
+                    }
                     const isComplete = c.current >= c.required;
                     return (
                         <div key={c.label}>
