@@ -819,6 +819,18 @@ function EarningsDashboard({ user }: { user: User }) {
     const totalGold = mockEarnings.reduce((acc, curr) => curr.currency === 'gold' ? acc + curr.amount : acc, 0);
     const totalDiamonds = mockEarnings.reduce((acc, curr) => curr.currency === 'diamond' ? acc + curr.amount : acc, 0);
 
+    const chartConfig = {
+      gold: {
+        label: "Gold",
+        color: "hsl(var(--primary))",
+      },
+      diamonds: {
+        label: "Diamonds",
+        color: "hsl(var(--chart-2))",
+      },
+    } satisfies import('@/components/ui/chart').ChartConfig;
+
+
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -852,15 +864,17 @@ function EarningsDashboard({ user }: { user: User }) {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="h-64">
-                   <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={earningsByDay}>
-                            <XAxis dataKey="date" fontSize={10} tickLine={false} axisLine={false} />
-                            <YAxis fontSize={10} tickLine={false} axisLine={false} />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar dataKey="gold" stackId="a" fill="hsl(var(--primary))" name="Gold" radius={[4, 4, 0, 0]}/>
-                            <Bar dataKey="diamonds" stackId="a" fill="hsl(var(--chart-2))" name="Diamonds" />
-                        </BarChart>
-                    </ResponsiveContainer>
+                   <ChartContainer config={chartConfig} className="h-full w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={earningsByDay}>
+                                <XAxis dataKey="date" fontSize={10} tickLine={false} axisLine={false} />
+                                <YAxis fontSize={10} tickLine={false} axisLine={false} />
+                                <ChartTooltip content={<ChartTooltipContent />} />
+                                <Bar dataKey="gold" stackId="a" fill="var(--color-gold)" name="Gold" radius={[4, 4, 0, 0]}/>
+                                <Bar dataKey="diamonds" stackId="a" fill="var(--color-diamonds)" name="Diamonds" />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </ChartContainer>
                 </CardContent>
                  <CardFooter>
                     <Button className="w-full">
