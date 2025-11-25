@@ -960,21 +960,25 @@ function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUn
                     : <Badge variant="destructive">Locked</Badge>
                 }
             </div>
-            {!isUnlocked && (
-                <div className="space-y-2 text-sm">
-                    {criteria.map(c => (
-                         <div key={c.label}>
+            <div className="space-y-2 text-sm mt-2">
+                {criteria.map(c => {
+                    const isComplete = c.current >= c.required;
+                    return (
+                        <div key={c.label}>
                             <div className="flex justify-between text-xs mb-1">
-                                <span>{c.label}</span>
+                                <span className="flex items-center gap-1.5">
+                                    {isComplete ? <CheckCircle className="h-3 w-3 text-green-500" /> : <div className="h-3 w-3" />}
+                                    {c.label}
+                                </span>
                                 <span>{formatNumber(c.current)} / {formatNumber(c.required)}</span>
                             </div>
                             <Progress value={(c.current / c.required) * 100} className="h-2" />
                         </div>
-                    ))}
-                </div>
-            )}
+                    );
+                })}
+            </div>
         </div>
-    )
+    );
 }
 
 const Skeleton = ({
