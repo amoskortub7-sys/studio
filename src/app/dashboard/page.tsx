@@ -947,7 +947,7 @@ function MonetizationStatusCard({ user }: { user: User }) {
   
   const creatorSongs = allMockSongs.filter(s => s.artist.id === user.id);
   const tenSongsWith5kPlays = creatorSongs.filter(s => s.streams >= 5000).length >= 10;
-  const totalDownloads = creatorSongs.reduce((sum, song) => sum + song.downloads, 0);
+  const totalDownloads = creatorSongs.reduce((sum, song) => sum + (song.downloads || 0), 0);
 
   const canUseTipping = isTippingEligible(user, allMockSongs);
 
@@ -958,36 +958,38 @@ function MonetizationStatusCard({ user }: { user: User }) {
         <CardDescription>Unlock features by growing your audience and content.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <MonetizationItem 
-          title="Gifting & Locked Posts"
-          isUnlocked={canUseGiftsAndLock}
-          criteria={[
-            { label: 'Followers', current: user.followers, required: 1000 },
-            { label: 'Account Age (Days)', current: accountAge, required: 30 }
-          ]}
-        />
-        <MonetizationItem 
-          title="Music Tipping"
-          isUnlocked={canUseTipping}
-          criteria={[
-            { label: 'Followers', current: user.followers, required: 10000 },
-            { label: 'Account Age (Days)', current: accountAge, required: 60 },
-            { 
-              label: 'Content Performance',
-              isCombined: true,
-              c1: { current: tenSongsWith5kPlays ? 10 : creatorSongs.filter(s => s.streams >= 5000).length, required: 10, label: "10 songs w/ 5k plays" },
-              c2: { current: totalDownloads, required: 1000, label: "1k downloads" }
-            }
-          ]}
-        />
-        <MonetizationItem 
-          title="Subscriptions"
-          isUnlocked={canUseSubscriptions}
-          criteria={[
-            { label: 'Followers', current: user.followers, required: 50000 },
-            { label: 'Account Age (Days)', current: accountAge, required: 180 }
-          ]}
-        />
+        <TooltipProvider>
+            <MonetizationItem 
+              title="Gifting & Locked Posts"
+              isUnlocked={canUseGiftsAndLock}
+              criteria={[
+                { label: 'Followers', current: user.followers, required: 1000 },
+                { label: 'Account Age (Days)', current: accountAge, required: 30 }
+              ]}
+            />
+            <MonetizationItem 
+              title="Music Tipping"
+              isUnlocked={canUseTipping}
+              criteria={[
+                { label: 'Followers', current: user.followers, required: 10000 },
+                { label: 'Account Age (Days)', current: accountAge, required: 60 },
+                { 
+                  label: 'Content Performance',
+                  isCombined: true,
+                  c1: { current: tenSongsWith5kPlays ? 10 : creatorSongs.filter(s => s.streams >= 5000).length, required: 10, label: "10 songs w/ 5k plays" },
+                  c2: { current: totalDownloads, required: 1000, label: "1k downloads" }
+                }
+              ]}
+            />
+            <MonetizationItem 
+              title="Subscriptions"
+              isUnlocked={canUseSubscriptions}
+              criteria={[
+                { label: 'Followers', current: user.followers, required: 50000 },
+                { label: 'Account Age (Days)', current: accountAge, required: 180 }
+              ]}
+            />
+        </TooltipProvider>
       </CardContent>
     </Card>
   );
