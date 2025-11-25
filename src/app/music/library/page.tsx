@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -7,7 +6,7 @@ import Link from 'next/link';
 import { Play, Download } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import {
   allMockSongs,
@@ -54,13 +53,16 @@ export default function LibraryPage() {
         description="Your playlists, liked songs, followed artists, and downloads."
       />
       <Tabs defaultValue="playlists" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="playlists">Playlists</TabsTrigger>
-          <TabsTrigger value="songs">Liked</TabsTrigger>
-          <TabsTrigger value="albums">Albums</TabsTrigger>
-          <TabsTrigger value="artists">Artists</TabsTrigger>
-          <TabsTrigger value="downloads">Downloads</TabsTrigger>
-        </TabsList>
+        <ScrollArea className="w-full whitespace-nowrap">
+            <TabsList className="inline-flex">
+              <TabsTrigger value="playlists">Playlists</TabsTrigger>
+              <TabsTrigger value="songs">Liked</TabsTrigger>
+              <TabsTrigger value="albums">Albums</TabsTrigger>
+              <TabsTrigger value="artists">Artists</TabsTrigger>
+              <TabsTrigger value="downloads">Downloads</TabsTrigger>
+            </TabsList>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
 
         <TabsContent value="playlists" className="mt-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
@@ -141,5 +143,3 @@ function EmptyState({ message }: { message: string }) {
         </div>
     );
 }
-
-    
