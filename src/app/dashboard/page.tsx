@@ -919,8 +919,7 @@ function EarningsDashboard({ user }: { user: User }) {
 function MonetizationStatusCard({ user }: { user: User }) {
     const accountAge = differenceInDays(new Date(), user.createdAt);
 
-    const canUseGifts = user.followers >= 1000 && accountAge >= 30;
-    const canUseLockedPosts = user.followers >= 1000 && accountAge >= 30;
+    const canUseGiftsAndLock = user.followers >= 1000 && accountAge >= 30;
     const canUseSubscriptions = user.followers >= 50000 && accountAge >= 180;
     
     return (
@@ -932,7 +931,7 @@ function MonetizationStatusCard({ user }: { user: User }) {
             <CardContent className="space-y-6">
                 <MonetizationItem 
                     title="Gifting & Locked Posts"
-                    isUnlocked={canUseGifts}
+                    isUnlocked={canUseGiftsAndLock}
                     criteria={[
                         { label: 'Followers', current: user.followers, required: 1000 },
                         { label: 'Account Age (Days)', current: accountAge, required: 30 }
