@@ -38,6 +38,7 @@ import {
 import { useMusicPlayer } from './music/music-player-provider';
 import { MiniPlayer } from './music/mini-player';
 import { Separator } from './ui/separator';
+import { AdBanner } from './ad-banner';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -81,6 +82,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels', '/search'];
   const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
+  const showBottomAd = ['/friends', '/buy-currency', '/dashboard'].some(p => pathname.startsWith(p));
+
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
@@ -248,6 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {currentSong && <MiniPlayer variant="top" />}
 
         <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/95 backdrop-blur-sm">
+          {showBottomAd && <AdBanner className="h-12 rounded-none border-b" />}
           <div className="grid h-16 grid-cols-6 items-center p-2">
             {mobileNavItems.map((item) => {
               const isActive = pathname === item.href;
@@ -352,6 +356,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className={cn(currentSong && "pt-24")}>
             {children}
         </div>
+        {showBottomAd && (
+            <div className="fixed bottom-0 right-0 z-20 p-4" style={{width: 'calc(100% - 16rem)'}}>
+                <AdBanner />
+            </div>
+        )}
       </main>
     </div>
   );

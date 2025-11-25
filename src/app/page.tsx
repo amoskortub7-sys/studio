@@ -6,6 +6,7 @@ import { PostCard } from '@/components/post-card';
 import { Stories } from '@/components/stories';
 import { mockPosts } from '@/lib/data';
 import type { Post } from '@/lib/data';
+import { AdPostCard } from '@/components/ad-post-card';
 
 export default function Home() {
   // This state will track which posts have been boosted.
@@ -36,27 +37,36 @@ export default function Home() {
     const boostedPosts = posts.filter(p => p.isBoosted);
     const regularPosts = posts.filter(p => !p.isBoosted);
     
-    if (boostedPosts.length === 0) {
-      return regularPosts;
-    }
+    // Interleave ads as well
+    const adFrequency = 5;
+    const items: (Post | { isAd: true; id: string })[] = [];
     
-    const feed: Post[] = [];
-    let regularIndex = 0;
-    let boostedIndex = 0;
-    const boostFrequency = 3; // Show a boosted post every 3 regular posts
+    regularPosts.forEach((post, index) => {
+        items.push(post);
+        if ((index + 1) % adFrequency === 0) {
+            items.push({ isAd: true, id: `ad-${index}` });
+        }
+    });
 
-    while(regularIndex < regularPosts.length || boostedIndex < boostedPosts.length) {
-      // Add a chunk of regular posts
-      for (let i = 0; i < boostFrequency && regularIndex < regularPosts.length; i++) {
-        feed.push(regularPosts[regularIndex++]);
-      }
-      // Add one boosted post
-      if (boostedIndex < boostedPosts.length) {
-        feed.push(boostedPosts[boostedIndex++]);
-      }
+    // Add boosted posts at specific intervals if they exist
+    if (boostedPosts.length > 0) {
+        const boostFrequency = 3;
+        const finalItems: (Post | { isAd: true; id: string })[] = [];
+        let itemIndex = 0;
+        let boostedIndex = 0;
+        
+        while(itemIndex < items.length || boostedIndex < boostedPosts.length) {
+            for (let i = 0; i < boostFrequency && itemIndex < items.length; i++) {
+                finalItems.push(items[itemIndex++]);
+            }
+            if (boostedIndex < boostedPosts.length) {
+                finalItems.push(boostedPosts[boostedIndex++]);
+            }
+        }
+        return finalItems;
     }
     
-    return feed;
+    return items;
   }, [posts]);
 
 
@@ -65,8 +75,10 @@ export default function Home() {
       <div className="flex flex-col gap-4">
         <Stories />
         <div className="flex flex-col">
-          {feedItems.map((post) => (
-            <PostCard key={post.id} post={post} onBoostPost={() => handleBoost(post.id)}/>
+          {feedItems.map((item) => (
+            'isAd' in item 
+                ? <AdPostCard key={item.id} />
+                : <PostCard key={item.id} post={item} onBoostPost={() => handleBoost(item.id)}/>
           ))}
         </div>
       </div>

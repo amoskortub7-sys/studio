@@ -1,4 +1,5 @@
 
+
 import Image from 'next/image';
 import { PageHeader } from '@/components/music/page-header';
 import { AlbumCard } from '@/components/music/album-card';
@@ -6,6 +7,7 @@ import { PlaylistCard } from '@/components/music/playlist-card';
 import { mockAlbums, mockMadeForYou, mockRecentlyPlayed, Album, Playlist } from '@/lib/data';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { AdBanner } from '@/components/music/ad-banner';
 
 export default function DiscoverPage() {
   return (
@@ -25,6 +27,8 @@ export default function DiscoverPage() {
             })}
           </div>
         </ContentSection>
+        
+        <AdBanner />
 
         <ContentSection title="Made for You">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -33,6 +37,8 @@ export default function DiscoverPage() {
                 ))}
             </div>
         </ContentSection>
+
+        <AdBanner />
 
         <ContentSection title="New Releases">
            <ScrollArea>

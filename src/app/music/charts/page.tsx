@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -12,6 +13,7 @@ import { Play } from 'lucide-react';
 import { cn, formatNumber } from '@/lib/utils';
 import { UserAvatar } from '@/components/user-avatar';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { AdBanner } from '@/components/music/ad-banner';
 
 const CHART_LIMIT = 50;
 
@@ -38,6 +40,7 @@ export default function ChartsPage() {
                     <RankedSongItem key={song.id} song={song} rank={index + 1} playlist={topSongs}/>
                 ))}
             </ChartList>
+            <AdBanner className="mt-6"/>
         </TabsContent>
         <TabsContent value="albums" className="mt-6">
              <ChartList title="Top 50 Albums">
@@ -45,6 +48,7 @@ export default function ChartsPage() {
                     <RankedAlbumItem key={album.id} album={album} rank={index + 1} />
                 ))}
             </ChartList>
+            <AdBanner className="mt-6"/>
         </TabsContent>
         <TabsContent value="artists" className="mt-6">
             <ChartList title="Top 50 Artists">
@@ -52,6 +56,7 @@ export default function ChartsPage() {
                     <RankedArtistItem key={artist.id} artist={artist} rank={index + 1} />
                 ))}
             </ChartList>
+            <AdBanner className="mt-6"/>
         </TabsContent>
       </Tabs>
     </div>
