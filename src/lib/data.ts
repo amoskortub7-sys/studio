@@ -467,22 +467,22 @@ export const mockArtists: User[] = mockUsers.filter(u => u.role === 'artist');
 const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
 
 const createAlbum = (id: string, title: string, artist: User, cover: ImagePlaceholder): Album => {
-    const songCount = Math.floor(Math.random() * 8) + 8; // 8-15 songs
+    const songCount = 8 + (parseInt(id.replace('album-', '')) % 8); // Deterministic song count 8-15
     let totalAlbumStreams = 0;
     const album: Omit<Album, 'songs' | 'streams'> = { id, title, artist, cover };
     const songs: Song[] = Array.from({ length: songCount }, (_, i) => {
-      const songStreams = Math.floor(Math.random() * 5000000) + 100000;
+      const songStreams = (10 - i) * 100000 + (parseInt(id.replace('album-', '')) * 1000); // Deterministic streams
       totalAlbumStreams += songStreams;
       return {
         id: `${id}-song-${i + 1}`,
         title: `Track ${i + 1}`,
         artist,
         album: album as Omit<Album, 'songs'>,
-        duration: `${Math.floor(Math.random() * 3) + 2}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
+        duration: `${Math.floor(songStreams / 600000)}:${((songStreams / 10000) % 60).toFixed(0).padStart(2, '0')}`,
         src: mockAudioSrc,
-        isUsableAsSound: Math.random() > 0.3, // 70% chance of being usable
+        isUsableAsSound: (i % 3) !== 0, // Deterministic usability
         streams: songStreams,
-        downloads: Math.floor(songStreams / (Math.random() * 50 + 50)),
+        downloads: Math.floor(songStreams / 100),
       };
     });
     return { ...album, songs, streams: totalAlbumStreams };
@@ -506,7 +506,7 @@ export const mockPlaylists: Playlist[] = [
         description: 'Your favorite tracks to relax and unwind.', 
         cover: getImage('playlist-1'), 
         createdBy: 'user-2', // Jane Smith
-        songs: allMockSongs.slice(0, 15).sort(() => 0.5 - Math.random()) // 15 random songs
+        songs: allMockSongs.slice(0, 15) // Deterministic songs
     },
     { 
         id: 'playlist-2', 
@@ -514,7 +514,7 @@ export const mockPlaylists: Playlist[] = [
         description: 'High-energy tracks to power your workout.', 
         cover: getImage('playlist-2'), 
         createdBy: 'user-1', // Alex Doe
-        songs: allMockSongs.slice(15, 30).sort(() => 0.5 - Math.random())
+        songs: allMockSongs.slice(15, 30)
     },
     { 
         id: 'playlist-3', 
@@ -522,7 +522,7 @@ export const mockPlaylists: Playlist[] = [
         description: 'Instrumental beats for study, work, or focus.', 
         cover: getImage('playlist-3'), 
         createdBy: 'user-4', // Mia Wong
-        songs: allMockSongs.slice(30, 45).sort(() => 0.5 - Math.random())
+        songs: allMockSongs.slice(30, 45)
     },
 ];
 
