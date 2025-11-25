@@ -1,5 +1,3 @@
-
-
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -15,6 +13,8 @@ export type User = {
   coverPhoto: ImagePlaceholder;
   bio: string;
   role: 'user' | 'artist';
+  isVerified?: boolean;
+  lastVerified?: Date;
   isOnline?: boolean;
   pronouns?: string;
   work?: string;
@@ -324,6 +324,7 @@ export let mockUsers: User[] = [
     coverPhoto: getImage('cover1'),
     bio: 'Photographer & wanderer. Capturing moments from around the world.',
     role: 'artist',
+    isVerified: true,
     isOnline: true,
     pronouns: 'he/him',
     work: 'Freelance Photographer',
@@ -377,6 +378,7 @@ export let mockUsers: User[] = [
     coverPhoto: getImage('cover3'),
     bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
     role: 'artist',
+    isVerified: true,
     isOnline: false,
     pronouns: 'he/him',
     work: 'Owner at "The Foodie\'s Corner"',

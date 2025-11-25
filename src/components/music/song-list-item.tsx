@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -7,6 +6,7 @@ import { useMusicPlayer } from './music-player-provider';
 import type { Song } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { VerifiedBadge } from '../verified-badge';
 
 interface SongListItemProps {
   song: Song;
@@ -48,7 +48,10 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
         <p className={cn("font-semibold truncate", isActive && "text-primary")}>
           {song.title}
         </p>
-        <p className="text-sm text-muted-foreground truncate">{song.artist.name}</p>
+        <p className="text-sm text-muted-foreground truncate inline-flex items-center">
+            {song.artist.name}
+            {song.artist.isVerified && <VerifiedBadge />}
+        </p>
       </div>
       <div className="text-sm text-muted-foreground font-mono">{song.duration}</div>
       <div className="flex items-center">

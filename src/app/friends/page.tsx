@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -19,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 export default function FriendsPage() {
   const { toast } = useToast();
@@ -119,7 +119,7 @@ function UserListCard({ users, actionType, onAction, title, description, friends
   );
   
   const handleMessage = (user: User) => {
-    const conversation = mockConversations.find(c => c.participant.id === user.id);
+    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));
     if (conversation) {
       router.push(`/messages?conversationId=${conversation.id}`);
     }
@@ -183,8 +183,9 @@ function UserListCard({ users, actionType, onAction, title, description, friends
                             <UserAvatar user={user} className="h-12 w-12" />
                         </Link>
                         <div className="flex-1">
-                            <Link href={`/profile/${user.username}`} className="hover:underline">
+                            <Link href={`/profile/${user.username}`} className="hover:underline inline-flex items-center">
                                 <p className="font-semibold">{user.name}</p>
+                                {user.isVerified && <VerifiedBadge />}
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>
                         </div>

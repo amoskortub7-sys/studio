@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -30,6 +29,7 @@ import { mockUsers } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
+import { VerifiedBadge } from './verified-badge';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -169,7 +169,10 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
                     <UserAvatar user={post.author} className="h-8 w-8" />
                     <p>
-                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline">{post.author.name}</Link>
+                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
+                            {post.author.name}
+                            {post.author.isVerified && <VerifiedBadge />}
+                        </Link>
                         {' '}updated their profile picture.
                     </p>
                 </div>
@@ -190,7 +193,10 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
                     <UserAvatar user={post.author} className="h-8 w-8" />
                     <p>
-                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline">{post.author.name}</Link>
+                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
+                            {post.author.name}
+                            {post.author.isVerified && <VerifiedBadge />}
+                        </Link>
                         {' '}updated their cover photo.
                     </p>
                 </div>
@@ -220,8 +226,9 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   </Link>
                   <div className="flex-1">
                     <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                      <p className="font-semibold text-white/90">
+                      <p className="font-semibold text-white/90 inline-flex items-center">
                           {post.author.name}
+                          {post.author.isVerified && <VerifiedBadge />}
                           {post.coAuthors && post.coAuthors.length > 0 && (
                               <span className="ml-1 font-normal text-white/70">
                                   with {post.coAuthors.map(author => author.name).join(', ')}
@@ -269,8 +276,9 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               </Link>
               <div className="flex-1">
                 <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                    <p className="font-semibold">
+                    <p className="font-semibold inline-flex items-center">
                       {post.author.name}
+                      {post.author.isVerified && <VerifiedBadge />}
                       {post.coAuthors && post.coAuthors.length > 0 && (
                           <span className="ml-1 font-normal text-muted-foreground">
                               with {post.coAuthors.map(author => author.name).join(', ')}

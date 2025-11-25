@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -12,6 +11,7 @@ import { useMusicPlayer } from './music-player-provider';
 import { PlaylistCard } from './playlist-card';
 import { AlbumCard } from './album-card';
 import { useToast } from '@/hooks/use-toast';
+import { VerifiedBadge } from '../verified-badge';
 
 interface FeedItemCardProps {
     item: MusicFeedItem;
@@ -58,7 +58,10 @@ function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowTogg
             </Link>
             <div>
                 <p className="text-muted-foreground">
-                    <Link href={`/profile/${user.username}`} className="font-bold text-foreground hover:underline">{user.name}</Link>
+                    <Link href={`/profile/${user.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
+                      {user.name}
+                      {user.isVerified && <VerifiedBadge />}
+                    </Link>
                     {' '}
                     {children}
                 </p>

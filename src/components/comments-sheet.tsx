@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -24,6 +23,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { Post, Comment } from '@/lib/data';
 import { mockUsers } from '@/lib/data';
+import { VerifiedBadge } from './verified-badge';
 
 export function CommentsSheet({ post, children }: { post: Post; children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -96,8 +96,9 @@ function CommentSection({ post }: { post: Post }) {
                 </Link>
                 <div className="flex-1">
                 <div className="text-sm bg-secondary rounded-lg p-2 px-3">
-                    <Link href={`/profile/${comment.author.username}`} className="hover:underline">
+                    <Link href={`/profile/${comment.author.username}`} className="hover:underline inline-flex items-center">
                         <span className="font-semibold">{comment.author.name}</span>
+                        {comment.author.isVerified && <VerifiedBadge />}
                     </Link>
                     <p className="whitespace-pre-wrap">{comment.content}</p>
                 </div>

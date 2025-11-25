@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -16,6 +15,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import Image from 'next/image';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { Separator } from '@/components/ui/separator';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 type SearchResults = {
   top: (User | Post | Song | Album | Artist)[];
@@ -162,7 +162,10 @@ function UserResult({ user }: { user: User }) {
     <Link href={`/profile/${user.username}`} className="flex items-center gap-3 p-3 rounded-lg hover:bg-accent -m-3">
       <UserAvatar user={user} className="h-12 w-12"/>
       <div>
-        <p className="font-semibold">{user.name}</p>
+        <p className="font-semibold inline-flex items-center">
+          {user.name}
+          {user.isVerified && <VerifiedBadge />}
+        </p>
         <p className="text-sm text-muted-foreground">@{user.username}</p>
       </div>
     </Link>
@@ -201,7 +204,10 @@ function ArtistResult({ artist }: { artist: Artist }) {
         <Link href={`/profile/${artist.name.toLowerCase().replace(' ', '')}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent -m-2">
             <UserAvatar user={{...artist, username: artist.name.toLowerCase().replace(' ', '')}} className="w-10 h-10" />
             <div className="flex-1">
-                <p className="font-semibold">{artist.name}</p>
+                <p className="font-semibold inline-flex items-center">
+                  {artist.name}
+                  {artist.isVerified && <VerifiedBadge />}
+                </p>
                 <p className="text-sm text-muted-foreground">Artist</p>
             </div>
         </Link>

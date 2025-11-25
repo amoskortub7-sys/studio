@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -14,6 +13,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = React.useState<AppNotification[]>(mockNotifications);
@@ -90,35 +90,42 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
 
     const postImageUrl = (notification.type === 'like' || notification.type === 'comment' || notification.type === 'mention') ? notification.post.images?.[0]?.imageUrl : null;
 
+    const UserName = ({ user }: { user: { name: string, isVerified?: boolean }}) => (
+      <span className="font-bold inline-flex items-center">
+        {user.name}
+        {user.isVerified && <VerifiedBadge />}
+      </span>
+    );
+
 
     switch (notification.type) {
         case 'like':
             icon = <div className="p-2 bg-red-100 rounded-full"><Heart className="h-5 w-5 text-red-500" /></div>;
-            text = <><span className="font-bold">{notification.user.name}</span> liked your post.</>;
+            text = <><UserName user={notification.user} /> liked your post.</>;
             link = `/post/${notification.post.id}`;
             secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'comment':
             icon = <div className="p-2 bg-blue-100 rounded-full"><MessageSquare className="h-5 w-5 text-blue-500" /></div>;
-            text = <><span className="font-bold">{notification.user.name}</span> commented: "{notification.comment}"</>;
+            text = <><UserName user={notification.user} /> commented: "{notification.comment}"</>;
             link = `/post/${notification.post.id}`;
             secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'follow':
             icon = <div className="p-2 bg-green-100 rounded-full"><UserPlus className="h-5 w-5 text-green-500" /></div>;
-            text = <><span className="font-bold">{notification.user.name}</span> started following you.</>;
+            text = <><UserName user={notification.user} /> started following you.</>;
             link = `/profile/${notification.user.username}`;
             secondaryContent = <Button size="sm">Follow Back</Button>;
             break;
         case 'mention':
             icon = <div className="p-2 bg-purple-100 rounded-full"><AtSign className="h-5 w-5 text-purple-500" /></div>;
-            text = <><span className="font-bold">{notification.user.name}</span> mentioned you in a post.</>;
+            text = <><UserName user={notification.user} /> mentioned you in a post.</>;
             link = `/post/${notification.post.id}`;
             secondaryContent = postImageUrl ? <Image src={postImageUrl} alt="post preview" width={44} height={44} className="rounded-md object-cover"/> : null;
             break;
         case 'new_release':
             icon = <div className="p-2 bg-yellow-100 rounded-full"><Music className="h-5 w-5 text-yellow-500" /></div>;
-            text = <><span className="font-bold">{notification.artist.name}</span> released a new album: {notification.album.title}</>;
+            text = <><UserName user={notification.artist} /> released a new album: {notification.album.title}</>;
             link = `/music/album/${notification.album.id}`;
             secondaryContent = <Image src={notification.album.cover.imageUrl} alt="album cover" width={44} height={44} className="rounded-md object-cover"/>
             break;

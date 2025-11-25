@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import Image from 'next/image';
@@ -32,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { UserListDialog } from '@/components/user-list-dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import Link from 'next/link';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 
 export default function ProfilePage() {
@@ -264,7 +263,10 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="mt-16 w-full text-center">
-                    <h1 className="font-headline text-2xl font-bold md:text-3xl">{user.name}</h1>
+                    <h1 className="font-headline text-2xl font-bold md:text-3xl inline-flex items-center">
+                      {user.name}
+                      {user.isVerified && <VerifiedBadge />}
+                    </h1>
                     {user.pronouns && (
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
                     )}
@@ -362,11 +364,11 @@ export default function ProfilePage() {
                     <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2 px-1">
                       <Pin className="w-4 h-4" /> Pinned Post
                     </p>
-                    <PostCard post={pinnedPost} />
+                    <PostCard post={pinnedPost} onBoostPost={() => {}} />
                   </div>
                 )}
                 {otherPosts.map((post) => (
-                    <PostCard key={post.id} post={post} />
+                    <PostCard key={post.id} post={post} onBoostPost={() => {}} />
                 ))}
                 {userPosts.length === 0 && (
                     <Card className="flex h-48 items-center justify-center rounded-lg border">
@@ -676,7 +678,3 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
     </ScrollArea>
   )
 }
-
-    
-
-    

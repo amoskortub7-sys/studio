@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -12,6 +11,7 @@ import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { Play } from 'lucide-react';
 import { cn, formatNumber } from '@/lib/utils';
 import { UserAvatar } from '@/components/user-avatar';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 const CHART_LIMIT = 50;
 
@@ -88,7 +88,10 @@ function RankedSongItem({ song, rank, playlist }: { song: Song, rank: number, pl
             </div>
             <div className="flex-1 overflow-hidden">
                 <p className={cn("font-semibold truncate", isActive && 'text-primary')}>{song.title}</p>
-                <p className="text-sm text-muted-foreground truncate">{song.artist.name}</p>
+                <p className="text-sm text-muted-foreground truncate inline-flex items-center">
+                    {song.artist.name}
+                    {song.artist.isVerified && <VerifiedBadge />}
+                </p>
             </div>
             <div className="text-sm text-muted-foreground font-mono">{formatNumber(song.streams)}</div>
         </div>
@@ -103,7 +106,10 @@ function RankedAlbumItem({ album, rank }: { album: Album, rank: number }) {
                 <Image src={album.cover.imageUrl} alt={album.title} width={48} height={48} className="rounded-md object-cover w-12 h-12 shrink-0"/>
                 <div className="flex-1 overflow-hidden">
                     <p className="font-semibold truncate">{album.title}</p>
-                    <p className="text-sm text-muted-foreground truncate">{album.artist.name}</p>
+                    <p className="text-sm text-muted-foreground truncate inline-flex items-center">
+                        {album.artist.name}
+                        {album.artist.isVerified && <VerifiedBadge />}
+                    </p>
                 </div>
                 <div className="text-sm text-muted-foreground font-mono">{formatNumber(album.streams)}</div>
             </div>
@@ -117,11 +123,12 @@ function RankedArtistItem({ artist, rank }: { artist: Artist, rank: number }) {
             <div className="w-8 text-center text-muted-foreground font-mono text-lg">{rank}</div>
             <UserAvatar user={{...artist, username: artist.name.toLowerCase().replace(' ', '')}} className="w-12 h-12 shrink-0" />
             <div className="flex-1 overflow-hidden">
-                <p className="font-semibold truncate">{artist.name}</p>
+                <p className="font-semibold truncate inline-flex items-center">
+                    {artist.name}
+                    {artist.isVerified && <VerifiedBadge />}
+                </p>
             </div>
             <div className="text-sm text-muted-foreground font-mono">{formatNumber(artist.monthlyListeners)}</div>
         </div>
     );
 }
-
-    

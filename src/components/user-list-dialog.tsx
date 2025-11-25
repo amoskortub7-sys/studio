@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -17,6 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { User, mockFollowers, mockFriends, mockConversations } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import { VerifiedBadge } from './verified-badge';
 
 export function UserListDialog({ title, users, children }: { title: string, users: User[], children: React.ReactNode }) {
     if (users.length === 0) {
@@ -47,7 +47,7 @@ function UserList({ users }: { users: User[] }) {
     const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
 
     const handleMessage = (user: User) => {
-        const conversation = mockConversations.find(c => c.participant.id === user.id);
+        const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));
         if (conversation) {
             router.push(`/messages?conversationId=${conversation.id}`);
         }
@@ -99,7 +99,10 @@ function UserList({ users }: { users: User[] }) {
                         </Link>
                         <div className="flex-1">
                             <Link href={`/profile/${user.username}`} className="hover:underline">
-                                <p className="font-semibold">{user.name}</p>
+                                <p className="font-semibold inline-flex items-center">
+                                  {user.name}
+                                  {user.isVerified && <VerifiedBadge />}
+                                </p>
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>
                         </div>

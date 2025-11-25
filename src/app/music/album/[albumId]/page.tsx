@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -13,6 +11,7 @@ import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
 import { isTippingEligible } from '@/lib/utils';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
@@ -55,8 +54,9 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
             <div className="text-center sm:text-left">
                 <p className="text-sm uppercase text-muted-foreground font-bold">Album</p>
                 <h1 className="font-headline text-4xl sm:text-5xl md:text-6xl font-extrabold mt-2 break-words">{album.title}</h1>
-                <p className="text-lg text-muted-foreground mt-4">
-                    By <span className="font-semibold text-foreground">{album.artist.name}</span>
+                <p className="text-lg text-muted-foreground mt-4 inline-flex items-center">
+                    By <span className="font-semibold text-foreground ml-1">{album.artist.name}</span>
+                    {album.artist.isVerified && <VerifiedBadge />}
                 </p>
             </div>
         </div>
