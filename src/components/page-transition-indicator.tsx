@@ -43,12 +43,17 @@ export function PageTransitionIndicator() {
     };
 
     const mutationObserver = new MutationObserver(handleMutation);
-    mutationObserver.observe(document, { childList: true, subtree: true });
+    
+    // Defer the observation to prevent hydration errors
+    const timeoutId = setTimeout(() => {
+        mutationObserver.observe(document, { childList: true, subtree: true });
+        // Initial pass
+        handleMutation([]);
+    }, 0);
 
-    // Initial pass
-    handleMutation([]);
 
     return () => {
+        clearTimeout(timeoutId);
         mutationObserver.disconnect();
         // Clean up listeners on unmount
         document.querySelectorAll('a[data-nprogress-listener]').forEach(anchor => {
