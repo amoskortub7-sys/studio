@@ -62,7 +62,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
 import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';

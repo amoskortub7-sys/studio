@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Banknote, Wallet, Info } from 'lucide-react';
+import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { mockUsers, User } from '@/lib/data';
+import { mockUsers, User, Earning } from '@/lib/data';
 import { formatNumber } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 
@@ -26,6 +26,8 @@ const conversionRates = {
   },
 };
 
+const PLATFORM_FEE = 0.10; // 10%
+
 const minWithdrawal = {
     gold: 500,
     diamond: 50,
@@ -35,10 +37,29 @@ type PayoutProvider = 'orange' | 'mtn';
 type PlatformCurrency = 'gold' | 'diamond';
 type RealCurrency = 'USD' | 'LD';
 
+type PayoutRequest = {
+    id: string;
+    timestamp: Date;
+    amount: number;
+    platformCurrency: PlatformCurrency;
+    realCurrency: RealCurrency;
+    finalAmount: number;
+    provider: PayoutProvider;
+    status: 'processing' | 'pending' | 'completed' | 'rejected' | 'cancelled';
+}
+
+const mockPayoutHistory: PayoutRequest[] = [
+    { id: 'payout-1', timestamp: new Date(new Date().setDate(new Date().getDate() - 2)), amount: 1000, platformCurrency: 'gold', realCurrency: 'USD', finalAmount: 9.00, provider: 'orange', status: 'completed' },
+    { id: 'payout-2', timestamp: new Date(new Date().setDate(new Date().getDate() - 5)), amount: 100, platformCurrency: 'diamond', realCurrency: 'USD', finalAmount: 45.00, provider: 'mtn', status: 'completed' },
+    { id: 'payout-3', timestamp: new Date(new Date().setDate(new Date().getDate() - 10)), amount: 2000, platformCurrency: 'gold', realCurrency: 'LD', finalAmount: 3420, provider: 'orange', status: 'rejected' },
+];
+
+
 export default function CashOutPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>(mockPayoutHistory);
 
   const [step, setStep] = React.useState(1);
   const [provider, setProvider] = React.useState<PayoutProvider | null>(null);
@@ -50,7 +71,7 @@ export default function CashOutPage() {
   
   const [realCurrency, setRealCurrency] = React.useState<RealCurrency | null>(null);
   
-  const finalAmount = React.useMemo(() => {
+  const convertedAmount = React.useMemo(() => {
     if (!platformCurrency || !realCurrency || !withdrawAmount) return 0;
     const amount = parseFloat(withdrawAmount);
     if (isNaN(amount) || amount <= 0) return 0;
@@ -58,15 +79,53 @@ export default function CashOutPage() {
     return amount * conversionRates[platformCurrency][realCurrency];
   }, [platformCurrency, realCurrency, withdrawAmount]);
 
+  const feeAmount = convertedAmount * PLATFORM_FEE;
+  const finalAmount = convertedAmount - feeAmount;
+
   const canProceedToStep2 = provider && accountName && accountNumber;
   const canProceedToStep3 = platformCurrency && parseFloat(withdrawAmount || '0') >= (minWithdrawal[platformCurrency!] || 0) && parseFloat(withdrawAmount || '0') <= (currentUser.creatorBalance?.[platformCurrency!] || 0);
   
+  const handleQuickWithdraw = (percentage: number) => {
+    if (!platformCurrency || !currentUser.creatorBalance) return;
+    const balance = currentUser.creatorBalance[platformCurrency] || 0;
+    const amount = Math.floor(balance * percentage);
+    setWithdrawAmount(amount.toString());
+  }
+
   const handleSubmit = () => {
+    if(!platformCurrency || !realCurrency || !provider) return;
+
+    const newRequest: PayoutRequest = {
+        id: `payout-${Date.now()}`,
+        timestamp: new Date(),
+        amount: parseFloat(withdrawAmount),
+        platformCurrency,
+        realCurrency,
+        finalAmount,
+        provider,
+        status: 'processing'
+    };
+    
+    setPayoutHistory(prev => [newRequest, ...prev]);
+
+    // Simulate backend processing
+    setTimeout(() => {
+         setPayoutHistory(prev => prev.map(p => p.id === newRequest.id ? {...p, status: 'pending'} : p));
+    }, 2 * 60 * 1000 + 1000); // 2 minutes + 1 second
+
     toast({
-        title: "Payout Request Submitted",
-        description: "Your request has been received and will be processed within 24 hours.",
+        title: "Payout Request Submitted!",
+        description: "Your request has been received and is being processed.",
     });
-    router.push('/dashboard');
+    // Reset form
+    setStep(1);
+    setWithdrawAmount('');
+    setRealCurrency(null);
+  }
+  
+  const handleCancelRequest = (requestId: string) => {
+    setPayoutHistory(prev => prev.map(p => p.id === requestId ? {...p, status: 'cancelled'} : p));
+    toast({ title: "Payout request cancelled." });
   }
 
   const renderStep = () => {
@@ -142,17 +201,26 @@ export default function CashOutPage() {
                     {platformCurrency && (
                         <div className="space-y-2">
                             <Label htmlFor="withdrawAmount">Amount to Withdraw</Label>
-                            <Input 
-                                id="withdrawAmount" 
-                                type="number" 
-                                placeholder={`e.g. ${minWithdrawal[platformCurrency]}`}
-                                value={withdrawAmount} 
-                                onChange={(e) => setWithdrawAmount(e.target.value)}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                Minimum withdrawal: {minWithdrawal[platformCurrency]} {platformCurrency}. 
-                                Your balance: {formatNumber(currentUser.creatorBalance?.[platformCurrency] || 0)}
-                            </p>
+                            <div className="relative">
+                                <Input 
+                                    id="withdrawAmount" 
+                                    type="number" 
+                                    placeholder={`e.g. ${minWithdrawal[platformCurrency]}`}
+                                    value={withdrawAmount} 
+                                    onChange={(e) => setWithdrawAmount(e.target.value)}
+                                />
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <p className="text-xs text-muted-foreground">
+                                    Minimum: {minWithdrawal[platformCurrency]} {platformCurrency}. 
+                                    Your balance: {formatNumber(currentUser.creatorBalance?.[platformCurrency] || 0)}
+                                </p>
+                                <div className="flex gap-1">
+                                    <Button type="button" size="sm" variant="outline" className="text-xs h-6 px-2" onClick={() => handleQuickWithdraw(0.25)}>25%</Button>
+                                    <Button type="button" size="sm" variant="outline" className="text-xs h-6 px-2" onClick={() => handleQuickWithdraw(0.50)}>50%</Button>
+                                    <Button type="button" size="sm" variant="outline" className="text-xs h-6 px-2" onClick={() => handleQuickWithdraw(1)}>Max</Button>
+                                </div>
+                            </div>
                         </div>
                     )}
                 </CardContent>
@@ -190,9 +258,12 @@ export default function CashOutPage() {
                     {realCurrency && (
                         <Alert>
                             <Info className="h-4 w-4"/>
-                            <AlertTitle>You will receive</AlertTitle>
-                            <AlertDescription className="text-2xl font-bold">
-                                {realCurrency === 'USD' ? '$' : ''}{finalAmount.toFixed(2)} {realCurrency}
+                            <AlertTitle>Payout Breakdown</AlertTitle>
+                             <AlertDescription className="text-sm space-y-1 mt-2">
+                                <div className="flex justify-between"><span>Converted Value:</span><span>{realCurrency === 'USD' ? '$' : ''}{convertedAmount.toFixed(2)} {realCurrency}</span></div>
+                                <div className="flex justify-between text-destructive"><span>Platform Fee (10%):</span><span>- {realCurrency === 'USD' ? '$' : ''}{feeAmount.toFixed(2)} {realCurrency}</span></div>
+                                <Separator className="my-1"/>
+                                <div className="flex justify-between font-bold"><span>You will receive:</span><span>{realCurrency === 'USD' ? '$' : ''}{finalAmount.toFixed(2)} {realCurrency}</span></div>
                             </AlertDescription>
                         </Alert>
                     )}
@@ -250,7 +321,95 @@ export default function CashOutPage() {
       </div>
 
       <Card>{renderStep()}</Card>
+
+      <RecentPayouts history={payoutHistory} onCancel={handleCancelRequest} />
     </div>
   );
 }
 
+function RecentPayouts({ history, onCancel }: { history: PayoutRequest[], onCancel: (id: string) => void }) {
+    if (history.length === 0) return null;
+
+    return (
+        <Card className="mt-6">
+            <CardHeader>
+                <CardTitle>Recent Payouts</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {history.slice(0, 5).map(req => (
+                    <PayoutHistoryItem key={req.id} request={req} onCancel={onCancel} />
+                ))}
+            </CardContent>
+        </Card>
+    );
+}
+
+function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCancel: (id: string) => void}) {
+    const isCancellable = request.status === 'processing' && (new Date().getTime() - request.timestamp.getTime()) < 2 * 60 * 1000;
+
+    React.useEffect(() => {
+        if (isCancellable) {
+            const timer = setTimeout(() => {
+                // Force re-render to hide cancel button
+                // In a real app, this state would be driven from a server
+            }, 2 * 60 * 1000 - (new Date().getTime() - request.timestamp.getTime()));
+            return () => clearTimeout(timer);
+        }
+    }, [isCancellable, request.timestamp]);
+    
+    return (
+        <div className="p-4 rounded-lg bg-secondary">
+            <div className="flex justify-between items-start">
+                <div>
+                    <p className="font-bold">{request.realCurrency === 'USD' ? '$' : ''}{request.finalAmount.toFixed(2)} {request.realCurrency}</p>
+                    <p className="text-sm text-muted-foreground">From {request.amount} {request.platformCurrency === 'gold' ? '🪙' : '💎'}</p>
+                     <p className="text-xs text-muted-foreground mt-1">{request.timestamp.toLocaleString()}</p>
+                </div>
+                 {isCancellable ? (
+                    <Button variant="destructive" size="sm" onClick={() => onCancel(request.id)}>Cancel</Button>
+                ) : (
+                    <div/>
+                )}
+            </div>
+            <StatusTracker status={request.status} />
+        </div>
+    )
+}
+
+function StatusTracker({ status }: { status: PayoutRequest['status'] }) {
+    const steps = [
+        { name: 'Requested', status: ['processing', 'pending', 'completed'] },
+        { name: 'In Review', status: ['pending', 'completed'] },
+        { name: 'Sent', status: ['completed'] },
+    ];
+    
+    if (status === 'rejected' || status === 'cancelled') {
+        return (
+             <div className="flex items-center gap-2 mt-3 text-sm text-destructive">
+                <XCircle className="h-4 w-4"/>
+                <p>This request was {status}.</p>
+             </div>
+        )
+    }
+
+    return (
+        <div className="flex items-center gap-2 mt-4">
+            {steps.map((step, index) => {
+                const isActive = step.status.includes(status);
+                return (
+                    <React.Fragment key={step.name}>
+                        <div className="flex flex-col items-center">
+                            <div className={`w-6 h-6 rounded-full flex items-center justify-center ${isActive ? 'bg-primary' : 'bg-muted border-2'}`}>
+                                {isActive && <Check className="w-4 h-4 text-primary-foreground"/>}
+                            </div>
+                            <p className={`text-xs mt-1 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>{step.name}</p>
+                        </div>
+                        {index < steps.length - 1 && (
+                            <div className={`flex-1 h-0.5 ${steps[index+1].status.includes(status) ? 'bg-primary' : 'bg-muted'}`} />
+                        )}
+                    </React.Fragment>
+                )
+            })}
+        </div>
+    );
+}

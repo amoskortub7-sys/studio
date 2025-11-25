@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent side="right" className="p-0">
                     <SheetHeader className="p-4 border-b">
-                      <SheetTitle className="text-left">Menu</SheetTitle>
+                      <SheetTitle>Menu</SheetTitle>
                     </SheetHeader>
                     <div className="flex flex-col h-full">
                         <header className="p-4">
@@ -201,6 +201,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
+                                </Button>
+                            </Link>
+                            <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <LayoutDashboard /> Dashboard
                                 </Button>
                             </Link>
                              <Link href="/reels" onClick={() => setIsMobileMenuOpen(false)}>
@@ -369,5 +374,3 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
-
-    
