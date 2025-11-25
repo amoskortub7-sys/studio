@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,8 +12,11 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { mockUsers, User, Earning } from '@/lib/data';
-import { formatNumber } from '@/lib/utils';
+import { formatNumber, formatTime } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const conversionRates = {
   diamond: {
@@ -48,18 +51,30 @@ type PayoutRequest = {
     status: 'processing' | 'pending' | 'completed' | 'rejected' | 'cancelled';
 }
 
+type SavedAccount = {
+    id: string;
+    provider: PayoutProvider;
+    name: string;
+    accountNumber: string;
+}
+
 const mockPayoutHistory: PayoutRequest[] = [
     { id: 'payout-1', timestamp: new Date(new Date().setDate(new Date().getDate() - 2)), amount: 1000, platformCurrency: 'gold', realCurrency: 'USD', finalAmount: 9.00, provider: 'orange', status: 'completed' },
     { id: 'payout-2', timestamp: new Date(new Date().setDate(new Date().getDate() - 5)), amount: 100, platformCurrency: 'diamond', realCurrency: 'USD', finalAmount: 45.00, provider: 'mtn', status: 'completed' },
     { id: 'payout-3', timestamp: new Date(new Date().setDate(new Date().getDate() - 10)), amount: 2000, platformCurrency: 'gold', realCurrency: 'LD', finalAmount: 3420, provider: 'orange', status: 'rejected' },
 ];
 
+const mockSavedAccounts: SavedAccount[] = [
+    { id: 'saved-1', provider: 'orange', name: 'Amos Kortu', accountNumber: '0778451835' },
+];
 
 export default function CashOutPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
   const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>(mockPayoutHistory);
+  const [savedAccounts, setSavedAccounts] = React.useState<SavedAccount[]>(mockSavedAccounts);
+  const [saveAccount, setSaveAccount] = React.useState(true);
 
   const [step, setStep] = React.useState(1);
   const [provider, setProvider] = React.useState<PayoutProvider | null>(null);
@@ -70,7 +85,14 @@ export default function CashOutPage() {
   const [withdrawAmount, setWithdrawAmount] = React.useState('');
   
   const [realCurrency, setRealCurrency] = React.useState<RealCurrency | null>(null);
-  
+
+  // 2FA State
+  const [showVerification, setShowVerification] = React.useState(false);
+  const [verificationCode, setVerificationCode] = React.useState('');
+  const [generatedCode, setGeneratedCode] = React.useState('');
+  const [isVerifying, setIsVerifying] = React.useState(false);
+  const [countdown, setCountdown] = React.useState(120); // 2 minutes
+
   const convertedAmount = React.useMemo(() => {
     if (!platformCurrency || !realCurrency || !withdrawAmount) return 0;
     const amount = parseFloat(withdrawAmount);
@@ -84,6 +106,17 @@ export default function CashOutPage() {
 
   const canProceedToStep2 = provider && accountName && accountNumber;
   const canProceedToStep3 = platformCurrency && parseFloat(withdrawAmount || '0') >= (minWithdrawal[platformCurrency!] || 0) && parseFloat(withdrawAmount || '0') <= (currentUser.creatorBalance?.[platformCurrency!] || 0);
+
+  const getDynamicProcessingTime = () => {
+    const now = new Date();
+    const day = now.getDay(); // 0 = Sunday, 6 = Saturday
+    const hour = now.getHours();
+
+    if (day > 0 && day < 6 && hour >= 9 && hour < 17) {
+      return "Est. 2-4 hours";
+    }
+    return "By next business day";
+  };
   
   const handleQuickWithdraw = (percentage: number) => {
     if (!platformCurrency || !currentUser.creatorBalance) return;
@@ -92,40 +125,109 @@ export default function CashOutPage() {
     setWithdrawAmount(amount.toString());
   }
 
-  const handleSubmit = () => {
-    if(!platformCurrency || !realCurrency || !provider) return;
+  const resetForm = () => {
+      setStep(1);
+      setProvider(null);
+      setAccountName('');
+      setAccountNumber('');
+      setPlatformCurrency(null);
+      setWithdrawAmount('');
+      setRealCurrency(null);
+      setSaveAccount(true);
+      setShowVerification(false);
+      setVerificationCode('');
+      setGeneratedCode('');
+  }
 
-    const newRequest: PayoutRequest = {
-        id: `payout-${Date.now()}`,
-        timestamp: new Date(),
-        amount: parseFloat(withdrawAmount),
-        platformCurrency,
-        realCurrency,
-        finalAmount,
-        provider,
-        status: 'processing'
-    };
-    
-    setPayoutHistory(prev => [newRequest, ...prev]);
-
-    // Simulate backend processing
-    setTimeout(() => {
-         setPayoutHistory(prev => prev.map(p => p.id === newRequest.id ? {...p, status: 'pending'} : p));
-    }, 2 * 60 * 1000 + 1000); // 2 minutes + 1 second
-
+  const handleInitiatePayout = () => {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setGeneratedCode(code);
+    setShowVerification(true);
+    setCountdown(120);
+    // In a real app, you'd send an email here.
     toast({
-        title: "Payout Request Submitted!",
-        description: "Your request has been received and is being processed.",
+        title: "Verification Code Sent",
+        description: `A code has been sent to your email. For testing, the code is ${code}.`,
     });
-    // Reset form
-    setStep(1);
-    setWithdrawAmount('');
-    setRealCurrency(null);
+  }
+  
+  React.useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (showVerification && countdown > 0) {
+      timer = setTimeout(() => setCountdown(c => c - 1), 1000);
+    } else if (countdown === 0 && showVerification) {
+        setShowVerification(false);
+        toast({
+            variant: "destructive",
+            title: "Verification timed out",
+            description: "Please try again.",
+        });
+    }
+    return () => clearTimeout(timer);
+  }, [showVerification, countdown]);
+
+  const handleVerifyAndSubmit = () => {
+    setIsVerifying(true);
+
+    setTimeout(() => {
+      if (verificationCode !== generatedCode) {
+        toast({ variant: 'destructive', title: "Invalid verification code." });
+        setIsVerifying(false);
+        return;
+      }
+      
+      if(!platformCurrency || !realCurrency || !provider) return;
+
+      const newRequest: PayoutRequest = {
+          id: `payout-${Date.now()}`,
+          timestamp: new Date(),
+          amount: parseFloat(withdrawAmount),
+          platformCurrency,
+          realCurrency,
+          finalAmount,
+          provider,
+          status: 'processing'
+      };
+      
+      setPayoutHistory(prev => [newRequest, ...prev]);
+
+      if (saveAccount && !savedAccounts.some(acc => acc.accountNumber === accountNumber)) {
+          const newSavedAccount: SavedAccount = { id: `saved-${Date.now()}`, provider, name: accountName, accountNumber };
+          setSavedAccounts(prev => [...prev, newSavedAccount]);
+      }
+
+      // Simulate backend processing for status update
+      setTimeout(() => {
+          setPayoutHistory(prev => prev.map(p => p.id === newRequest.id ? {...p, status: 'pending'} : p));
+      }, 2 * 60 * 1000 + 1000); // 2 minutes + 1 second for cancellation window
+
+      toast({
+          title: "Payout Request Submitted!",
+          description: `Your request for ${finalAmount.toFixed(2)} ${realCurrency} has been received and is being processed. A confirmation has been sent to your email.`,
+      });
+      setIsVerifying(false);
+      resetForm();
+    }, 1000);
   }
   
   const handleCancelRequest = (requestId: string) => {
     setPayoutHistory(prev => prev.map(p => p.id === requestId ? {...p, status: 'cancelled'} : p));
     toast({ title: "Payout request cancelled." });
+  }
+  
+  const handleSelectSavedAccount = (accountId: string) => {
+      if (accountId === 'new') {
+        setProvider(null);
+        setAccountName('');
+        setAccountNumber('');
+        return;
+      }
+      const account = savedAccounts.find(a => a.id === accountId);
+      if (account) {
+          setProvider(account.provider);
+          setAccountName(account.name);
+          setAccountNumber(account.accountNumber);
+      }
   }
 
   const renderStep = () => {
@@ -138,6 +240,23 @@ export default function CashOutPage() {
                 <CardDescription>Choose where you want to receive your money.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+                <div className="space-y-2">
+                    <Label>Select Payout Account</Label>
+                    <Select onValueChange={handleSelectSavedAccount} defaultValue={savedAccounts.length > 0 ? savedAccounts[0].id : 'new'}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a saved account" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {savedAccounts.map(acc => (
+                                <SelectItem key={acc.id} value={acc.id}>
+                                    {acc.name} ({acc.provider}) - ****{acc.accountNumber.slice(-4)}
+                                </SelectItem>
+                            ))}
+                            <SelectItem value="new">Add a new account</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                
                 <div className="space-y-2">
                     <Label>Select Mobile Money Provider</Label>
                     <RadioGroup value={provider || ''} onValueChange={(value) => setProvider(value as PayoutProvider)} className="grid grid-cols-2 gap-4">
@@ -165,6 +284,12 @@ export default function CashOutPage() {
                             <Label htmlFor="accountNumber">Account Number</Label>
                             <Input id="accountNumber" type="tel" placeholder="e.g. 0770123456" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
                         </div>
+                        {!savedAccounts.some(acc => acc.accountNumber === accountNumber) && (
+                            <div className="flex items-center space-x-2">
+                                <input type="checkbox" id="saveAccount" checked={saveAccount} onChange={(e) => setSaveAccount(e.target.checked)} />
+                                <Label htmlFor="saveAccount" className="text-sm font-normal">Save this account for future payouts</Label>
+                           </div>
+                        )}
                     </div>
                  )}
             </CardContent>
@@ -268,17 +393,18 @@ export default function CashOutPage() {
                         </Alert>
                     )}
                     <Separator />
-                    <div className="space-y-2 text-sm text-muted-foreground">
+                    <div className="space-y-3 text-sm text-muted-foreground">
                         <h4 className="font-semibold text-foreground">Request Summary</h4>
                         <p><strong>Withdrawal:</strong> {withdrawAmount} {platformCurrency === 'gold' ? '🪙' : '💎'}</p>
                         <p><strong>Provider:</strong> {provider === 'orange' ? 'Orange Money' : 'MTN Momo'}</p>
                         <p><strong>Account:</strong> {accountName} ({accountNumber})</p>
+                        <p><strong>Est. Processing Time:</strong> {getDynamicProcessingTime()}</p>
                     </div>
                 </CardContent>
                 <CardContent className="flex gap-2">
                      <Button variant="outline" onClick={() => setStep(2)}>Back</Button>
-                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0} onClick={handleSubmit}>
-                        <Check className="mr-2 h-4 w-4"/> Submit Request
+                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0} onClick={handleInitiatePayout}>
+                        <Check className="mr-2 h-4 w-4"/> Verify & Submit
                     </Button>
                 </CardContent>
              </>
@@ -289,6 +415,7 @@ export default function CashOutPage() {
   };
 
   return (
+    <>
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <header className="mb-6 flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard')}>
@@ -324,6 +451,37 @@ export default function CashOutPage() {
 
       <RecentPayouts history={payoutHistory} onCancel={handleCancelRequest} />
     </div>
+
+    <Dialog open={showVerification} onOpenChange={setShowVerification}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Verify Your Payout Request</DialogTitle>
+                <DialogDescription>
+                    For your security, please enter the 6-digit code sent to your registered email. This code will expire in {formatTime(countdown)}.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-center py-4">
+                 <InputOTP maxLength={6} value={verificationCode} onChange={setVerificationCode}>
+                    <InputOTPGroup>
+                        <InputOTPSlot index={0} />
+                        <InputOTPSlot index={1} />
+                        <InputOTPSlot index={2} />
+                        <InputOTPSlot index={3} />
+                        <InputOTPSlot index={4} />
+                        <InputOTPSlot index={5} />
+                    </InputOTPGroup>
+                </InputOTP>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setShowVerification(false)}>Cancel</Button>
+                <Button onClick={handleVerifyAndSubmit} disabled={isVerifying || verificationCode.length < 6}>
+                    {isVerifying && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                    Submit
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
 
@@ -346,12 +504,12 @@ function RecentPayouts({ history, onCancel }: { history: PayoutRequest[], onCanc
 
 function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCancel: (id: string) => void}) {
     const isCancellable = request.status === 'processing' && (new Date().getTime() - request.timestamp.getTime()) < 2 * 60 * 1000;
+    const [, setForceRender] = React.useState(0);
 
     React.useEffect(() => {
         if (isCancellable) {
             const timer = setTimeout(() => {
-                // Force re-render to hide cancel button
-                // In a real app, this state would be driven from a server
+                setForceRender(n => n + 1);
             }, 2 * 60 * 1000 - (new Date().getTime() - request.timestamp.getTime()));
             return () => clearTimeout(timer);
         }
@@ -413,3 +571,79 @@ function StatusTracker({ status }: { status: PayoutRequest['status'] }) {
         </div>
     );
 }
+
+const InputOTPSlot = React.forwardRef<
+  React.ElementRef<"div">,
+  React.ComponentPropsWithoutRef<"div"> & { index: number }
+>(({ index, className, ...props }, ref) => {
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "relative flex h-10 w-10 items-center justify-center border-y border-r border-input text-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md",
+        "group-hover:border-accent-foreground/20 group-focus-within:border-accent-foreground/20",
+        className
+      )}
+      {...props}
+    >
+      <div className="h-4 w-px animate-caret-blink bg-foreground duration-1000" />
+    </div>
+  )
+})
+InputOTPSlot.displayName = "InputOTPSlot"
+
+const InputOTPGroup = React.forwardRef<
+  React.ElementRef<"div">,
+  React.ComponentPropsWithoutRef<"div">
+>(({ className, ...props }, ref) => {
+  return (
+    <div ref={ref} className={cn("flex items-center", className)} {...props} />
+  )
+})
+InputOTPGroup.displayName = "InputOTPGroup"
+
+// Simple OTP component for the demo
+const InputOTP = ({
+  maxLength,
+  value,
+  onChange,
+  children,
+}: {
+  maxLength: number
+  value: string
+  onChange: (value: string) => void
+  children: React.ReactNode
+}) => {
+  const inputRef = React.useRef<HTMLInputElement>(null)
+
+  return (
+    <div className="relative">
+      <input
+        ref={inputRef}
+        type="text"
+        maxLength={maxLength}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="absolute inset-0 w-full h-full opacity-0"
+        onFocus={() => inputRef.current?.select()}
+      />
+      <div className="flex items-center justify-center gap-2">
+        {React.Children.map(children, (child) => {
+          if (React.isValidElement(child)) {
+            return React.cloneElement(child, {
+              children: React.Children.map(child.props.children, (slot, index) =>
+                React.cloneElement(slot, {
+                  children: value[index] || <div className="h-4 w-px animate-caret-blink bg-muted-foreground duration-1000" />,
+                })
+              ),
+            })
+          }
+          return child
+        })}
+      </div>
+    </div>
+  )
+}
+InputOTP.displayName = "InputOTP"
+
+    
