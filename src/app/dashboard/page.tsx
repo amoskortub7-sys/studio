@@ -80,6 +80,8 @@ import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreatePostForm } from '@/components/create-post-form';
 import { Badge } from '@/components/ui/badge';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement", "Earnings"];
@@ -740,59 +742,74 @@ function BadgesCard() {
 }
 
 function TopFansCard({ topFans, creator }: { topFans: User[], creator: User }) {
-  const [isMentionDialogOpen, setIsMentionDialogOpen] = React.useState(false);
-  const [mentionUser, setMentionUser] = React.useState<User | null>(null);
-
-  const handleMention = (fan: User) => {
-    setMentionUser(fan);
-    setIsMentionDialogOpen(true);
-  };
+  const [isMentionOpen, setIsMentionOpen] = React.useState(false);
+  const isMobile = useIsMobile();
   
-  const initialContent = mentionUser ? `Huge thanks to @${mentionUser.username} for being a top fan! Your support means the world to me. 🚀` : '';
+  const initialContent = `Huge thanks to my top fans ${topFans.map(f => `@${f.username}`).join(', ')} for all the support! 🚀`;
 
+  const MentionTriggerButton = (
+    <Button variant="outline">
+      <Megaphone className="mr-2 h-4 w-4" />
+      Mention Top Fans
+    </Button>
+  );
+
+  const MentionContent = (
+    <CreatePostForm 
+      user={creator} 
+      onPostCreated={() => setIsMentionOpen(false)} 
+      initialContent={initialContent}
+      isSheet={isMobile}
+    />
+  );
+  
   return (
-    <>
       <Card>
-        <CardHeader>
-          <CardTitle>Recognize Your Top Fans</CardTitle>
-          <CardDescription>Show appreciation to your most engaged followers. Mentioning them can help increase engagement.</CardDescription>
+        <CardHeader className="flex-row items-center justify-between">
+          <div>
+            <CardTitle>Recognize Your Top Fans</CardTitle>
+            <CardDescription>Show appreciation to your most engaged followers.</CardDescription>
+          </div>
+           {isMobile ? (
+              <Sheet open={isMentionOpen} onOpenChange={setIsMentionOpen}>
+                <SheetTrigger asChild>{MentionTriggerButton}</SheetTrigger>
+                <SheetContent side="bottom" className="h-[90vh] p-0">
+                  <SheetHeader className="p-4 border-b">
+                    <SheetTitle>Mention Your Top Fans</SheetTitle>
+                  </SheetHeader>
+                  <div className="pt-4 flex-1">
+                    {MentionContent}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            ) : (
+              <Dialog open={isMentionOpen} onOpenChange={setIsMentionOpen}>
+                <DialogTrigger asChild>{MentionTriggerButton}</DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Mention Your Top Fans</DialogTitle>
+                  </DialogHeader>
+                  <div className="pt-4">
+                    {MentionContent}
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             {topFans.map(fan => (
-              <div key={fan.id} className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <UserAvatar user={fan} />
-                  <div>
-                    <p className="font-semibold">{fan.name}</p>
-                    <p className="text-sm text-muted-foreground">@{fan.username}</p>
-                  </div>
+              <div key={fan.id} className="flex items-center">
+                <UserAvatar user={fan} />
+                <div className="ml-3 flex-1">
+                  <p className="font-semibold">{fan.name}</p>
+                  <p className="text-sm text-muted-foreground">@{fan.username}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => handleMention(fan)}>
-                  <Megaphone className="mr-2 h-4 w-4" />
-                  Mention
-                </Button>
               </div>
             ))}
           </div>
         </CardContent>
       </Card>
-      
-      <Dialog open={isMentionDialogOpen} onOpenChange={setIsMentionDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Mention Your Top Fan</DialogTitle>
-            </DialogHeader>
-            <div className="pt-4">
-              <CreatePostForm 
-                user={creator} 
-                onPostCreated={() => setIsMentionDialogOpen(false)} 
-                initialContent={initialContent}
-              />
-            </div>
-          </DialogContent>
-      </Dialog>
-    </>
   );
 }
 
