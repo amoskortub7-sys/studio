@@ -14,9 +14,11 @@ import { useToast } from '@/hooks/use-toast';
 import { mockUsers, User, Earning } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from "@/lib/utils";
+
 
 const conversionRates = {
   diamond: {
@@ -571,79 +573,3 @@ function StatusTracker({ status }: { status: PayoutRequest['status'] }) {
         </div>
     );
 }
-
-const InputOTPSlot = React.forwardRef<
-  React.ElementRef<"div">,
-  React.ComponentPropsWithoutRef<"div"> & { index: number }
->(({ index, className, ...props }, ref) => {
-  return (
-    <div
-      ref={ref}
-      className={cn(
-        "relative flex h-10 w-10 items-center justify-center border-y border-r border-input text-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md",
-        "group-hover:border-accent-foreground/20 group-focus-within:border-accent-foreground/20",
-        className
-      )}
-      {...props}
-    >
-      <div className="h-4 w-px animate-caret-blink bg-foreground duration-1000" />
-    </div>
-  )
-})
-InputOTPSlot.displayName = "InputOTPSlot"
-
-const InputOTPGroup = React.forwardRef<
-  React.ElementRef<"div">,
-  React.ComponentPropsWithoutRef<"div">
->(({ className, ...props }, ref) => {
-  return (
-    <div ref={ref} className={cn("flex items-center", className)} {...props} />
-  )
-})
-InputOTPGroup.displayName = "InputOTPGroup"
-
-// Simple OTP component for the demo
-const InputOTP = ({
-  maxLength,
-  value,
-  onChange,
-  children,
-}: {
-  maxLength: number
-  value: string
-  onChange: (value: string) => void
-  children: React.ReactNode
-}) => {
-  const inputRef = React.useRef<HTMLInputElement>(null)
-
-  return (
-    <div className="relative">
-      <input
-        ref={inputRef}
-        type="text"
-        maxLength={maxLength}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 w-full h-full opacity-0"
-        onFocus={() => inputRef.current?.select()}
-      />
-      <div className="flex items-center justify-center gap-2">
-        {React.Children.map(children, (child) => {
-          if (React.isValidElement(child)) {
-            return React.cloneElement(child, {
-              children: React.Children.map(child.props.children, (slot, index) =>
-                React.cloneElement(slot, {
-                  children: value[index] || <div className="h-4 w-px animate-caret-blink bg-muted-foreground duration-1000" />,
-                })
-              ),
-            })
-          }
-          return child
-        })}
-      </div>
-    </div>
-  )
-}
-InputOTP.displayName = "InputOTP"
-
-    
