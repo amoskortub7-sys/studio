@@ -27,7 +27,7 @@ import { UserAvatar } from './user-avatar';
 import { mockUsers, mockConversations, mockNotifications } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -167,6 +167,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
+                  <SheetHeader className="p-4 border-b">
+                    <SheetTitle>Create Post</SheetTitle>
+                  </SheetHeader>
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet/>
                 </SheetContent>
               </Sheet>
@@ -182,6 +185,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="right" className="p-0">
+                    <SheetHeader className="p-4 border-b">
+                      <SheetTitle className="text-left">Menu</SheetTitle>
+                    </SheetHeader>
                     <div className="flex flex-col h-full">
                         <header className="p-4">
                             <Link href={`/profile/${currentUser.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
@@ -363,3 +369,5 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
+
+    
