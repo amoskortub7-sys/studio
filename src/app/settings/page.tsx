@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -76,6 +76,16 @@ export default function SettingsPage() {
     }
     toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
+  
+  const handleUsernameUpdate = (newUsername: string) => {
+    const updatedUser = { ...currentUser, username: newUsername };
+    setCurrentUser(updatedUser);
+    
+    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
+    if (userIndex !== -1) {
+        mockUsers[userIndex] = updatedUser;
+    }
+  }
 
 
   return (
@@ -95,7 +105,9 @@ export default function SettingsPage() {
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />
                   </button>
                 </EditProfileWrapper>
-                <SettingsLink href="#" onClick={handleComingSoon}>Change Username</SettingsLink>
+                <ChangeUsernameDialog username={currentUser.username} onUsernameUpdate={handleUsernameUpdate}>
+                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Username</SettingsLink>
+                </ChangeUsernameDialog>
                 <SettingsLink href="#" onClick={handleComingSoon}>Manage Subscriptions</SettingsLink>
                  <SettingsLink href="#" onClick={handleComingSoon}>Language & Region</SettingsLink>
             </SettingsAccordionItem>
@@ -257,7 +269,64 @@ function SettingsSwitch({ label, checked, onCheckedChange, className, ...props }
     );
 }
 
-// --- Security Dialog Components ---
+// --- Dialog Components ---
+
+function ChangeUsernameDialog({ username, children, onUsernameUpdate }: { username: string, children: React.ReactNode, onUsernameUpdate: (newUsername: string) => void }) {
+    const { toast } = useToast();
+    const [newUsername, setNewUsername] = React.useState(username);
+    const [isLoading, setIsLoading] = React.useState(false);
+    const [isOpen, setIsOpen] = React.useState(false);
+
+    const handleSave = () => {
+        if (newUsername.length < 3) {
+            toast({ variant: 'destructive', title: 'Username must be at least 3 characters.' });
+            return;
+        }
+        if (newUsername === username) {
+             setIsOpen(false);
+             return;
+        }
+
+        setIsLoading(true);
+        setTimeout(() => {
+            // Simulate checking if username is taken
+            const isTaken = mockUsers.some(u => u.username === newUsername && u.username !== username);
+            setIsLoading(false);
+            if(isTaken) {
+                toast({ variant: 'destructive', title: 'Username is already taken.' });
+            } else {
+                onUsernameUpdate(newUsername);
+                toast({ title: 'Username changed successfully!' });
+                setIsOpen(false);
+            }
+        }, 1000);
+    }
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Change Username</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="newUsername">New Username</Label>
+                        <Input id="newUsername" value={newUsername} onChange={e => setNewUsername(e.target.value.toLowerCase())} />
+                         <p className="text-xs text-muted-foreground">Your profile will be available at /profile/{newUsername}</p>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={isLoading || !newUsername}>
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Save
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
     const { toast } = useToast();
@@ -265,8 +334,9 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
     const [newPassword, setNewPassword] = React.useState('');
     const [confirmPassword, setConfirmPassword] = React.useState('');
     const [isLoading, setIsLoading] = React.useState(false);
+    const [isOpen, setIsOpen] = React.useState(false);
 
-    const handleSubmit = () => {
+    const handleSave = () => {
         if (newPassword !== confirmPassword) {
             toast({ variant: 'destructive', title: 'Passwords do not match.' });
             return;
@@ -280,11 +350,15 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
         setTimeout(() => {
             setIsLoading(false);
             toast({ title: 'Password Changed Successfully!' });
+            setIsOpen(false);
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
         }, 1500);
     }
     
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
@@ -305,15 +379,11 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
                     </div>
                 </div>
                 <DialogFooter>
-                    <DialogClose asChild>
-                        <Button variant="outline">Cancel</Button>
-                    </DialogClose>
-                     <DialogClose asChild>
-                        <Button onClick={handleSubmit} disabled={isLoading || !currentPassword || !newPassword || !confirmPassword}>
-                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                            Change Password
-                        </Button>
-                    </DialogClose>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={isLoading || !currentPassword || !newPassword || !confirmPassword}>
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Change Password
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -376,12 +446,13 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
     const [verificationCode, setVerificationCode] = React.useState('');
     const { toast } = useToast();
     const mockAuthCode = "123456"; // For simulation
+    const [isOpen, setIsOpen] = React.useState(false);
 
     const handleVerify = () => {
         if (verificationCode === mockAuthCode) {
             onToggle(true);
             toast({ title: 'Two-Factor Authentication Enabled!' });
-            // This would typically close the dialog
+            setIsOpen(false);
         } else {
             toast({ variant: 'destructive', title: 'Invalid verification code.' });
         }
@@ -392,7 +463,7 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
             return (
                 <div className="text-center py-4">
                      <p className="text-green-600 font-semibold mb-4 flex items-center justify-center gap-2"><Check className="h-5 w-5"/>Two-Factor Authentication is active.</p>
-                     <Button variant="destructive" onClick={() => onToggle(false)}>Disable 2FA</Button>
+                     <Button variant="destructive" onClick={() => {onToggle(false); setIsOpen(false)}}>Disable 2FA</Button>
                 </div>
             )
         }
@@ -433,9 +504,9 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
     }
 
     return (
-        <Dialog onOpenChange={(open) => !open && setStep(1)}>
+        <Dialog open={isOpen} onOpenChange={(open) => { setIsOpen(open); if(!open) setStep(1); }}>
             <DialogTrigger asChild>
-                <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent cursor-pointer">
+                <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent cursor-pointer" onClick={() => setIsOpen(true)}>
                     <span className="font-medium">Two-Factor Authentication</span>
                     <Switch
                         checked={isEnabled}
