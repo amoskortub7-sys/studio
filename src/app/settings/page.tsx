@@ -11,10 +11,20 @@ import { Switch } from '@/components/ui/switch';
 import { mockUsers } from '@/lib/data';
 import { formatNumber } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { useToast } from '@/hooks/use-toast';
 
 export default function SettingsPage() {
   const router = useRouter();
   const currentUser = mockUsers[0];
+  const { toast } = useToast();
+
+  const handleComingSoon = (e: React.MouseEvent) => {
+    e.preventDefault();
+    toast({
+        title: "Feature Coming Soon!",
+        description: "This functionality is currently under development."
+    });
+  }
 
   return (
     <div className="bg-background min-h-screen">
@@ -27,10 +37,10 @@ export default function SettingsPage() {
       <main className="container mx-auto max-w-2xl py-6">
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
             <SettingsAccordionItem value="account" title="Account" icon={User}>
-                <SettingsLink href="#">Edit Profile</SettingsLink>
-                <SettingsLink href="#">Change Username</SettingsLink>
-                <SettingsLink href="#">Manage Subscriptions</SettingsLink>
-                 <SettingsLink href="#">Language & Region</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Edit Profile</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Change Username</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Manage Subscriptions</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Language & Region</SettingsLink>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="wallet" title="Wallet & Payments" icon={Wallet}>
@@ -44,15 +54,15 @@ export default function SettingsPage() {
                         <span className="font-bold text-lg flex items-center gap-1">💎 {formatNumber(currentUser.diamonds)}</span>
                     </div>
                 </div>
-                <SettingsLink href="#">Transaction History</SettingsLink>
-                <SettingsLink href="#">Manage Payment Methods</SettingsLink>
+                <SettingsLink href="/dashboard/cash-out">Transaction History</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Manage Payment Methods</SettingsLink>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="security" title="Security & Login" icon={Shield}>
-                <SettingsLink href="#">Change Password</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Change Password</SettingsLink>
                 <SettingsSwitch label="Two-Factor Authentication" />
-                <SettingsLink href="#">Login Activity</SettingsLink>
-                <SettingsLink href="#">Log Out Everywhere</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Login Activity</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Log Out Everywhere</SettingsLink>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="notifications" title="Notifications" icon={Bell}>
@@ -68,29 +78,29 @@ export default function SettingsPage() {
 
              <SettingsAccordionItem value="privacy" title="Privacy & Safety" icon={Lock}>
                 <SettingsSwitch label="Private Account" />
-                <SettingsLink href="#">Who can comment on your posts</SettingsLink>
-                <SettingsLink href="#">Who can tag you</SettingsLink>
-                <SettingsLink href="#">Blocked Accounts</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Who can comment on your posts</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Who can tag you</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Blocked Accounts</SettingsLink>
             </SettingsAccordionItem>
             
              <SettingsAccordionItem value="display" title="Display" icon={Eye}>
-                <SettingsLink href="#">Theme (Light/Dark)</SettingsLink>
+                <SettingsLink href="#" onClick={handleComingSoon}>Theme (Light/Dark)</SettingsLink>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="data" title="Content & Data Management" icon={Download}>
-                 <SettingsLink href="#">Download Your Data</SettingsLink>
-                 <SettingsLink href="#">Clear Cache</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Download Your Data</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Clear Cache</SettingsLink>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help & Support" icon={HelpCircle}>
-                 <SettingsLink href="#">Help Center</SettingsLink>
-                 <SettingsLink href="#">Contact Support</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Help Center</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Contact Support</SettingsLink>
             </SettingsAccordionItem>
 
              <SettingsAccordionItem value="about" title="About" icon={Info}>
-                 <SettingsLink href="#">Privacy Policy</SettingsLink>
-                 <SettingsLink href="#">Terms of Service</SettingsLink>
-                 <SettingsLink href="#">Community Guidelines</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Privacy Policy</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Terms of Service</SettingsLink>
+                 <SettingsLink href="#" onClick={handleComingSoon}>Community Guidelines</SettingsLink>
             </SettingsAccordionItem>
 
         </Accordion>
@@ -117,9 +127,9 @@ function SettingsAccordionItem({ value, title, icon: Icon, children }: { value: 
     )
 }
 
-function SettingsLink({ href, children }: { href: string, children: React.ReactNode }) {
+function SettingsLink({ href, children, ...props }: { href: string, children: React.ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
     return (
-        <a href={href} className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent">
+        <a href={href} className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent" {...props}>
             <span className="font-medium">{children}</span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </a>
@@ -128,18 +138,26 @@ function SettingsLink({ href, children }: { href: string, children: React.ReactN
 
 
 function SettingsSwitch({ label, defaultChecked, className }: { label: string; defaultChecked?: boolean, className?: string }) {
+    const { toast } = useToast();
+    const id = `switch-${label.replace(/\s+/g, '-')}`;
     const [isChecked, setIsChecked] = React.useState(defaultChecked || false);
+    
+    const handleChange = (checked: boolean) => {
+        setIsChecked(checked);
+        toast({
+            title: `${label}`,
+            description: `Successfully turned ${checked ? 'on' : 'off'}.`
+        });
+    }
+
     return (
         <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent">
-            <label htmlFor={`switch-${label}`} className="font-medium">{label}</label>
+            <label htmlFor={id} className="font-medium pr-4 cursor-pointer">{label}</label>
             <Switch
-                id={`switch-${label}`}
+                id={id}
                 checked={isChecked}
-                onCheckedChange={setIsChecked}
+                onCheckedChange={handleChange}
             />
         </div>
     );
 }
-
-
-    
