@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -203,14 +203,14 @@ export default function SettingsPage() {
                 />
                 <PrivacyControlDialog
                     title="Who can comment on your posts"
-                    currentValue={privacySettings.commentPrivacy}
+                    currentValue={privacySettings.commentPrivacy as PrivacySetting}
                     onSave={(value) => setPrivacySettings(prev => ({...prev, commentPrivacy: value}))}
                 >
                     <SettingsLink>Who can comment on your posts</SettingsLink>
                 </PrivacyControlDialog>
                 <PrivacyControlDialog
                     title="Who can tag you"
-                    currentValue={privacySettings.tagPrivacy}
+                    currentValue={privacySettings.tagPrivacy as PrivacySetting}
                     onSave={(value) => setPrivacySettings(prev => ({...prev, tagPrivacy: value}))}
                 >
                     <SettingsLink>Who can tag you</SettingsLink>
@@ -227,10 +227,23 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="data" title="Content &amp; Data Management" icon={Download}>
-                 <SettingsLink onClick={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}>Download Your Data</SettingsLink>
-                 <div className="p-2">
-                    <Button variant="outline" className="w-full" onClick={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}>Clear Cache</Button>
-                </div>
+                 <DataManagementDialog
+                    title="Download Your Data"
+                    description="We'll send a copy of your photos, posts, and account information to your registered email address. This process may take a few hours."
+                    actionText="Request My Data"
+                    onConfirm={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}
+                 >
+                    <SettingsLink>Download Your Data</SettingsLink>
+                 </DataManagementDialog>
+                 <DataManagementDialog
+                    title="Clear Cache"
+                    description="This will clear locally stored data from your device. This may log you out and reset some of your preferences. This action cannot be undone."
+                    actionText="Clear Cache Now"
+                    onConfirm={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}
+                    isDestructive
+                 >
+                    <SettingsLink>Clear Cache</SettingsLink>
+                 </DataManagementDialog>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
@@ -243,7 +256,7 @@ export default function SettingsPage() {
                  <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Terms of Service</SettingsLink>
                  <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Community Guidelines</SettingsLink>
                  <div className="p-2">
-                    <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}>Log Out</Button>
+                    <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}><LogOut className="mr-2 h-4 w-4"/>Log Out</Button>
                  </div>
             </SettingsAccordionItem>
 
@@ -934,4 +947,31 @@ function ThemeSelectorDialog({ children }: { children: React.ReactNode }) {
             </DialogContent>
         </Dialog>
     )
+}
+
+function DataManagementDialog({ title, description, actionText, onConfirm, children, isDestructive }: { title: string, description: string, actionText: string, onConfirm: () => void, children: React.ReactNode, isDestructive?: boolean }) {
+    const handleConfirm = () => {
+        onConfirm();
+    }
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>
+                       {description}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                     <DialogClose asChild>
+                        <Button variant={isDestructive ? "destructive" : "default"} onClick={handleConfirm}>{actionText}</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
