@@ -20,7 +20,7 @@ export default function TermsOfServicePage() {
       <main className="container mx-auto max-w-2xl py-6">
         <div className="prose dark:prose-invert">
             <h2>Terms of Service</h2>
-            <p><em>Last updated: July 30, 2024</em></p>
+            <p><em>Last updated: January 1, 2026</em></p>
             <p>Welcome to VIMore! These Terms of Service ("Terms") govern your access to and use of our services, including our application, websites, APIs, and any other products or services we offer (collectively, the "Service"). By creating an account or using VIMore, you agree to be bound by these Terms.</p>
             
             <h3>1. The VIMore Service</h3>

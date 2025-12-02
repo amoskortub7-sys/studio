@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
       <main className="container mx-auto max-w-2xl py-6">
         <div className="prose dark:prose-invert">
             <h2>Privacy Policy</h2>
-            <p><em>Last updated: July 30, 2024</em></p>
+            <p><em>Last updated: January 1, 2026</em></p>
             <p>Welcome to VIMore. Your privacy is critically important to us. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application and website (collectively, the "Service"). Please read this privacy policy carefully. If you do not agree with the terms of this privacy policy, please do not access the Service.</p>
             
             <h3>1. Information We Collect</h3>
