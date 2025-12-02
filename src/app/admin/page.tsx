@@ -21,6 +21,7 @@ import {
   Award,
   Sparkles,
   UserPlus,
+  Landmark,
 } from 'lucide-react';
 import {
   LineChart,
@@ -53,7 +54,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogDescription,
 } from '@/components/ui/dialog';
 import Image from 'next/image';
@@ -67,6 +67,11 @@ import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/f
 import { Alert } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
+
+const conversionRates = {
+  diamondToUsd: 0.50,
+  goldToUsd: 0.01,
+};
 
 // Mock data specific to the admin dashboard
 const getKpiData = (days: number) => {
@@ -125,12 +130,12 @@ const mockPayoutRequests: MockPayoutRequest[] = [
     { id: 'pay-2', user: mockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
 ];
 
-const initialTransactionHistory = [
+const initialTransactionHistory: Transaction[] = [
     ...mockTransactions,
     { id: 'txn-6', date: subDays(new Date(), 3), package: 'Payout', currency: 'diamond', amount: 50, price: '$25.00 USD', transactionCode: 'payout-alex-doe', status: 'Completed' },
     { id: 'txn-7', date: subDays(new Date(), 6), package: 'V.VIP', currency: 'diamond', amount: 100, price: '$60.00 USD', transactionCode: 'VIM-H2J5', status: 'Completed' },
     { id: 'txn-8', date: subDays(new Date(), 8), package: 'Subscription', currency: 'diamond', amount: 8, price: '$4.00 USD', transactionCode: 'SUB-4K8G', status: 'Completed' },
-]
+];
 
 
 export default function AdminDashboardPage() {
@@ -146,7 +151,17 @@ export default function AdminDashboardPage() {
     const kpiData = React.useMemo(() => getKpiData(days), [days]);
     const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
 
-    const periodLabel = `${days} day${days > 1 ? 's' : ''}`;
+    const periodLabel = `vs previous ${days} day${days > 1 ? 's' : ''}`;
+    
+    const platformLiability = React.useMemo(() => {
+        const totalGold = mockUsers.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
+        const totalDiamonds = mockUsers.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
+        
+        const goldValue = totalGold * conversionRates.goldToUsd;
+        const diamondValue = totalDiamonds * conversionRates.diamondToUsd;
+        
+        return goldValue + diamondValue;
+    }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -156,13 +171,13 @@ export default function AdminDashboardPage() {
       </header>
       <main className="p-4 sm:p-6 space-y-6">
         <Tabs defaultValue="overview">
-          <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-grid sm:grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="monetization">Monetization</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-6 space-y-6">
-            <KpiGrid data={kpiData} periodLabel={periodLabel} />
+            <KpiGrid data={kpiData} periodLabel={periodLabel} platformLiability={platformLiability} />
             <UserGrowthChart data={userGrowthData}/>
           </TabsContent>
           <TabsContent value="monetization" className="mt-6 space-y-6">
@@ -183,8 +198,8 @@ export default function AdminDashboardPage() {
   );
 }
 
-function KpiCard({ title, value, change, icon: Icon, periodLabel }: { title: string, value: string, change: number, icon: React.ElementType, periodLabel: string }) {
-    const isPositive = change >= 0;
+function KpiCard({ title, value, change, icon: Icon, periodLabel, description }: { title: string, value: string | number, change?: number, icon: React.ElementType, periodLabel?: string, description?: string }) {
+    const isPositive = change !== undefined ? change >= 0 : undefined;
     return (
         <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -193,24 +208,28 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel }: { title: str
             </CardHeader>
             <CardContent>
                 <div className="text-2xl font-bold">{value}</div>
-                <p className={cn("text-xs", isPositive ? "text-green-600" : "text-red-600")}>
-                    <span className={cn("flex items-center", isPositive ? "text-green-600" : "text-red-600")}>
-                        {isPositive ? <ArrowUp className="h-3 w-3 mr-1"/> : <ArrowDown className="h-3 w-3 mr-1"/>} {Math.abs(change).toFixed(1)}%
-                    </span>
-                    <span className="text-muted-foreground"> vs previous {periodLabel}</span>
-                </p>
+                {change !== undefined && periodLabel && (
+                    <p className={cn("text-xs", isPositive ? "text-green-600" : "text-red-600")}>
+                        <span className={cn("flex items-center", isPositive ? "text-green-600" : "text-red-600")}>
+                            {isPositive ? <ArrowUp className="h-3 w-3 mr-1"/> : <ArrowDown className="h-3 w-3 mr-1"/>} {Math.abs(change).toFixed(1)}%
+                        </span>
+                        <span className="text-muted-foreground"> {periodLabel}</span>
+                    </p>
+                )}
+                {description && <p className="text-xs text-muted-foreground">{description}</p>}
             </CardContent>
         </Card>
     )
 }
 
-function KpiGrid({ data, periodLabel }: { data: ReturnType<typeof getKpiData>, periodLabel: string }) {
+function KpiGrid({ data, periodLabel, platformLiability }: { data: ReturnType<typeof getKpiData>, periodLabel: string, platformLiability: number }) {
     return (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <KpiCard title="Active Users" value={formatNumber(data.dailyActiveUsers.value)} change={data.dailyActiveUsers.change} icon={Users} periodLabel={periodLabel} />
             <KpiCard title="New Users" value={formatNumber(data.newUsers.value)} change={data.newUsers.change} icon={UserPlus} periodLabel={periodLabel}/>
             <KpiCard title="Total Posts" value={formatNumber(data.totalPosts.value)} change={data.totalPosts.change} icon={FileText} periodLabel={periodLabel}/>
             <KpiCard title="Revenue" value={`$${formatNumber(data.totalRevenue.value)}`} change={data.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
+            <KpiCard title="Platform Liability" value={`$${formatNumber(platformLiability)}`} icon={Landmark} description="Total value of user balances"/>
         </div>
     )
 }
@@ -608,7 +627,7 @@ function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { childr
                                 <p><strong>Payment Match:</strong> {analysisResult.isPaymentScreenshot ? '✅ Likely' : '❌ Unlikely'}</p>
                                 <p><strong>Detected Method:</strong> {analysisResult.paymentMethod || 'N/A'}</p>
                                 <p><strong>Detected Amount:</strong> {analysisResult.amountSent || 'N/A'}</p>
-                                <p><strong>Detected Code:</strong> <Badge variant="outline">{analysisResult.transactionCode || 'N/A'}</Badge></p>
+                                <div><strong>Detected Code:</strong> <Badge variant="outline">{analysisResult.transactionCode || 'N/A'}</Badge></div>
                                 {!analysisResult.isPaymentScreenshot && <p><strong>Reason:</strong> {analysisResult.reason}</p>}
                             </div>
                         </Alert>
@@ -731,5 +750,7 @@ function DateRangePicker({ className, date, onDateChange }: { className?: string
     </div>
   )
 }
+
+    
 
     
