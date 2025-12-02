@@ -3,19 +3,21 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { mockUsers } from '@/lib/data';
+import type { User as UserType } from '@/lib/data';
 import { formatNumber } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
+import { EditProfileWrapper } from '@/app/profile/[username]/page';
 
 export default function SettingsPage() {
   const router = useRouter();
-  const currentUser = mockUsers[0];
+  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
   const { toast } = useToast();
   
   const [notificationSwitches, setNotificationSwitches] = React.useState({
@@ -55,6 +57,18 @@ export default function SettingsPage() {
     toast({ title, description });
   }
 
+  const handleProfileUpdate = (updatedData: Partial<UserType>) => {
+    const updatedUser = { ...currentUser, ...updatedData };
+    setCurrentUser(updatedUser);
+    
+    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
+    if (userIndex !== -1) {
+        mockUsers[userIndex] = updatedUser;
+    }
+    toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
+  };
+
+
   return (
     <div className="bg-background min-h-screen">
        <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-4">
@@ -66,7 +80,9 @@ export default function SettingsPage() {
       <main className="container mx-auto max-w-2xl py-6">
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
             <SettingsAccordionItem value="account" title="Account" icon={User}>
-                <SettingsLink href="#" onClick={handleComingSoon}>Edit Profile</SettingsLink>
+                <EditProfileWrapper user={currentUser} onProfileUpdate={handleProfileUpdate}>
+                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Edit Profile</SettingsLink>
+                </EditProfileWrapper>
                 <SettingsLink href="#" onClick={handleComingSoon}>Change Username</SettingsLink>
                 <SettingsLink href="#" onClick={handleComingSoon}>Manage Subscriptions</SettingsLink>
                  <SettingsLink href="#" onClick={handleComingSoon}>Language & Region</SettingsLink>
@@ -214,7 +230,7 @@ function SettingsLink({ href, children, ...props }: { href: string, children: Re
 }
 
 
-function SettingsSwitch({ label, checked, onCheckedChange, className }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; className?: string }) {
+function SettingsSwitch({ label, checked, onCheckedChange }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; }) {
     const id = `switch-${label.replace(/\s+/g, '-')}`;
 
     return (
@@ -228,3 +244,5 @@ function SettingsSwitch({ label, checked, onCheckedChange, className }: { label:
         </div>
     );
 }
+
+    

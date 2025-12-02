@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -529,7 +530,7 @@ function SubscriptionButton({ isSubscribed, onSubscribe, creatorName, currentUse
 }
 
 
-function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
+export function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
     const isMobile = useIsMobile();
     const [isOpen, setIsOpen] = React.useState(false);
     
@@ -618,7 +619,6 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
     }
 
     onProfileUpdate(updatedData);
-    toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
   return (
@@ -678,3 +678,5 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
     </ScrollArea>
   )
 }
+
+    
