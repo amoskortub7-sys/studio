@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2 } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -18,6 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { UserAvatar } from '@/components/user-avatar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 export default function SettingsPage() {
@@ -41,6 +43,11 @@ export default function SettingsPage() {
 
   const [securitySettings, setSecuritySettings] = React.useState({
     twoFactorEnabled: false,
+  });
+  
+  const [appSettings, setAppSettings] = React.useState({
+    language: 'en',
+    region: 'us',
   });
 
   const handleSwitchChange = (category: 'notifications' | 'privacy', key: string, checked: boolean) => {
@@ -108,11 +115,15 @@ export default function SettingsPage() {
                 <ChangeUsernameDialog username={currentUser.username} onUsernameUpdate={handleUsernameUpdate}>
                     <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Username</SettingsLink>
                 </ChangeUsernameDialog>
-                <SettingsLink href="#" onClick={handleComingSoon}>Manage Subscriptions</SettingsLink>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Language & Region</SettingsLink>
+                <ManageSubscriptionsDialog user={currentUser} onUserUpdate={setCurrentUser}>
+                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Manage Subscriptions</SettingsLink>
+                </ManageSubscriptionsDialog>
+                 <LanguageRegionDialog settings={appSettings} onSettingsUpdate={setAppSettings}>
+                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Language &amp; Region</SettingsLink>
+                 </LanguageRegionDialog>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="wallet" title="Wallet & Payments" icon={Wallet}>
+            <SettingsAccordionItem value="wallet" title="Wallet &amp; Payments" icon={Wallet}>
                 <div className="p-4 space-y-2">
                     <div className="flex justify-between items-center">
                         <span className="font-semibold">Gold Balance</span>
@@ -127,7 +138,7 @@ export default function SettingsPage() {
                 <SettingsLink href="#" onClick={handleComingSoon}>Manage Payment Methods</SettingsLink>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="security" title="Security & Login" icon={Shield}>
+            <SettingsAccordionItem value="security" title="Security &amp; Login" icon={Shield}>
                 <ChangePasswordDialog>
                   <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Password</SettingsLink>
                 </ChangePasswordDialog>
@@ -184,7 +195,7 @@ export default function SettingsPage() {
                 />
             </SettingsAccordionItem>
 
-             <SettingsAccordionItem value="privacy" title="Privacy & Safety" icon={Lock}>
+             <SettingsAccordionItem value="privacy" title="Privacy &amp; Safety" icon={Lock}>
                 <SettingsSwitch 
                   label="Private Account" 
                   checked={privacySwitches.privateAccount}
@@ -199,14 +210,14 @@ export default function SettingsPage() {
                 <SettingsLink href="#" onClick={handleComingSoon}>Theme (Light/Dark)</SettingsLink>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="data" title="Content & Data Management" icon={Download}>
+            <SettingsAccordionItem value="data" title="Content &amp; Data Management" icon={Download}>
                  <SettingsLink href="#" onClick={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}>Download Your Data</SettingsLink>
                  <div className="p-2">
                     <Button variant="outline" className="w-full" onClick={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}>Clear Cache</Button>
                 </div>
             </SettingsAccordionItem>
             
-            <SettingsAccordionItem value="help" title="Help & Support" icon={HelpCircle}>
+            <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
                  <SettingsLink href="#" onClick={handleComingSoon}>Help Center</SettingsLink>
                  <SettingsLink href="#" onClick={handleComingSoon}>Contact Support</SettingsLink>
             </SettingsAccordionItem>
@@ -495,7 +506,7 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
                             </InputOTPGroup>
                         </InputOTP>
                         <p className="text-xs text-muted-foreground">For testing, the code is {mockAuthCode}.</p>
-                        <Button onClick={handleVerify} disabled={verificationCode.length < 6}>Verify & Enable</Button>
+                        <Button onClick={handleVerify} disabled={verificationCode.length < 6}>Verify &amp; Enable</Button>
                     </div>
                 )
             default:
@@ -522,4 +533,111 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
             </DialogContent>
         </Dialog>
     )
+}
+
+function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: UserType, onUserUpdate: (user: UserType) => void, children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [subscriptions, setSubscriptions] = React.useState(user.subscriptions || []);
+
+    const subscribedToUsers = React.useMemo(() => {
+        return mockUsers.filter(u => subscriptions.includes(u.id));
+    }, [subscriptions]);
+
+    const handleCancel = (userId: string) => {
+        const updatedSubs = subscriptions.filter(id => id !== userId);
+        setSubscriptions(updatedSubs);
+        onUserUpdate({ ...user, subscriptions: updatedSubs });
+        const creator = mockUsers.find(u => u.id === userId);
+        toast({ title: `Subscription to ${creator?.name || 'user'} cancelled.` });
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Manage Subscriptions</DialogTitle>
+                    <DialogDescription>
+                        You are currently subscribed to {subscribedToUsers.length} creator(s).
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
+                    {subscribedToUsers.length > 0 ? subscribedToUsers.map(subUser => (
+                        <div key={subUser.id} className="flex items-center">
+                            <UserAvatar user={subUser} className="h-10 w-10 mr-4"/>
+                            <div className="flex-1">
+                                <p className="font-semibold">{subUser.name}</p>
+                                <p className="text-sm text-muted-foreground">Renews monthly for 10 💎</p>
+                            </div>
+                            <Button variant="destructive" size="sm" onClick={() => handleCancel(subUser.id)}>Cancel</Button>
+                        </div>
+                    )) : (
+                        <p className="text-center text-muted-foreground py-8">You are not subscribed to any creators.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settings: { language: string, region: string }, onSettingsUpdate: (settings: { language: string, region: string }) => void, children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [currentSettings, setCurrentSettings] = React.useState(settings);
+    const [isOpen, setIsOpen] = React.useState(false);
+
+    const handleSave = () => {
+        onSettingsUpdate(currentSettings);
+        toast({ title: 'Settings Updated!', description: 'Your language and region have been saved.' });
+        setIsOpen(false);
+    }
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Language &amp; Region</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="language">Language</Label>
+                        <Select
+                            value={currentSettings.language}
+                            onValueChange={(value) => setCurrentSettings(prev => ({ ...prev, language: value }))}
+                        >
+                            <SelectTrigger id="language">
+                                <SelectValue placeholder="Select language" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="en">English</SelectItem>
+                                <SelectItem value="es">Español</SelectItem>
+                                <SelectItem value="fr">Français</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="region">Region</Label>
+                        <Select
+                            value={currentSettings.region}
+                            onValueChange={(value) => setCurrentSettings(prev => ({ ...prev, region: value }))}
+                        >
+                            <SelectTrigger id="region">
+                                <SelectValue placeholder="Select region" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="us">United States</SelectItem>
+                                <SelectItem value="gb">United Kingdom</SelectItem>
+                                <SelectItem value="ca">Canada</SelectItem>
+                                <SelectItem value="au">Australia</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave}>Save</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
