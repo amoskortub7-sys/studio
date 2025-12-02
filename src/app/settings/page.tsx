@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { format } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useTheme } from 'next-themes';
 
 
 export default function SettingsPage() {
@@ -67,14 +68,6 @@ export default function SettingsPage() {
     });
   }
 
-  const handleComingSoon = (e: React.MouseEvent) => {
-    e.preventDefault();
-    toast({
-        title: "Feature Coming Soon!",
-        description: "This functionality is currently under development."
-    });
-  }
-  
   const handleAction = (title: string, description: string) => {
     toast({ title, description });
   }
@@ -228,7 +221,9 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
             
              <SettingsAccordionItem value="display" title="Display" icon={Eye}>
-                <SettingsLink onClick={handleComingSoon}>Theme (Light/Dark)</SettingsLink>
+                <ThemeSelectorDialog>
+                  <SettingsLink>Theme</SettingsLink>
+                </ThemeSelectorDialog>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="data" title="Content &amp; Data Management" icon={Download}>
@@ -239,14 +234,14 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
-                 <SettingsLink onClick={handleComingSoon}>Help Center</SettingsLink>
-                 <SettingsLink onClick={handleComingSoon}>Contact Support</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Help Center</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Contact Support</SettingsLink>
             </SettingsAccordionItem>
 
              <SettingsAccordionItem value="about" title="About" icon={Info}>
-                 <SettingsLink onClick={handleComingSoon}>Privacy Policy</SettingsLink>
-                 <SettingsLink onClick={handleComingSoon}>Terms of Service</SettingsLink>
-                 <SettingsLink onClick={handleComingSoon}>Community Guidelines</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Privacy Policy</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Terms of Service</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Community Guidelines</SettingsLink>
                  <div className="p-2">
                     <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}>Log Out</Button>
                  </div>
@@ -907,4 +902,36 @@ function PrivacyControlDialog({ children, title, currentValue, onSave }: { child
             </DialogContent>
         </Dialog>
     );
+}
+
+function ThemeSelectorDialog({ children }: { children: React.ReactNode }) {
+    const { theme, setTheme } = useTheme();
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Select Theme</DialogTitle>
+                </DialogHeader>
+                <RadioGroup value={theme} onValueChange={setTheme} className="py-4 space-y-2">
+                     <Label htmlFor="light" className="flex items-center gap-3 p-3 rounded-lg border has-[:checked]:bg-accent has-[:checked]:border-primary">
+                        <RadioGroupItem value="light" id="light" />
+                        <Sun className="h-5 w-5"/>
+                        Light
+                    </Label>
+                    <Label htmlFor="dark" className="flex items-center gap-3 p-3 rounded-lg border has-[:checked]:bg-accent has-[:checked]:border-primary">
+                        <RadioGroupItem value="dark" id="dark" />
+                        <Moon className="h-5 w-5"/>
+                        Dark
+                    </Label>
+                     <Label htmlFor="system" className="flex items-center gap-3 p-3 rounded-lg border has-[:checked]:bg-accent has-[:checked]:border-primary">
+                        <RadioGroupItem value="system" id="system" />
+                        <Monitor className="h-5 w-5"/>
+                        System
+                    </Label>
+                </RadioGroup>
+            </DialogContent>
+        </Dialog>
+    )
 }

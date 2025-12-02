@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { AppProviders } from '@/components/app-providers';
 import { Suspense } from 'react';
 import { PageTransitionIndicator } from '@/components/page-transition-indicator';
+import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
   title: 'VIMore',
@@ -28,12 +29,19 @@ export default function RootLayout({
         <Suspense>
           <PageTransitionIndicator />
         </Suspense>
-        <AppProviders>
-          <AppShell>
-            {children}
-          </AppShell>
-          <Toaster />
-        </AppProviders>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <AppProviders>
+            <AppShell>
+              {children}
+            </AppShell>
+            <Toaster />
+          </AppProviders>
+        </ThemeProvider>
       </body>
     </html>
   );
