@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels', '/search'];
+  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels', '/search', '/settings'];
   const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
   const showBottomAd = ['/friends', '/buy-currency', '/dashboard'].some(p => pathname.startsWith(p));
@@ -234,9 +234,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </nav>
                         <Separator />
                         <footer className="p-2">
-                            <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
-                                <Settings /> Settings
-                            </Button>
+                            <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <Settings /> Settings
+                                </Button>
+                             </Link>
                              <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500">
                                 <LogOut /> Log out
                             </Button>
@@ -281,7 +283,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuItem asChild>
                       <Link href={`/profile/${currentUser.username}`}>Profile</Link>
                     </DropdownMenuItem>
-                     <DropdownMenuItem>Settings</DropdownMenuItem>
+                     <DropdownMenuItem asChild>
+                        <Link href="/settings">Settings</Link>
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem>Log out</DropdownMenuItem>
                   </DropdownMenuContent>
@@ -344,11 +348,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DialogContent>
             </Dialog>
           </nav>
-          <Link href={`/profile/${currentUser.username}`} className="mt-auto group">
-            <UserAvatar user={mockUsers[0]} />
-            <p className="mt-2 text-sm font-semibold group-hover:underline">{mockUsers[0].name}</p>
-            <p className="text-xs text-muted-foreground">@{mockUsers[0].username}</p>
-          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+               <button className="mt-auto group w-full text-left">
+                <UserAvatar user={mockUsers[0]} />
+                <p className="mt-2 text-sm font-semibold group-hover:underline">{mockUsers[0].name}</p>
+                <p className="text-xs text-muted-foreground">@{mockUsers[0].username}</p>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56 mb-2">
+                <DropdownMenuItem asChild>
+                    <Link href="/settings">
+                        <Settings className="mr-2 h-4 w-4" />
+                        <span>Settings</span>
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
       <main className="flex-1">
@@ -383,3 +403,5 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
+
+    
