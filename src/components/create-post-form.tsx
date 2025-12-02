@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -346,7 +345,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
               className="hidden"
               multiple
             />
-            <div className="grid grid-cols-5 gap-2 text-primary">
+            <div className="flex flex-wrap gap-2 text-primary">
               <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
               <Link href="/create/video" passHref>
                 <IconButton icon={Video} tooltip="Video" />
@@ -372,7 +371,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
          <>
           <Separator />
           <div className="flex items-center">
-            <div className="flex items-center gap-1 text-primary -ml-2">
+            <div className="flex flex-wrap items-center gap-1 text-primary -ml-2">
               <input
                 type="file"
                 ref={imageInputRef}
@@ -869,3 +868,4 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
 
 
     
+
