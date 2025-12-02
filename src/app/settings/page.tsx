@@ -107,19 +107,16 @@ export default function SettingsPage() {
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
             <SettingsAccordionItem value="account" title="Account" icon={User}>
                 <EditProfileWrapper user={currentUser} onProfileUpdate={handleProfileUpdate}>
-                  <button className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent w-full text-left">
-                    <span className="font-medium">Edit Profile</span>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                  </button>
+                  <SettingsLink href="#">Edit Profile</SettingsLink>
                 </EditProfileWrapper>
                 <ChangeUsernameDialog username={currentUser.username} onUsernameUpdate={handleUsernameUpdate}>
-                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Username</SettingsLink>
+                    <SettingsLink href="#">Change Username</SettingsLink>
                 </ChangeUsernameDialog>
                 <ManageSubscriptionsDialog user={currentUser} onUserUpdate={setCurrentUser}>
-                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Manage Subscriptions</SettingsLink>
+                  <SettingsLink href="#">Manage Subscriptions</SettingsLink>
                 </ManageSubscriptionsDialog>
                  <LanguageRegionDialog settings={appSettings} onSettingsUpdate={setAppSettings}>
-                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Language &amp; Region</SettingsLink>
+                    <SettingsLink href="#">Language &amp; Region</SettingsLink>
                  </LanguageRegionDialog>
             </SettingsAccordionItem>
 
@@ -134,20 +131,20 @@ export default function SettingsPage() {
                         <span className="font-bold text-lg flex items-center gap-1">💎 {formatNumber(currentUser.diamonds)}</span>
                     </div>
                 </div>
-                <SettingsLink href="/dashboard/cash-out">Transaction History</SettingsLink>
+                <SettingsLink href="/dashboard/cash-out" onClick={handleComingSoon}>Transaction History</SettingsLink>
                 <SettingsLink href="#" onClick={handleComingSoon}>Manage Payment Methods</SettingsLink>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="security" title="Security &amp; Login" icon={Shield}>
                 <ChangePasswordDialog>
-                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Password</SettingsLink>
+                  <SettingsLink href="#">Change Password</SettingsLink>
                 </ChangePasswordDialog>
                  <TwoFactorAuthDialog 
                     isEnabled={securitySettings.twoFactorEnabled} 
                     onToggle={(enabled) => setSecuritySettings(prev => ({ ...prev, twoFactorEnabled: enabled }))}
                  />
                 <LoginActivityDialog>
-                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Login Activity</SettingsLink>
+                    <SettingsLink href="#">Login Activity</SettingsLink>
                 </LoginActivityDialog>
             </SettingsAccordionItem>
             
