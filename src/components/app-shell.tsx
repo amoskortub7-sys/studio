@@ -19,6 +19,7 @@ import {
   Wallet,
   Bell,
   LayoutDashboard,
+  Shield,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -211,6 +212,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <LayoutDashboard /> Dashboard
                                 </Button>
                             </Link>
+                             <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <Shield /> Admin
+                                </Button>
+                            </Link>
                              <Link href="/reels" onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <Video /> Reels
@@ -358,11 +364,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
                 <DropdownMenuItem asChild>
+                    <Link href="/admin">
+                        <Shield className="mr-2 h-4 w-4" />
+                        <span>Admin</span>
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                     <Link href="/settings">
                         <Settings className="mr-2 h-4 w-4" />
                         <span>Settings</span>
                     </Link>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
