@@ -3,14 +3,14 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { mockUsers } from '@/lib/data';
-import type { User as UserType } from '@/lib/data';
-import { formatNumber } from '@/lib/utils';
+import { mockUsers, mockTransactions } from '@/lib/data';
+import type { User as UserType, Transaction as TransactionType } from '@/lib/data';
+import { formatNumber, formatTime } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
 import { EditProfileWrapper } from '@/app/profile/[username]/page';
@@ -20,6 +20,9 @@ import { Label } from '@/components/ui/label';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { UserAvatar } from '@/components/user-avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { format } from 'date-fns';
 
 
 export default function SettingsPage() {
@@ -107,16 +110,16 @@ export default function SettingsPage() {
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
             <SettingsAccordionItem value="account" title="Account" icon={User}>
                 <EditProfileWrapper user={currentUser} onProfileUpdate={handleProfileUpdate}>
-                  <SettingsLink href="#">Edit Profile</SettingsLink>
+                  <SettingsLink>Edit Profile</SettingsLink>
                 </EditProfileWrapper>
                 <ChangeUsernameDialog username={currentUser.username} onUsernameUpdate={handleUsernameUpdate}>
-                    <SettingsLink href="#">Change Username</SettingsLink>
+                    <SettingsLink>Change Username</SettingsLink>
                 </ChangeUsernameDialog>
                 <ManageSubscriptionsDialog user={currentUser} onUserUpdate={setCurrentUser}>
-                  <SettingsLink href="#">Manage Subscriptions</SettingsLink>
+                  <SettingsLink>Manage Subscriptions</SettingsLink>
                 </ManageSubscriptionsDialog>
                  <LanguageRegionDialog settings={appSettings} onSettingsUpdate={setAppSettings}>
-                    <SettingsLink href="#">Language &amp; Region</SettingsLink>
+                    <SettingsLink>Language &amp; Region</SettingsLink>
                  </LanguageRegionDialog>
             </SettingsAccordionItem>
 
@@ -131,20 +134,24 @@ export default function SettingsPage() {
                         <span className="font-bold text-lg flex items-center gap-1">💎 {formatNumber(currentUser.diamonds)}</span>
                     </div>
                 </div>
-                <SettingsLink href="/dashboard/cash-out" onClick={handleComingSoon}>Transaction History</SettingsLink>
-                <SettingsLink href="#" onClick={handleComingSoon}>Manage Payment Methods</SettingsLink>
+                <TransactionHistoryDialog>
+                  <SettingsLink>Transaction History</SettingsLink>
+                </TransactionHistoryDialog>
+                <ManagePaymentMethodsDialog>
+                  <SettingsLink>Manage Payment Methods</SettingsLink>
+                </ManagePaymentMethodsDialog>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="security" title="Security &amp; Login" icon={Shield}>
                 <ChangePasswordDialog>
-                  <SettingsLink href="#">Change Password</SettingsLink>
+                  <SettingsLink>Change Password</SettingsLink>
                 </ChangePasswordDialog>
                  <TwoFactorAuthDialog 
                     isEnabled={securitySettings.twoFactorEnabled} 
                     onToggle={(enabled) => setSecuritySettings(prev => ({ ...prev, twoFactorEnabled: enabled }))}
                  />
                 <LoginActivityDialog>
-                    <SettingsLink href="#">Login Activity</SettingsLink>
+                    <SettingsLink>Login Activity</SettingsLink>
                 </LoginActivityDialog>
             </SettingsAccordionItem>
             
@@ -252,7 +259,7 @@ function SettingsAccordionItem({ value, title, icon: Icon, children }: { value: 
     )
 }
 
-function SettingsLink({ href, children, ...props }: { href: string, children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+function SettingsLink({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
     return (
         <button className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent w-full text-left" {...props}>
             <span className="font-medium">{children}</span>
@@ -637,4 +644,157 @@ function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settin
             </DialogContent>
         </Dialog>
     );
+}
+
+function TransactionHistoryDialog({ children }: { children: React.ReactNode }) {
+    const transactions = mockTransactions;
+
+    const getStatusBadge = (status: TransactionType['status']) => {
+        switch (status) {
+            case 'Completed': return <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>;
+            case 'Pending': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+            case 'Rejected': return <Badge variant="destructive">Rejected</Badge>;
+            default: return <Badge variant="secondary">{status}</Badge>;
+        }
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Transaction History</DialogTitle>
+                    <DialogDescription>Your past currency purchases and their status.</DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-96 -mx-6">
+                    <div className="space-y-4 px-6">
+                        {transactions.map(tx => (
+                            <div key={tx.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-lg bg-secondary/50">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-background rounded-full">
+                                        {tx.currency === 'gold' ? '🪙' : '💎'}
+                                    </div>
+                                    <div>
+                                        <p className="font-bold">{tx.package} Package ({tx.amount} {tx.currency})</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {format(tx.date, 'MMM d, yyyy')} • {tx.price}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between sm:justify-end gap-4">
+                                     <p className="text-xs font-mono text-muted-foreground hidden sm:block">ID: {tx.transactionCode}</p>
+                                    {getStatusBadge(tx.status)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+type PaymentMethod = {
+  id: string;
+  type: 'card';
+  last4: string;
+  expiry: string;
+  brand: string;
+};
+
+const mockPaymentMethods: PaymentMethod[] = [
+    { id: 'pm-1', type: 'card', last4: '4242', expiry: '12/26', brand: 'Visa' },
+];
+
+function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [methods, setMethods] = React.useState(mockPaymentMethods);
+    const [isAdding, setIsAdding] = React.useState(false);
+
+    const handleRemove = (methodId: string) => {
+        setMethods(prev => prev.filter(m => m.id !== methodId));
+        toast({ title: 'Payment method removed.' });
+    };
+    
+    const handleAdd = (newMethod: Omit<PaymentMethod, 'id'>) => {
+        const methodToAdd = { ...newMethod, id: `pm-${Date.now()}` };
+        setMethods(prev => [methodToAdd, ...prev]);
+        setIsAdding(false);
+        toast({ title: 'Payment method added successfully!'});
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Manage Payment Methods</DialogTitle>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    {methods.map(method => (
+                        <div key={method.id} className="flex items-center p-3 rounded-lg border">
+                            <CreditCard className="h-6 w-6 mr-4 text-muted-foreground" />
+                            <div className="flex-1">
+                                <p className="font-semibold">{method.brand} **** {method.last4}</p>
+                                <p className="text-sm text-muted-foreground">Expires {method.expiry}</p>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => handleRemove(method.id)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                        </div>
+                    ))}
+                    {isAdding ? (
+                        <AddPaymentMethodForm onAdd={handleAdd} onCancel={() => setIsAdding(false)} />
+                    ) : (
+                        <Button variant="outline" className="w-full" onClick={() => setIsAdding(true)}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add Payment Method
+                        </Button>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<PaymentMethod, 'id'>) => void, onCancel: () => void }) {
+    const [card, setCard] = React.useState({ number: '', expiry: '', cvc: '' });
+
+    const handleSave = () => {
+        // Basic validation
+        if (card.number.length !== 16 || card.expiry.length !== 5 || card.cvc.length !== 3) {
+            return;
+        }
+        onAdd({
+            type: 'card',
+            last4: card.number.slice(-4),
+            expiry: card.expiry,
+            brand: 'Visa', // Mock
+        });
+    };
+
+    return (
+        <Card>
+            <CardHeader><CardTitle>Add New Card</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="cardNumber">Card Number</Label>
+                    <Input id="cardNumber" placeholder="**** **** **** ****" value={card.number} onChange={(e) => setCard(p => ({...p, number: e.target.value}))} maxLength={16} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="expiry">Expiry (MM/YY)</Label>
+                        <Input id="expiry" placeholder="MM/YY" value={card.expiry} onChange={(e) => setCard(p => ({...p, expiry: e.target.value}))} maxLength={5}/>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="cvc">CVC</Label>
+                        <Input id="cvc" placeholder="123" value={card.cvc} onChange={(e) => setCard(p => ({...p, cvc: e.target.value}))} maxLength={3} />
+                    </div>
+                </div>
+                <div className="flex gap-2">
+                    <Button variant="ghost" onClick={onCancel} className="w-full">Cancel</Button>
+                    <Button onClick={handleSave} className="w-full">Save Card</Button>
+                </div>
+            </CardContent>
+        </Card>
+    )
 }
