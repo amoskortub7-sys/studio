@@ -65,6 +65,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 import { Alert } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
+import { Separator } from '@/components/ui/separator';
 
 // Mock data specific to the admin dashboard
 const getKpiData = (days: number) => {
@@ -588,9 +589,9 @@ function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { childr
                     )
                 )}
 
-                <p className="text-sm text-muted-foreground">
+                <div className="text-sm text-muted-foreground">
                     Required Transaction Code: <Badge variant="secondary">{transactionCode}</Badge>
-                </p>
+                </div>
 
                 <div className="mt-4 rounded-lg overflow-hidden border">
                     <Image src={screenshotUrl} alt="Payment Screenshot" width={600} height={800} className="w-full h-auto" />
@@ -704,5 +705,3 @@ function DateRangePicker({ className, date, onDateChange }: { className?: string
     </div>
   )
 }
-
-    
