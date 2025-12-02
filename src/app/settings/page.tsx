@@ -17,6 +17,31 @@ export default function SettingsPage() {
   const router = useRouter();
   const currentUser = mockUsers[0];
   const { toast } = useToast();
+  
+  const [notificationSwitches, setNotificationSwitches] = React.useState({
+    push: true,
+    likes: true,
+    comments: true,
+    newFollowers: true,
+    email: false,
+    weeklySummary: false,
+    securityAlerts: true,
+  });
+
+  const [privacySwitches, setPrivacySwitches] = React.useState({
+    privateAccount: false,
+  });
+
+  const handleSwitchChange = (category: 'notifications' | 'privacy', key: string, checked: boolean) => {
+    const setter = category === 'notifications' ? setNotificationSwitches : setPrivacySwitches;
+    const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase());
+    
+    setter((prev: any) => ({ ...prev, [key]: checked }));
+    toast({
+        title: `${label}`,
+        description: `Successfully turned ${checked ? 'on' : 'off'}.`
+    });
+  }
 
   const handleComingSoon = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -24,6 +49,10 @@ export default function SettingsPage() {
         title: "Feature Coming Soon!",
         description: "This functionality is currently under development."
     });
+  }
+  
+  const handleAction = (title: string, description: string) => {
+    toast({ title, description });
   }
 
   return (
@@ -60,24 +89,67 @@ export default function SettingsPage() {
 
             <SettingsAccordionItem value="security" title="Security & Login" icon={Shield}>
                 <SettingsLink href="#" onClick={handleComingSoon}>Change Password</SettingsLink>
-                <SettingsSwitch label="Two-Factor Authentication" />
+                <SettingsSwitch 
+                  label="Two-Factor Authentication" 
+                  checked={false} 
+                  onCheckedChange={(checked) => handleAction('Two-Factor Authentication', `2FA has been ${checked ? 'enabled' : 'disabled'}.`)}
+                />
                 <SettingsLink href="#" onClick={handleComingSoon}>Login Activity</SettingsLink>
-                <SettingsLink href="#" onClick={handleComingSoon}>Log Out Everywhere</SettingsLink>
+                <div className="p-2">
+                  <Button variant="outline" className="w-full" onClick={() => handleAction('Logged Out Everywhere', 'You have been logged out of all other sessions.')}>Log Out Everywhere</Button>
+                </div>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="notifications" title="Notifications" icon={Bell}>
-                <SettingsSwitch label="Push Notifications" defaultChecked />
-                <SettingsSwitch label="Likes" defaultChecked className="ml-8" />
-                <SettingsSwitch label="Comments" defaultChecked className="ml-8" />
-                <SettingsSwitch label="New Followers" defaultChecked className="ml-8" />
+                <SettingsSwitch 
+                    label="Push Notifications" 
+                    checked={notificationSwitches.push} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'push', checked)}
+                />
+                <SettingsSwitch 
+                    label="Likes" 
+                    checked={notificationSwitches.likes} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'likes', checked)} 
+                    className="ml-8" 
+                />
+                <SettingsSwitch 
+                    label="Comments" 
+                    checked={notificationSwitches.comments} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'comments', checked)} 
+                    className="ml-8" 
+                />
+                <SettingsSwitch 
+                    label="New Followers" 
+                    checked={notificationSwitches.newFollowers} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'newFollowers', checked)} 
+                    className="ml-8" 
+                />
                 <Separator className="my-2" />
-                <SettingsSwitch label="Email Notifications" />
-                <SettingsSwitch label="Weekly Summary" className="ml-8" />
-                <SettingsSwitch label="Security Alerts" defaultChecked className="ml-8" />
+                <SettingsSwitch 
+                    label="Email Notifications" 
+                    checked={notificationSwitches.email} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'email', checked)} 
+                />
+                <SettingsSwitch 
+                    label="Weekly Summary" 
+                    checked={notificationSwitches.weeklySummary} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'weeklySummary', checked)} 
+                    className="ml-8" 
+                />
+                <SettingsSwitch 
+                    label="Security Alerts" 
+                    checked={notificationSwitches.securityAlerts} 
+                    onCheckedChange={(checked) => handleSwitchChange('notifications', 'securityAlerts', checked)} 
+                    className="ml-8" 
+                />
             </SettingsAccordionItem>
 
              <SettingsAccordionItem value="privacy" title="Privacy & Safety" icon={Lock}>
-                <SettingsSwitch label="Private Account" />
+                <SettingsSwitch 
+                  label="Private Account" 
+                  checked={privacySwitches.privateAccount}
+                  onCheckedChange={(checked) => handleSwitchChange('privacy', 'privateAccount', checked)}
+                />
                 <SettingsLink href="#" onClick={handleComingSoon}>Who can comment on your posts</SettingsLink>
                 <SettingsLink href="#" onClick={handleComingSoon}>Who can tag you</SettingsLink>
                 <SettingsLink href="#" onClick={handleComingSoon}>Blocked Accounts</SettingsLink>
@@ -88,8 +160,10 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="data" title="Content & Data Management" icon={Download}>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Download Your Data</SettingsLink>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Clear Cache</SettingsLink>
+                 <SettingsLink href="#" onClick={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}>Download Your Data</SettingsLink>
+                 <div className="p-2">
+                    <Button variant="outline" className="w-full" onClick={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}>Clear Cache</Button>
+                </div>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help & Support" icon={HelpCircle}>
@@ -101,6 +175,9 @@ export default function SettingsPage() {
                  <SettingsLink href="#" onClick={handleComingSoon}>Privacy Policy</SettingsLink>
                  <SettingsLink href="#" onClick={handleComingSoon}>Terms of Service</SettingsLink>
                  <SettingsLink href="#" onClick={handleComingSoon}>Community Guidelines</SettingsLink>
+                 <div className="p-2">
+                    <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}>Log Out</Button>
+                 </div>
             </SettingsAccordionItem>
 
         </Accordion>
@@ -137,26 +214,16 @@ function SettingsLink({ href, children, ...props }: { href: string, children: Re
 }
 
 
-function SettingsSwitch({ label, defaultChecked, className }: { label: string; defaultChecked?: boolean, className?: string }) {
-    const { toast } = useToast();
+function SettingsSwitch({ label, checked, onCheckedChange, className }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; className?: string }) {
     const id = `switch-${label.replace(/\s+/g, '-')}`;
-    const [isChecked, setIsChecked] = React.useState(defaultChecked || false);
-    
-    const handleChange = (checked: boolean) => {
-        setIsChecked(checked);
-        toast({
-            title: `${label}`,
-            description: `Successfully turned ${checked ? 'on' : 'off'}.`
-        });
-    }
 
     return (
         <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent">
             <label htmlFor={id} className="font-medium pr-4 cursor-pointer">{label}</label>
             <Switch
                 id={id}
-                checked={isChecked}
-                onCheckedChange={handleChange}
+                checked={checked}
+                onCheckedChange={onCheckedChange}
             />
         </div>
     );
