@@ -22,6 +22,9 @@ import {
   Sparkles,
   UserPlus,
   Landmark,
+  Edit,
+  LifeBuoy,
+  Send,
 } from 'lucide-react';
 import {
   LineChart,
@@ -43,7 +46,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts } from '@/lib/data';
+import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets } from '@/lib/data';
 import type { User, Transaction, Badge as BadgeType, Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
@@ -56,6 +59,8 @@ import {
   DialogTitle,
   DialogDescription,
   DialogTrigger,
+  DialogFooter,
+  DialogClose,
 } from '@/components/ui/dialog';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
@@ -68,6 +73,9 @@ import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/f
 import { Alert } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/lib/payment-details';
 
 const conversionRates = {
   diamondToUsd: 0.50,
@@ -172,10 +180,11 @@ export default function AdminDashboardPage() {
       </header>
       <main className="p-4 sm:p-6 space-y-6">
         <Tabs defaultValue="overview">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="monetization">Monetization</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="support">Support</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-6 space-y-6">
             <KpiGrid data={kpiData} periodLabel={periodLabel} platformLiability={platformLiability} />
@@ -186,12 +195,20 @@ export default function AdminDashboardPage() {
                 <KpiCard title="Total Revenue" value={`$${formatNumber(kpiData.totalRevenue.value)}`} change={kpiData.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
                 <KpiCard title="New Subscribers" value={formatNumber(kpiData.newSubscriptions.value)} change={kpiData.newSubscriptions.change} icon={UserPlus} periodLabel={periodLabel}/>
             </div>
-            <PendingPurchasesCard />
-            <PendingPayoutsCard />
-            <TransactionHistoryCard dateRange={dateRange}/>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <PendingPurchasesCard />
+              <PendingPayoutsCard />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <TransactionHistoryCard dateRange={dateRange}/>
+              <PaymentDetailsCard />
+            </div>
           </TabsContent>
           <TabsContent value="users" className="mt-6 space-y-6">
             <UserManagementCard />
+          </TabsContent>
+          <TabsContent value="support" className="mt-6 space-y-6">
+            <SupportTicketsCard />
           </TabsContent>
         </Tabs>
       </main>
@@ -211,7 +228,7 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel, description }:
                 <div className="text-2xl font-bold">{value}</div>
                 {change !== undefined && periodLabel && (
                     <p className={cn("text-xs", isPositive ? "text-green-600" : "text-red-600")}>
-                        <span className={cn("flex items-center", isPositive ? "text-green-600" : "text-red-600")}>
+                        <span className="flex items-center">
                             {isPositive ? <ArrowUp className="h-3 w-3 mr-1"/> : <ArrowDown className="h-3 w-3 mr-1"/>} {Math.abs(change).toFixed(1)}%
                         </span>
                         <span className="text-muted-foreground"> {periodLabel}</span>
@@ -752,6 +769,175 @@ function DateRangePicker({ className, date, onDateChange }: { className?: string
   )
 }
 
-    
+function PaymentDetailsCard() {
+  const { toast } = useToast();
+  const [details, setDetails] = React.useState<PaymentDetails>(initialPaymentDetails);
+  
+  const handleSave = (updatedDetails: PaymentDetails) => {
+    // In a real app, this would be a server call.
+    // Here we're just updating the mock data source.
+    initialPaymentDetails.orange = updatedDetails.orange;
+    initialPaymentDetails.mtn = updatedDetails.mtn;
+    setDetails(updatedDetails);
+    toast({ title: "Payment details updated successfully!"});
+  }
 
-    
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Payout Account Details</CardTitle>
+        <CardDescription>Manage the mobile money accounts used for currency purchases.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
+          <div>
+            <p className="font-semibold text-orange-500">Orange Money</p>
+            <p className="text-sm">{details.orange.name} - {details.orange.number}</p>
+          </div>
+          <EditPaymentDialog provider="orange" details={details} onSave={handleSave}>
+            <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
+          </EditPaymentDialog>
+        </div>
+        <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
+          <div>
+            <p className="font-semibold text-yellow-500">MTN Momo</p>
+            <p className="text-sm">{details.mtn.name} - {details.mtn.number}</p>
+          </div>
+          <EditPaymentDialog provider="mtn" details={details} onSave={handleSave}>
+            <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
+          </EditPaymentDialog>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function EditPaymentDialog({ children, provider, details, onSave }: { children: React.ReactNode, provider: 'orange' | 'mtn', details: PaymentDetails, onSave: (details: PaymentDetails) => void }) {
+  const [name, setName] = React.useState(details[provider].name);
+  const [number, setNumber] = React.useState(details[provider].number);
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  const handleSave = () => {
+    const updatedDetails = {
+      ...details,
+      [provider]: { name, number }
+    };
+    onSave(updatedDetails);
+    setIsOpen(false);
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit {provider === 'orange' ? 'Orange Money' : 'MTN Momo'} Details</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="accountName">Account Name</Label>
+            <Input id="accountName" value={name} onChange={e => setName(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="accountNumber">Account Number</Label>
+            <Input id="accountNumber" value={number} onChange={e => setNumber(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+          <Button onClick={handleSave}>Save Changes</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SupportTicketsCard() {
+  const [tickets, setTickets] = React.useState<SupportTicket[]>(mockSupportTickets);
+  const { toast } = useToast();
+
+  const openTickets = tickets.filter(t => t.status === 'open');
+  const resolvedTickets = tickets.filter(t => t.status === 'resolved');
+
+  const handleResolve = (ticketId: string, response: string) => {
+    setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: new Date() } : t));
+    const ticket = tickets.find(t => t.id === ticketId);
+    toast({ title: "Response Sent", description: `Your response has been sent to @${ticket?.user.username}`});
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Support Tickets</CardTitle>
+        <CardDescription>Respond to user-submitted help requests.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Tabs defaultValue="open">
+          <TabsList>
+            <TabsTrigger value="open">Open ({openTickets.length})</TabsTrigger>
+            <TabsTrigger value="resolved">Resolved ({resolvedTickets.length})</TabsTrigger>
+          </TabsList>
+          <TabsContent value="open" className="mt-4">
+            {openTickets.length > 0 ? (
+              openTickets.map(ticket => <SupportTicketItem key={ticket.id} ticket={ticket} onResolve={handleResolve} />)
+            ) : (
+              <p className="text-center text-muted-foreground py-8">No open tickets.</p>
+            )}
+          </TabsContent>
+          <TabsContent value="resolved" className="mt-4">
+            {resolvedTickets.length > 0 ? (
+              resolvedTickets.map(ticket => <SupportTicketItem key={ticket.id} ticket={ticket} onResolve={handleResolve} />)
+            ) : (
+              <p className="text-center text-muted-foreground py-8">No resolved tickets.</p>
+            )}
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  )
+}
+
+function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onResolve: (id: string, response: string) => void }) {
+  const [response, setResponse] = React.useState('');
+
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <div className="flex justify-between items-start">
+          <div>
+            <CardTitle className="text-lg">{ticket.subject}</CardTitle>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+              <UserAvatar user={ticket.user} className="h-6 w-6"/>
+              <span>@{ticket.user.username}</span>
+              <span>•</span>
+              <span>{format(ticket.timestamp, 'PPp')}</span>
+            </div>
+          </div>
+           <Badge variant={ticket.status === 'open' ? 'destructive' : 'secondary'}>{ticket.status}</Badge>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <p className="whitespace-pre-wrap p-3 bg-secondary rounded-md">{ticket.message}</p>
+        {ticket.status === 'open' ? (
+          <div className="mt-4 space-y-2">
+            <Label htmlFor={`response-${ticket.id}`}>Your Response</Label>
+            <Textarea
+              id={`response-${ticket.id}`}
+              placeholder="Type your response here..."
+              value={response}
+              onChange={e => setResponse(e.target.value)}
+            />
+            <Button onClick={() => onResolve(ticket.id, response)} disabled={!response.trim()} size="sm">
+              <Send className="mr-2 h-4 w-4"/> Send & Resolve
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 border-l-2 pl-4">
+            <p className="text-sm font-semibold">Your response:</p>
+            <p className="text-sm text-muted-foreground italic whitespace-pre-wrap">"{ticket.response}"</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

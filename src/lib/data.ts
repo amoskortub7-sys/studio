@@ -1,3 +1,4 @@
+
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -45,6 +46,17 @@ export type Transaction = {
     transactionCode: string;
     status: 'Completed' | 'Pending' | 'Rejected';
 };
+
+export type SupportTicket = {
+    id: string;
+    user: User;
+    subject: string;
+    message: string;
+    timestamp: Date;
+    status: 'open' | 'in_progress' | 'resolved';
+    response?: string;
+    resolvedAt?: Date;
+}
 
 export type Earning = {
   id: string;
@@ -1075,6 +1087,25 @@ export let mockNotifications: AppNotification[] = [
     timestamp: new Date(twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)),
     read: true,
   },
+];
+
+export let mockSupportTickets: SupportTicket[] = [
+    {
+        id: 'ticket-1',
+        user: mockUsers[2],
+        subject: 'Problem with my payout',
+        message: 'Hello, I tried to cash out my earnings last week but it was rejected. Can you please help me understand why? My account details should be correct.',
+        timestamp: new Date(new Date().setDate(new Date().getDate() - 3)),
+        status: 'open',
+    },
+    {
+        id: 'ticket-2',
+        user: mockUsers[4],
+        subject: 'Question about verification',
+        message: 'How do I get the verified badge on my profile? I can\'t find the option.',
+        timestamp: new Date(new Date().setDate(new Date().getDate() - 1)),
+        status: 'open',
+    },
 ];
 
 

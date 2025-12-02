@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
-import { mockUsers, mockTransactions } from '@/lib/data';
+import { mockUsers, mockTransactions, type SupportTicket } from '@/lib/data';
 import type { Transaction } from '@/lib/data';
 import { format } from 'date-fns';
 import {
@@ -28,6 +28,9 @@ import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { Separator } from '@/components/ui/separator';
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
+import { paymentDetails } from '@/lib/payment-details';
+import { ContactSupportDialog } from '@/app/settings/page';
+
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
@@ -313,8 +316,8 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
                                             <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> Amos Kortu</p>
-                                            <p><strong>Number:</strong> 0778451835</p>
+                                            <p><strong>Name:</strong> {paymentDetails.orange.name}</p>
+                                            <p><strong>Number:</strong> {paymentDetails.orange.number}</p>
                                         </CardContent>
                                     </Card>
                                     <Card className="bg-secondary/50">
@@ -322,8 +325,8 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
                                             <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> Kortu Joseph</p>
-                                            <p><strong>Number:</strong> 0886567961</p>
+                                            <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
+                                            <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
                                         </CardContent>
                                     </Card>
                                 </div>
@@ -342,7 +345,9 @@ function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { curren
                                 )}
                             </div>
                             <div className="text-center text-xs text-muted-foreground">
-                                <a href="#" className="hover:underline">Having an issue? Contact Support</a>
+                                <ContactSupportDialog>
+                                    <button className="hover:underline">Having an issue? Contact Support</button>
+                                </ContactSupportDialog>
                             </div>
                         </div>
                     )}

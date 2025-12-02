@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { mockUsers, mockTransactions } from '@/lib/data';
+import { mockUsers, mockTransactions, type SupportTicket } from '@/lib/data';
 import type { User as UserType, Transaction as TransactionType } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -986,10 +986,11 @@ function DataManagementDialog({ title, description, actionText, onConfirm, child
     );
 }
 
-function ContactSupportDialog({ children }: { children: React.ReactNode }) {
+export function ContactSupportDialog({ children }: { children: React.ReactNode }) {
     const [subject, setSubject] = React.useState('');
     const [message, setMessage] = React.useState('');
     const { toast } = useToast();
+    const currentUser = mockUsers[0];
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -1001,9 +1002,21 @@ function ContactSupportDialog({ children }: { children: React.ReactNode }) {
             return;
         }
 
+        const newTicket: SupportTicket = {
+            id: `ticket-${Date.now()}`,
+            user: currentUser,
+            subject,
+            message,
+            timestamp: new Date(),
+            status: 'open',
+        };
+        // In a real app, this would be a server call
+        mockSupportTickets.unshift(newTicket);
+
+
         toast({
             title: 'Support Ticket Submitted',
-            description: 'We have received your request and will get back to you via email shortly.',
+            description: 'We have received your request and will get back to you shortly.',
         });
         setSubject('');
         setMessage('');
