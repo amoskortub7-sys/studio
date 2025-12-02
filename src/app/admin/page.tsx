@@ -8,7 +8,6 @@ import {
   FileText,
   Banknote,
   MoreHorizontal,
-  CheckCircle,
   XCircle,
   Clock,
   ArrowUp,
@@ -19,6 +18,8 @@ import {
   Calendar as CalendarIcon,
   ChevronDown,
   AlertTriangle,
+  Award,
+  Sparkles,
 } from 'lucide-react';
 import {
   LineChart,
@@ -40,10 +41,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockUsers, mockTransactions, getImage } from '@/lib/data';
-import type { User, Transaction } from '@/lib/data';
+import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts } from '@/lib/data';
+import type { User, Transaction, Badge as BadgeType, Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
-import { format, subDays } from 'date-fns';
+import { format, subDays, differenceInDays } from 'date-fns';
 import { UserAvatar } from '@/components/user-avatar';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -52,6 +53,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
@@ -60,19 +62,31 @@ import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
+import { Alert } from '@/components/ui/alert';
+import { PostCard } from '@/components/post-card';
 
 // Mock data specific to the admin dashboard
-const kpiData = {
-  dailyActiveUsers: { value: 12530, change: 5.2 },
-  newUsers: { value: 430, change: 12 },
-  totalPosts: { value: 890, change: -2.1 },
-  totalRevenue: { value: 1250, change: 8 },
+const getKpiData = (days: number) => {
+    const dailyActiveUsers = 12530 + Math.floor(Math.random() * 500) - 250;
+    const newUsers = 10000 + Math.floor(Math.random() * 1000);
+    const totalPosts = 890 + Math.floor(Math.random() * 100) - 50;
+    const totalRevenue = 50000 + Math.floor(Math.random() * 5000);
+    const factor = days / 30;
+
+    return {
+        dailyActiveUsers: { value: Math.round(dailyActiveUsers * factor), change: (Math.random() - 0.3) * 10 },
+        newUsers: { value: Math.round(newUsers * factor), change: (Math.random() - 0.2) * 15 },
+        totalPosts: { value: Math.round(totalPosts * factor), change: (Math.random() - 0.5) * 5 },
+        totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 },
+    };
 };
+
 
 const generateUserGrowthData = (days: number) => {
     return Array.from({ length: days }, (_, i) => ({
         date: format(subDays(new Date(), days - 1 - i), 'MMM d'),
-        users: 10000 + i * (150 / (30/days)) + Math.random() * (500 / (30/days)),
+        users: 10000 + i * (1500 / days) + Math.random() * (5000 / days),
     }));
 };
 
@@ -98,8 +112,8 @@ type MockPayoutRequest = {
 }
 
 const mockPurchaseRequests: MockPurchaseRequest[] = [
-  { id: 'pur-1', user: mockUsers[1], transaction: mockTransactions[3], screenshot: getImage('post1').imageUrl, status: 'pending' },
-  { id: 'pur-2', user: mockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5' }, screenshot: getImage('post2').imageUrl, status: 'pending' },
+  { id: 'pur-1', user: mockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
+  { id: 'pur-2', user: mockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
 ];
 
 const mockPayoutRequests: MockPayoutRequest[] = [
@@ -107,7 +121,7 @@ const mockPayoutRequests: MockPayoutRequest[] = [
     { id: 'pay-2', user: mockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
 ];
 
-const mockTransactionHistory = [
+const initialTransactionHistory = [
     ...mockTransactions,
     { id: 'txn-6', date: subDays(new Date(), 3), package: 'Payout', currency: 'diamond', amount: 50, price: '$25.00 USD', transactionCode: 'payout-alex-doe', status: 'Completed' },
     { id: 'txn-7', date: subDays(new Date(), 6), package: 'V.VIP', currency: 'diamond', amount: 100, price: '$60.00 USD', transactionCode: 'VIM-H2J5', status: 'Completed' },
@@ -119,11 +133,19 @@ export default function AdminDashboardPage() {
         from: subDays(new Date(), 29),
         to: new Date(),
     });
-    const userGrowthData = React.useMemo(() => {
-        const days = dateRange?.from && dateRange?.to 
-            ? Math.round((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24)) + 1
+
+    const days = dateRange?.from && dateRange?.to 
+            ? Math.max(differenceInDays(dateRange.to, dateRange.from) + 1, 1)
             : 30;
-        return generateUserGrowthData(days > 0 ? days : 30);
+
+    const kpiData = React.useMemo(() => getKpiData(days), [days]);
+    const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
+
+    const mockTransactionHistory = React.useMemo(() => {
+        return initialTransactionHistory.filter(tx => {
+            if (!dateRange?.from || !dateRange?.to) return true;
+            return tx.date >= dateRange.from && tx.date <= dateRange.to;
+        })
     }, [dateRange]);
 
   return (
@@ -140,13 +162,13 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="users">Users</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-6 space-y-6">
-            <KpiGrid />
+            <KpiGrid data={kpiData} days={days} />
             <UserGrowthChart data={userGrowthData}/>
           </TabsContent>
           <TabsContent value="monetization" className="mt-6 space-y-6">
             <PendingPurchasesCard />
             <PendingPayoutsCard />
-            <TransactionHistoryCard />
+            <TransactionHistoryCard history={mockTransactionHistory}/>
           </TabsContent>
           <TabsContent value="users" className="mt-6 space-y-6">
             <UserManagementCard />
@@ -157,7 +179,7 @@ export default function AdminDashboardPage() {
   );
 }
 
-function KpiCard({ title, value, change, icon: Icon }: { title: string, value: string, change: number, icon: React.ElementType }) {
+function KpiCard({ title, value, change, icon: Icon, periodLabel }: { title: string, value: string, change: number, icon: React.ElementType, periodLabel: string }) {
     const isPositive = change >= 0;
     return (
         <Card>
@@ -168,20 +190,22 @@ function KpiCard({ title, value, change, icon: Icon }: { title: string, value: s
             <CardContent>
                 <div className="text-2xl font-bold">{value}</div>
                 <p className={cn("text-xs", isPositive ? "text-green-600" : "text-red-600")}>
-                    {isPositive ? '+' : ''}{change}% from last month
+                    <span className={cn(isPositive ? "text-green-600" : "text-red-600")}>{isPositive ? '▲' : '▼'} {Math.abs(change).toFixed(1)}%</span>
+                    <span className="text-muted-foreground"> vs previous {periodLabel}</span>
                 </p>
             </CardContent>
         </Card>
     )
 }
 
-function KpiGrid() {
+function KpiGrid({ data, days }: { data: ReturnType<typeof getKpiData>, days: number }) {
+    const periodLabel = `${days} day${days > 1 ? 's' : ''}`;
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <KpiCard title="Daily Active Users" value={formatNumber(kpiData.dailyActiveUsers.value)} change={kpiData.dailyActiveUsers.change} icon={Users} />
-            <KpiCard title="New Users (30d)" value={formatNumber(kpiData.newUsers.value)} change={kpiData.newUsers.change} icon={Users} />
-            <KpiCard title="Posts Today" value={formatNumber(kpiData.totalPosts.value)} change={kpiData.totalPosts.change} icon={FileText} />
-            <KpiCard title="Revenue (30d)" value={`$${formatNumber(kpiData.totalRevenue.value)}`} change={kpiData.totalRevenue.change} icon={Banknote} />
+            <KpiCard title="Active Users" value={formatNumber(data.dailyActiveUsers.value)} change={data.dailyActiveUsers.change} icon={Users} periodLabel={periodLabel} />
+            <KpiCard title="New Users" value={formatNumber(data.newUsers.value)} change={data.newUsers.change} icon={Users} periodLabel={periodLabel}/>
+            <KpiCard title="Total Posts" value={formatNumber(data.totalPosts.value)} change={data.totalPosts.change} icon={FileText} periodLabel={periodLabel}/>
+            <KpiCard title="Revenue" value={`$${formatNumber(data.totalRevenue.value)}`} change={data.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
         </div>
     )
 }
@@ -382,7 +406,7 @@ function PendingPayoutsCard() {
     );
 }
 
-function TransactionHistoryCard() {
+function TransactionHistoryCard({ history }: { history: Transaction[] }) {
   const getStatusBadge = (status: Transaction['status']) => {
         switch (status) {
             case 'Completed': return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Completed</Badge>;
@@ -409,7 +433,7 @@ function TransactionHistoryCard() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {mockTransactionHistory.map(tx => (
+                    {history.map(tx => (
                         <TableRow key={tx.id}>
                             <TableCell className="font-mono text-xs">{tx.transactionCode}</TableCell>
                             <TableCell>{format(tx.date, 'MMM d, yyyy')}</TableCell>
@@ -418,6 +442,11 @@ function TransactionHistoryCard() {
                             <TableCell>{getStatusBadge(tx.status)}</TableCell>
                         </TableRow>
                     ))}
+                     {history.length === 0 && (
+                        <TableRow>
+                            <TableCell colSpan={5} className="text-center h-24">No transactions found for this date range.</TableCell>
+                        </TableRow>
+                    )}
                 </TableBody>
             </Table>
         </CardContent>
@@ -489,7 +518,9 @@ function UserManagementCard() {
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuItem>View Details</DropdownMenuItem>
+                                            <UserDetailsDialog user={user}>
+                                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View Details</DropdownMenuItem>
+                                            </UserDetailsDialog>
                                             <DropdownMenuItem onClick={() => handleAction(user, 'suspend')}>
                                                 <AlertTriangle className="mr-2 h-4 w-4"/> Suspend User
                                             </DropdownMenuItem>
@@ -509,22 +540,126 @@ function UserManagementCard() {
 }
 
 function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { children: React.ReactNode, screenshotUrl: string, transactionCode: string }) {
+    const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = React.useState(false);
+
+    const handleOpen = async (open: boolean) => {
+        if(open && !analysisResult) {
+            setIsAnalyzing(true);
+            try {
+                const result = await analyzePaymentScreenshot({ photoDataUri: screenshotUrl });
+                setAnalysisResult(result);
+            } catch (e) {
+                console.error("AI analysis failed", e);
+                setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis could not be completed." });
+            } finally {
+                setIsAnalyzing(false);
+            }
+        }
+    };
+
+
     return (
-        <Dialog>
+        <Dialog onOpenChange={handleOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Payment Screenshot</DialogTitle>
-                     <p className="text-sm text-muted-foreground">
-                        Transaction Code to verify: <Badge variant="secondary">{transactionCode}</Badge>
-                     </p>
+                    <DialogTitle>Payment Screenshot Verification</DialogTitle>
                 </DialogHeader>
+                
+                {isAnalyzing ? (
+                    <div className="flex flex-col items-center justify-center h-48 gap-2">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary"/>
+                        <p className="text-muted-foreground">AI is analyzing the screenshot...</p>
+                    </div>
+                ) : (
+                    analysisResult && (
+                        <Alert variant={analysisResult.isPaymentScreenshot && analysisResult.transactionCode === transactionCode ? 'default' : 'destructive'} className="bg-secondary">
+                             <Sparkles className="h-4 w-4" />
+                            <CardTitle className="text-base">AI Analysis</CardTitle>
+                            <div className="text-sm mt-2 space-y-1">
+                                <p><strong>Payment Match:</strong> {analysisResult.isPaymentScreenshot ? '✅ Likely' : '❌ Unlikely'}</p>
+                                <p><strong>Detected Method:</strong> {analysisResult.paymentMethod || 'N/A'}</p>
+                                <p><strong>Detected Amount:</strong> {analysisResult.amountSent || 'N/A'}</p>
+                                <p><strong>Detected Code:</strong> <Badge variant="outline">{analysisResult.transactionCode || 'N/A'}</Badge></p>
+                                {!analysisResult.isPaymentScreenshot && <p><strong>Reason:</strong> {analysisResult.reason}</p>}
+                            </div>
+                        </Alert>
+                    )
+                )}
+
+                <p className="text-sm text-muted-foreground">
+                    Required Transaction Code: <Badge variant="secondary">{transactionCode}</Badge>
+                </p>
+
                 <div className="mt-4 rounded-lg overflow-hidden border">
                     <Image src={screenshotUrl} alt="Payment Screenshot" width={600} height={800} className="w-full h-auto" />
                 </div>
             </DialogContent>
         </Dialog>
     )
+}
+
+function UserDetailsDialog({ user, children }: { user: User, children: React.ReactNode }) {
+    const topPosts = React.useMemo(() => {
+        return mockPosts
+            .filter(p => p.author.id === user.id)
+            .sort((a, b) => (b.likedBy.length + b.comments.length) - (a.likedBy.length + a.comments.length))
+            .slice(0, 3);
+    }, [user.id]);
+    
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-2xl">
+                 <DialogHeader>
+                    <DialogTitle>User Details</DialogTitle>
+                </DialogHeader>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+                    <div>
+                        <div className="flex items-center gap-4">
+                            <UserAvatar user={user} className="h-16 w-16" />
+                            <div>
+                                <h3 className="text-xl font-bold">{user.name}</h3>
+                                <p className="text-muted-foreground">@{user.username}</p>
+                            </div>
+                        </div>
+                        <Separator className="my-4"/>
+                        <div className="space-y-2 text-sm">
+                            <p><strong>Followers:</strong> {formatNumber(user.followers)}</p>
+                            <p><strong>Following:</strong> {formatNumber(user.following)}</p>
+                            <p><strong>Joined:</strong> {format(user.createdAt, 'MMM d, yyyy')}</p>
+                             <p><strong>Bio:</strong> {user.bio}</p>
+                        </div>
+                         <Separator className="my-4"/>
+                         <h4 className="font-semibold mb-2">Badges</h4>
+                         <div className="flex flex-wrap gap-2">
+                            {mockBadges.filter(b => b.progress === 100).slice(0, 5).map(badge => (
+                                <Badge key={badge.id} variant="secondary" className="gap-1">
+                                    <badge.icon className="h-3 w-3 text-amber-500" />
+                                    {badge.title}
+                                </Badge>
+                            ))}
+                         </div>
+                    </div>
+                    <div>
+                         <h4 className="font-semibold mb-2">Top Posts</h4>
+                         <div className="space-y-2">
+                            {topPosts.map(post => (
+                                <Card key={post.id} className="p-2">
+                                    <p className="text-xs truncate">{post.content}</p>
+                                    <div className="flex justify-end gap-2 text-xs text-muted-foreground mt-1">
+                                        <span>❤️ {formatNumber(post.likedBy.length)}</span>
+                                        <span>💬 {formatNumber(post.comments.length)}</span>
+                                    </div>
+                                </Card>
+                            ))}
+                         </div>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 function DateRangePicker({ className, date, onDateChange }: { className?: string, date?: DateRange, onDateChange: (date?: DateRange) => void }) {
