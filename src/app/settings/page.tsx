@@ -41,8 +41,10 @@ export default function SettingsPage() {
     securityAlerts: true,
   });
 
-  const [privacySwitches, setPrivacySwitches] = React.useState({
+  const [privacySettings, setPrivacySettings] = React.useState({
     privateAccount: false,
+    commentPrivacy: 'everyone',
+    tagPrivacy: 'everyone',
   });
 
   const [securitySettings, setSecuritySettings] = React.useState({
@@ -55,7 +57,7 @@ export default function SettingsPage() {
   });
 
   const handleSwitchChange = (category: 'notifications' | 'privacy', key: string, checked: boolean) => {
-    const setter = category === 'notifications' ? setNotificationSwitches : setPrivacySwitches;
+    const setter = category === 'notifications' ? setNotificationSwitches : setPrivacySettings;
     const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase());
     
     setter((prev: any) => ({ ...prev, [key]: checked }));
@@ -203,34 +205,48 @@ export default function SettingsPage() {
              <SettingsAccordionItem value="privacy" title="Privacy &amp; Safety" icon={Lock}>
                 <SettingsSwitch 
                   label="Private Account" 
-                  checked={privacySwitches.privateAccount}
+                  checked={privacySettings.privateAccount}
                   onCheckedChange={(checked) => handleSwitchChange('privacy', 'privateAccount', checked)}
                 />
-                <SettingsLink href="#" onClick={handleComingSoon}>Who can comment on your posts</SettingsLink>
-                <SettingsLink href="#" onClick={handleComingSoon}>Who can tag you</SettingsLink>
-                <SettingsLink href="#" onClick={handleComingSoon}>Blocked Accounts</SettingsLink>
+                <PrivacyControlDialog
+                    title="Who can comment on your posts"
+                    currentValue={privacySettings.commentPrivacy}
+                    onSave={(value) => setPrivacySettings(prev => ({...prev, commentPrivacy: value}))}
+                >
+                    <SettingsLink>Who can comment on your posts</SettingsLink>
+                </PrivacyControlDialog>
+                <PrivacyControlDialog
+                    title="Who can tag you"
+                    currentValue={privacySettings.tagPrivacy}
+                    onSave={(value) => setPrivacySettings(prev => ({...prev, tagPrivacy: value}))}
+                >
+                    <SettingsLink>Who can tag you</SettingsLink>
+                </PrivacyControlDialog>
+                <BlockedAccountsDialog>
+                    <SettingsLink>Blocked Accounts</SettingsLink>
+                </BlockedAccountsDialog>
             </SettingsAccordionItem>
             
              <SettingsAccordionItem value="display" title="Display" icon={Eye}>
-                <SettingsLink href="#" onClick={handleComingSoon}>Theme (Light/Dark)</SettingsLink>
+                <SettingsLink onClick={handleComingSoon}>Theme (Light/Dark)</SettingsLink>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="data" title="Content &amp; Data Management" icon={Download}>
-                 <SettingsLink href="#" onClick={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}>Download Your Data</SettingsLink>
+                 <SettingsLink onClick={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}>Download Your Data</SettingsLink>
                  <div className="p-2">
                     <Button variant="outline" className="w-full" onClick={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}>Clear Cache</Button>
                 </div>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Help Center</SettingsLink>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Contact Support</SettingsLink>
+                 <SettingsLink onClick={handleComingSoon}>Help Center</SettingsLink>
+                 <SettingsLink onClick={handleComingSoon}>Contact Support</SettingsLink>
             </SettingsAccordionItem>
 
              <SettingsAccordionItem value="about" title="About" icon={Info}>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Privacy Policy</SettingsLink>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Terms of Service</SettingsLink>
-                 <SettingsLink href="#" onClick={handleComingSoon}>Community Guidelines</SettingsLink>
+                 <SettingsLink onClick={handleComingSoon}>Privacy Policy</SettingsLink>
+                 <SettingsLink onClick={handleComingSoon}>Terms of Service</SettingsLink>
+                 <SettingsLink onClick={handleComingSoon}>Community Guidelines</SettingsLink>
                  <div className="p-2">
                     <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}>Log Out</Button>
                  </div>
@@ -806,4 +822,89 @@ function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<Mobile
             </CardContent>
         </Card>
     )
+}
+
+const mockBlockedUsers = [mockUsers[4]];
+
+function BlockedAccountsDialog({ children }: { children: React.ReactNode }) {
+    const [blockedUsers, setBlockedUsers] = React.useState(mockBlockedUsers);
+    const { toast } = useToast();
+
+    const handleUnblock = (userId: string) => {
+        setBlockedUsers(prev => prev.filter(u => u.id !== userId));
+        const user = mockUsers.find(u => u.id === userId);
+        toast({ title: `Unblocked ${user?.name}` });
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Blocked Accounts</DialogTitle>
+                    <DialogDescription>
+                        They won't be able to find your profile, posts, or story. They are not notified when you block or unblock them.
+                    </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-80 -mx-6">
+                    <div className="px-6 space-y-2">
+                        {blockedUsers.length > 0 ? blockedUsers.map(user => (
+                            <div key={user.id} className="flex items-center p-2 rounded-lg hover:bg-accent">
+                                <UserAvatar user={user} className="h-10 w-10 mr-4"/>
+                                <div className="flex-1">
+                                    <p className="font-semibold">{user.name}</p>
+                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                </div>
+                                <Button size="sm" variant="outline" onClick={() => handleUnblock(user.id)}>Unblock</Button>
+                            </div>
+                        )) : (
+                            <p className="text-center text-muted-foreground py-10">You haven't blocked any accounts.</p>
+                        )}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+type PrivacySetting = 'everyone' | 'followers' | 'none';
+
+function PrivacyControlDialog({ children, title, currentValue, onSave }: { children: React.ReactNode, title: string, currentValue: PrivacySetting, onSave: (value: PrivacySetting) => void }) {
+    const [selectedValue, setSelectedValue] = React.useState(currentValue);
+    const { toast } = useToast();
+
+    const handleSave = () => {
+        onSave(selectedValue);
+        toast({ title: `Settings for "${title}" updated.` });
+    }
+
+    const options = [
+        { value: 'everyone', label: 'Everyone' },
+        { value: 'followers', label: 'People you follow' },
+        { value: 'none', label: 'No one' },
+    ];
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                </DialogHeader>
+                <RadioGroup value={selectedValue} onValueChange={(v) => setSelectedValue(v as PrivacySetting)} className="py-4 space-y-2">
+                    {options.map(option => (
+                        <Label key={option.value} htmlFor={option.value} className="flex items-center gap-3 p-3 rounded-lg border has-[:checked]:bg-accent has-[:checked]:border-primary">
+                            <RadioGroupItem value={option.value} id={option.value} />
+                            {option.label}
+                        </Label>
+                    ))}
+                </RadioGroup>
+                <DialogFooter>
+                    <DialogClose asChild>
+                       <Button onClick={handleSave}>Save</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
