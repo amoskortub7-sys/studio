@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { format } from 'date-fns';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 export default function SettingsPage() {
@@ -694,16 +695,17 @@ function TransactionHistoryDialog({ children }: { children: React.ReactNode }) {
     );
 }
 
-type PaymentMethod = {
+type PayoutProvider = 'orange' | 'mtn';
+
+type MobileMoneyAccount = {
   id: string;
-  type: 'card';
-  last4: string;
-  expiry: string;
-  brand: string;
+  provider: PayoutProvider;
+  accountNumber: string;
+  name: string;
 };
 
-const mockPaymentMethods: PaymentMethod[] = [
-    { id: 'pm-1', type: 'card', last4: '4242', expiry: '12/26', brand: 'Visa' },
+const mockPaymentMethods: MobileMoneyAccount[] = [
+    { id: 'pm-1', provider: 'orange', accountNumber: '0770123456', name: 'Alex Doe' },
 ];
 
 function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode }) {
@@ -716,7 +718,7 @@ function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode })
         toast({ title: 'Payment method removed.' });
     };
     
-    const handleAdd = (newMethod: Omit<PaymentMethod, 'id'>) => {
+    const handleAdd = (newMethod: Omit<MobileMoneyAccount, 'id'>) => {
         const methodToAdd = { ...newMethod, id: `pm-${Date.now()}` };
         setMethods(prev => [methodToAdd, ...prev]);
         setIsAdding(false);
@@ -733,10 +735,10 @@ function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode })
                 <div className="py-4 space-y-4">
                     {methods.map(method => (
                         <div key={method.id} className="flex items-center p-3 rounded-lg border">
-                            <CreditCard className="h-6 w-6 mr-4 text-muted-foreground" />
+                            <Wallet className="h-6 w-6 mr-4 text-muted-foreground" />
                             <div className="flex-1">
-                                <p className="font-semibold">{method.brand} **** {method.last4}</p>
-                                <p className="text-sm text-muted-foreground">Expires {method.expiry}</p>
+                                <p className="font-semibold">{method.name} ({method.provider === 'orange' ? 'Orange' : 'MTN'})</p>
+                                <p className="text-sm text-muted-foreground">**** {method.accountNumber.slice(-4)}</p>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => handleRemove(method.id)}>
                                 <Trash2 className="h-4 w-4 text-destructive" />
@@ -747,7 +749,7 @@ function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode })
                         <AddPaymentMethodForm onAdd={handleAdd} onCancel={() => setIsAdding(false)} />
                     ) : (
                         <Button variant="outline" className="w-full" onClick={() => setIsAdding(true)}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> Add Payment Method
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add Mobile Wallet
                         </Button>
                     )}
                 </div>
@@ -756,43 +758,50 @@ function ManagePaymentMethodsDialog({ children }: { children: React.ReactNode })
     );
 }
 
-function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<PaymentMethod, 'id'>) => void, onCancel: () => void }) {
-    const [card, setCard] = React.useState({ number: '', expiry: '', cvc: '' });
+function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<MobileMoneyAccount, 'id'>) => void, onCancel: () => void }) {
+    const [provider, setProvider] = React.useState<PayoutProvider>('orange');
+    const [name, setName] = React.useState('');
+    const [accountNumber, setAccountNumber] = React.useState('');
 
     const handleSave = () => {
-        // Basic validation
-        if (card.number.length !== 16 || card.expiry.length !== 5 || card.cvc.length !== 3) {
+        if (!name.trim() || !accountNumber.trim()) {
             return;
         }
-        onAdd({
-            type: 'card',
-            last4: card.number.slice(-4),
-            expiry: card.expiry,
-            brand: 'Visa', // Mock
-        });
+        onAdd({ provider, name, accountNumber });
     };
 
     return (
         <Card>
-            <CardHeader><CardTitle>Add New Card</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Add Mobile Wallet</CardTitle></CardHeader>
             <CardContent className="space-y-4">
                 <div className="space-y-2">
-                    <Label htmlFor="cardNumber">Card Number</Label>
-                    <Input id="cardNumber" placeholder="**** **** **** ****" value={card.number} onChange={(e) => setCard(p => ({...p, number: e.target.value}))} maxLength={16} />
+                    <Label>Provider</Label>
+                    <RadioGroup value={provider} onValueChange={(v) => setProvider(v as PayoutProvider)} className="grid grid-cols-2 gap-4">
+                        <div>
+                            <RadioGroupItem value="orange" id="add-orange" className="peer sr-only" />
+                            <Label htmlFor="add-orange" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent peer-data-[state=checked]:border-primary">
+                                Orange Money
+                            </Label>
+                        </div>
+                        <div>
+                            <RadioGroupItem value="mtn" id="add-mtn" className="peer sr-only" />
+                            <Label htmlFor="add-mtn" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent peer-data-[state=checked]:border-primary">
+                                MTN Momo
+                            </Label>
+                        </div>
+                    </RadioGroup>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="expiry">Expiry (MM/YY)</Label>
-                        <Input id="expiry" placeholder="MM/YY" value={card.expiry} onChange={(e) => setCard(p => ({...p, expiry: e.target.value}))} maxLength={5}/>
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="cvc">CVC</Label>
-                        <Input id="cvc" placeholder="123" value={card.cvc} onChange={(e) => setCard(p => ({...p, cvc: e.target.value}))} maxLength={3} />
-                    </div>
+                <div className="space-y-2">
+                    <Label htmlFor="accountName">Account Name</Label>
+                    <Input id="accountName" placeholder="e.g. Alex Doe" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                <div className="flex gap-2">
+                <div className="space-y-2">
+                    <Label htmlFor="accountNumber">Account Number</Label>
+                    <Input id="accountNumber" type="tel" placeholder="e.g. 0770123456" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
+                </div>
+                <div className="flex gap-2 pt-2">
                     <Button variant="ghost" onClick={onCancel} className="w-full">Cancel</Button>
-                    <Button onClick={handleSave} className="w-full">Save Card</Button>
+                    <Button onClick={handleSave} className="w-full">Save Wallet</Button>
                 </div>
             </CardContent>
         </Card>
