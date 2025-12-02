@@ -220,21 +220,21 @@ function SettingsAccordionItem({ value, title, icon: Icon, children }: { value: 
     )
 }
 
-function SettingsLink({ href, children, ...props }: { href: string, children: React.ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+function SettingsLink({ href, children, ...props }: { href: string, children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
     return (
-        <a href={href} className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent" {...props}>
+        <button className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent w-full text-left" {...props}>
             <span className="font-medium">{children}</span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </a>
+        </button>
     )
 }
 
 
-function SettingsSwitch({ label, checked, onCheckedChange }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; }) {
+function SettingsSwitch({ label, checked, onCheckedChange, className }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; className?: string }) {
     const id = `switch-${label.replace(/\s+/g, '-')}`;
 
     return (
-        <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent">
+        <div className={`flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent ${className}`}>
             <label htmlFor={id} className="font-medium pr-4 cursor-pointer">{label}</label>
             <Switch
                 id={id}
@@ -244,5 +244,3 @@ function SettingsSwitch({ label, checked, onCheckedChange }: { label: string; ch
         </div>
     );
 }
-
-    
