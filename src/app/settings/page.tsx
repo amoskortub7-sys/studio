@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -25,6 +25,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { format } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTheme } from 'next-themes';
+import Link from 'next/link';
+import { Textarea } from '@/components/ui/textarea';
 
 
 export default function SettingsPage() {
@@ -93,6 +95,10 @@ export default function SettingsPage() {
     }
   }
 
+  const handleLogout = () => {
+    toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
+    router.push('/');
+  }
 
   return (
     <div className="bg-background min-h-screen">
@@ -247,16 +253,20 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
-                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Help Center</SettingsLink>
-                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Contact Support</SettingsLink>
+                 <Link href="/help">
+                   <SettingsLink>Help Center</SettingsLink>
+                 </Link>
+                 <ContactSupportDialog>
+                    <SettingsLink>Contact Support</SettingsLink>
+                 </ContactSupportDialog>
             </SettingsAccordionItem>
 
              <SettingsAccordionItem value="about" title="About" icon={Info}>
-                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Privacy Policy</SettingsLink>
-                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Terms of Service</SettingsLink>
-                 <SettingsLink onClick={() => handleAction('Coming Soon', 'This functionality is under development.')}>Community Guidelines</SettingsLink>
+                 <Link href="/privacy-policy"><SettingsLink>Privacy Policy</SettingsLink></Link>
+                 <Link href="/terms-of-service"><SettingsLink>Terms of Service</SettingsLink></Link>
+                 <Link href="/community-guidelines"><SettingsLink>Community Guidelines</SettingsLink></Link>
                  <div className="p-2">
-                    <Button variant="destructive" className="w-full" onClick={() => handleAction('Logged Out', 'You have been successfully logged out.')}><LogOut className="mr-2 h-4 w-4"/>Log Out</Button>
+                    <Button variant="destructive" className="w-full" onClick={handleLogout}><LogOut className="mr-2 h-4 w-4"/>Log Out</Button>
                  </div>
             </SettingsAccordionItem>
 
@@ -971,6 +981,72 @@ function DataManagementDialog({ title, description, actionText, onConfirm, child
                         <Button variant={isDestructive ? "destructive" : "default"} onClick={handleConfirm}>{actionText}</Button>
                     </DialogClose>
                 </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function ContactSupportDialog({ children }: { children: React.ReactNode }) {
+    const [subject, setSubject] = React.useState('');
+    const [message, setMessage] = React.useState('');
+    const { toast } = useToast();
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!subject.trim() || !message.trim()) {
+            toast({
+                variant: 'destructive',
+                title: 'Please fill out all fields.',
+            });
+            return;
+        }
+
+        toast({
+            title: 'Support Ticket Submitted',
+            description: 'We have received your request and will get back to you via email shortly.',
+        });
+        setSubject('');
+        setMessage('');
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Contact Support</DialogTitle>
+                    <DialogDescription>
+                        Have an issue or a question? Let us know.
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="subject">Subject</Label>
+                        <Input 
+                            id="subject" 
+                            value={subject}
+                            onChange={(e) => setSubject(e.target.value)}
+                            placeholder="e.g., Issue with login"
+                        />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="message">Message</Label>
+                        <Textarea 
+                            id="message"
+                            value={message}
+                            onChange={(e) => setMessage(e.target.value)}
+                            placeholder="Please describe your issue in detail..."
+                            rows={5}
+                        />
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="submit">
+                                <Send className="mr-2 h-4 w-4" /> Submit
+                            </Button>
+                        </DialogClose>
+                    </DialogFooter>
+                </form>
             </DialogContent>
         </Dialog>
     );
