@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -14,6 +14,11 @@ import { formatNumber } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
 import { EditProfileWrapper } from '@/app/profile/[username]/page';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -32,6 +37,10 @@ export default function SettingsPage() {
 
   const [privacySwitches, setPrivacySwitches] = React.useState({
     privateAccount: false,
+  });
+
+  const [securitySettings, setSecuritySettings] = React.useState({
+    twoFactorEnabled: false,
   });
 
   const handleSwitchChange = (category: 'notifications' | 'privacy', key: string, checked: boolean) => {
@@ -81,7 +90,10 @@ export default function SettingsPage() {
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
             <SettingsAccordionItem value="account" title="Account" icon={User}>
                 <EditProfileWrapper user={currentUser} onProfileUpdate={handleProfileUpdate}>
-                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Edit Profile</SettingsLink>
+                  <button className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent w-full text-left">
+                    <span className="font-medium">Edit Profile</span>
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  </button>
                 </EditProfileWrapper>
                 <SettingsLink href="#" onClick={handleComingSoon}>Change Username</SettingsLink>
                 <SettingsLink href="#" onClick={handleComingSoon}>Manage Subscriptions</SettingsLink>
@@ -104,16 +116,16 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="security" title="Security & Login" icon={Shield}>
-                <SettingsLink href="#" onClick={handleComingSoon}>Change Password</SettingsLink>
-                <SettingsSwitch 
-                  label="Two-Factor Authentication" 
-                  checked={false} 
-                  onCheckedChange={(checked) => handleAction('Two-Factor Authentication', `2FA has been ${checked ? 'enabled' : 'disabled'}.`)}
-                />
-                <SettingsLink href="#" onClick={handleComingSoon}>Login Activity</SettingsLink>
-                <div className="p-2">
-                  <Button variant="outline" className="w-full" onClick={() => handleAction('Logged Out Everywhere', 'You have been logged out of all other sessions.')}>Log Out Everywhere</Button>
-                </div>
+                <ChangePasswordDialog>
+                  <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Change Password</SettingsLink>
+                </ChangePasswordDialog>
+                 <TwoFactorAuthDialog 
+                    isEnabled={securitySettings.twoFactorEnabled} 
+                    onToggle={(enabled) => setSecuritySettings(prev => ({ ...prev, twoFactorEnabled: enabled }))}
+                 />
+                <LoginActivityDialog>
+                    <SettingsLink href="#" onClick={(e) => e.preventDefault()}>Login Activity</SettingsLink>
+                </LoginActivityDialog>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="notifications" title="Notifications" icon={Bell}>
@@ -230,11 +242,11 @@ function SettingsLink({ href, children, ...props }: { href: string, children: Re
 }
 
 
-function SettingsSwitch({ label, checked, onCheckedChange, className }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; className?: string }) {
+function SettingsSwitch({ label, checked, onCheckedChange, className, ...props }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; className?: string } & React.ComponentProps<'div'>) {
     const id = `switch-${label.replace(/\s+/g, '-')}`;
 
     return (
-        <div className={`flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent ${className}`}>
+        <div className={`flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent ${className}`} {...props}>
             <label htmlFor={id} className="font-medium pr-4 cursor-pointer">{label}</label>
             <Switch
                 id={id}
@@ -243,4 +255,200 @@ function SettingsSwitch({ label, checked, onCheckedChange, className }: { label:
             />
         </div>
     );
+}
+
+// --- Security Dialog Components ---
+
+function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [currentPassword, setCurrentPassword] = React.useState('');
+    const [newPassword, setNewPassword] = React.useState('');
+    const [confirmPassword, setConfirmPassword] = React.useState('');
+    const [isLoading, setIsLoading] = React.useState(false);
+
+    const handleSubmit = () => {
+        if (newPassword !== confirmPassword) {
+            toast({ variant: 'destructive', title: 'Passwords do not match.' });
+            return;
+        }
+        if (newPassword.length < 8) {
+            toast({ variant: 'destructive', title: 'Password must be at least 8 characters long.'});
+            return;
+        }
+        
+        setIsLoading(true);
+        setTimeout(() => {
+            setIsLoading(false);
+            toast({ title: 'Password Changed Successfully!' });
+        }, 1500);
+    }
+    
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Change Password</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="currentPassword">Current Password</Label>
+                        <Input id="currentPassword" type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="newPassword">New Password</Label>
+                        <Input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                        <Input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                     <DialogClose asChild>
+                        <Button onClick={handleSubmit} disabled={isLoading || !currentPassword || !newPassword || !confirmPassword}>
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                            Change Password
+                        </Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const mockLoginSessions = [
+    { id: '1', device: 'Chrome on macOS', location: 'San Francisco, CA', time: 'Active now' },
+    { id: '2', device: 'iPhone App', location: 'New York, NY', time: '2 hours ago' },
+    { id: '3', device: 'Safari on iPad', location: 'London, UK', time: '1 day ago' },
+];
+
+function LoginActivityDialog({ children }: { children: React.ReactNode }) {
+    const { toast } = useToast();
+    
+    const handleLogout = (deviceId: string) => {
+        toast({ title: 'Device Logged Out', description: 'The selected session has been terminated.' });
+    };
+
+    const handleLogoutAll = () => {
+        toast({ title: 'Logged Out Everywhere', description: 'You have been logged out of all other sessions.' });
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Login Activity</DialogTitle>
+                    <DialogDescription>
+                        This is a list of devices that have logged into your account. Remove any you don't recognize.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
+                    {mockLoginSessions.map(session => (
+                        <div key={session.id} className="flex items-center">
+                            <Smartphone className="h-6 w-6 mr-4 text-muted-foreground"/>
+                            <div className="flex-1">
+                                <p className="font-semibold">{session.device}</p>
+                                <p className="text-sm text-muted-foreground">{session.location} • {session.time}</p>
+                            </div>
+                            {session.time !== 'Active now' && (
+                                <Button variant="ghost" onClick={() => handleLogout(session.id)}>Log out</Button>
+                            )}
+                        </div>
+                    ))}
+                </div>
+                <DialogFooter>
+                     <DialogClose asChild>
+                        <Button variant="destructive" onClick={handleLogoutAll}>Log Out From Other Devices</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onToggle: (enabled: boolean) => void }) {
+    const [step, setStep] = React.useState(1);
+    const [verificationCode, setVerificationCode] = React.useState('');
+    const { toast } = useToast();
+    const mockAuthCode = "123456"; // For simulation
+
+    const handleVerify = () => {
+        if (verificationCode === mockAuthCode) {
+            onToggle(true);
+            toast({ title: 'Two-Factor Authentication Enabled!' });
+            // This would typically close the dialog
+        } else {
+            toast({ variant: 'destructive', title: 'Invalid verification code.' });
+        }
+    }
+    
+    const renderContent = () => {
+        if (isEnabled) {
+            return (
+                <div className="text-center py-4">
+                     <p className="text-green-600 font-semibold mb-4 flex items-center justify-center gap-2"><Check className="h-5 w-5"/>Two-Factor Authentication is active.</p>
+                     <Button variant="destructive" onClick={() => onToggle(false)}>Disable 2FA</Button>
+                </div>
+            )
+        }
+
+        switch (step) {
+            case 1:
+                return (
+                    <div className="text-center py-4 space-y-4">
+                        <p>Scan this QR code with your authenticator app (e.g., Google Authenticator) and enter the code below.</p>
+                        <div className="p-4 bg-white inline-block rounded-lg">
+                           <QrCode className="h-40 w-40"/>
+                        </div>
+                        <p className="text-xs text-muted-foreground">Or manually enter the setup key.</p>
+                        <Button onClick={() => setStep(2)}>Scanned, Continue</Button>
+                    </div>
+                )
+            case 2:
+                return (
+                    <div className="py-4 space-y-4 flex flex-col items-center">
+                        <p>Enter the 6-digit code from your authenticator app to complete setup.</p>
+                        <InputOTP maxLength={6} value={verificationCode} onChange={setVerificationCode}>
+                            <InputOTPGroup>
+                                <InputOTPSlot index={0} />
+                                <InputOTPSlot index={1} />
+                                <InputOTPSlot index={2} />
+                                <InputOTPSlot index={3} />
+                                <InputOTPSlot index={4} />
+                                <InputOTPSlot index={5} />
+                            </InputOTPGroup>
+                        </InputOTP>
+                        <p className="text-xs text-muted-foreground">For testing, the code is {mockAuthCode}.</p>
+                        <Button onClick={handleVerify} disabled={verificationCode.length < 6}>Verify & Enable</Button>
+                    </div>
+                )
+            default:
+                return null;
+        }
+    }
+
+    return (
+        <Dialog onOpenChange={(open) => !open && setStep(1)}>
+            <DialogTrigger asChild>
+                <div className="flex items-center justify-between p-4 -m-2 rounded-lg hover:bg-accent cursor-pointer">
+                    <span className="font-medium">Two-Factor Authentication</span>
+                    <Switch
+                        checked={isEnabled}
+                        readOnly
+                    />
+                </div>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Two-Factor Authentication</DialogTitle>
+                </DialogHeader>
+                {renderContent()}
+            </DialogContent>
+        </Dialog>
+    )
 }
