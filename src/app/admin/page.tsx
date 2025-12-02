@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Award,
   Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import {
   LineChart,
@@ -69,17 +70,19 @@ import { Separator } from '@/components/ui/separator';
 
 // Mock data specific to the admin dashboard
 const getKpiData = (days: number) => {
-    const dailyActiveUsers = 12530 + Math.floor(Math.random() * 500) - 250;
-    const newUsers = 10000 + Math.floor(Math.random() * 1000);
-    const totalPosts = 890 + Math.floor(Math.random() * 100) - 50;
-    const totalRevenue = 50000 + Math.floor(Math.random() * 5000);
+    const dailyActiveUsers = 12530;
+    const newUsers = 10000;
+    const totalPosts = 890;
+    const totalRevenue = 50000;
+    const newSubscriptions = 120;
     const factor = days / 30;
 
     return {
-        dailyActiveUsers: { value: Math.round(dailyActiveUsers * factor), change: (Math.random() - 0.3) * 10 },
-        newUsers: { value: Math.round(newUsers * factor), change: (Math.random() - 0.2) * 15 },
-        totalPosts: { value: Math.round(totalPosts * factor), change: (Math.random() - 0.5) * 5 },
-        totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 },
+        dailyActiveUsers: { value: Math.round(dailyActiveUsers * factor), change: (Math.random() - 0.3) * 10 * (30/days) },
+        newUsers: { value: Math.round(newUsers * factor), change: (Math.random() - 0.2) * 15 * (30/days) },
+        totalPosts: { value: Math.round(totalPosts * factor), change: (Math.random() - 0.5) * 5 * (30/days) },
+        totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 * (30/days) },
+        newSubscriptions: { value: Math.round(newSubscriptions * factor), change: (Math.random() - 0.4) * 18 * (30/days) },
     };
 };
 
@@ -126,6 +129,7 @@ const initialTransactionHistory = [
     ...mockTransactions,
     { id: 'txn-6', date: subDays(new Date(), 3), package: 'Payout', currency: 'diamond', amount: 50, price: '$25.00 USD', transactionCode: 'payout-alex-doe', status: 'Completed' },
     { id: 'txn-7', date: subDays(new Date(), 6), package: 'V.VIP', currency: 'diamond', amount: 100, price: '$60.00 USD', transactionCode: 'VIM-H2J5', status: 'Completed' },
+    { id: 'txn-8', date: subDays(new Date(), 8), package: 'Subscription', currency: 'diamond', amount: 8, price: '$4.00 USD', transactionCode: 'SUB-4K8G', status: 'Completed' },
 ]
 
 
@@ -142,12 +146,7 @@ export default function AdminDashboardPage() {
     const kpiData = React.useMemo(() => getKpiData(days), [days]);
     const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
 
-    const mockTransactionHistory = React.useMemo(() => {
-        return initialTransactionHistory.filter(tx => {
-            if (!dateRange?.from || !dateRange?.to) return true;
-            return tx.date >= dateRange.from && tx.date <= dateRange.to;
-        })
-    }, [dateRange]);
+    const periodLabel = `${days} day${days > 1 ? 's' : ''}`;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -157,19 +156,23 @@ export default function AdminDashboardPage() {
       </header>
       <main className="p-4 sm:p-6 space-y-6">
         <Tabs defaultValue="overview">
-          <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-flex">
+          <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-grid sm:grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="monetization">Monetization</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-6 space-y-6">
-            <KpiGrid data={kpiData} days={days} />
+            <KpiGrid data={kpiData} periodLabel={periodLabel} />
             <UserGrowthChart data={userGrowthData}/>
           </TabsContent>
           <TabsContent value="monetization" className="mt-6 space-y-6">
+            <div className="grid gap-4 md:grid-cols-2">
+                <KpiCard title="Total Revenue" value={`$${formatNumber(kpiData.totalRevenue.value)}`} change={kpiData.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
+                <KpiCard title="New Subscribers" value={formatNumber(kpiData.newSubscriptions.value)} change={kpiData.newSubscriptions.change} icon={UserPlus} periodLabel={periodLabel}/>
+            </div>
             <PendingPurchasesCard />
             <PendingPayoutsCard />
-            <TransactionHistoryCard history={mockTransactionHistory}/>
+            <TransactionHistoryCard dateRange={dateRange}/>
           </TabsContent>
           <TabsContent value="users" className="mt-6 space-y-6">
             <UserManagementCard />
@@ -191,7 +194,9 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel }: { title: str
             <CardContent>
                 <div className="text-2xl font-bold">{value}</div>
                 <p className={cn("text-xs", isPositive ? "text-green-600" : "text-red-600")}>
-                    <span className={cn(isPositive ? "text-green-600" : "text-red-600")}>{isPositive ? '▲' : '▼'} {Math.abs(change).toFixed(1)}%</span>
+                    <span className={cn("flex items-center", isPositive ? "text-green-600" : "text-red-600")}>
+                        {isPositive ? <ArrowUp className="h-3 w-3 mr-1"/> : <ArrowDown className="h-3 w-3 mr-1"/>} {Math.abs(change).toFixed(1)}%
+                    </span>
                     <span className="text-muted-foreground"> vs previous {periodLabel}</span>
                 </p>
             </CardContent>
@@ -199,12 +204,11 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel }: { title: str
     )
 }
 
-function KpiGrid({ data, days }: { data: ReturnType<typeof getKpiData>, days: number }) {
-    const periodLabel = `${days} day${days > 1 ? 's' : ''}`;
+function KpiGrid({ data, periodLabel }: { data: ReturnType<typeof getKpiData>, periodLabel: string }) {
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <KpiCard title="Active Users" value={formatNumber(data.dailyActiveUsers.value)} change={data.dailyActiveUsers.change} icon={Users} periodLabel={periodLabel} />
-            <KpiCard title="New Users" value={formatNumber(data.newUsers.value)} change={data.newUsers.change} icon={Users} periodLabel={periodLabel}/>
+            <KpiCard title="New Users" value={formatNumber(data.newUsers.value)} change={data.newUsers.change} icon={UserPlus} periodLabel={periodLabel}/>
             <KpiCard title="Total Posts" value={formatNumber(data.totalPosts.value)} change={data.totalPosts.change} icon={FileText} periodLabel={periodLabel}/>
             <KpiCard title="Revenue" value={`$${formatNumber(data.totalRevenue.value)}`} change={data.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
         </div>
@@ -261,7 +265,8 @@ function PendingPurchasesCard() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Pending Currency Purchases ({filteredRequests.length})</CardTitle>
+                <CardTitle>Pending Currency Purchases</CardTitle>
+                <CardDescription>Review and process manual currency purchases submitted by users.</CardDescription>
             </CardHeader>
             <CardContent>
                  <div className="relative mb-4">
@@ -279,7 +284,7 @@ function PendingPurchasesCard() {
                             <TableHead>User</TableHead>
                             <TableHead>Package</TableHead>
                             <TableHead>Amount</TableHead>
-                            <TableHead>Payment Method</TableHead>
+                            <TableHead>Payment Proof</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -346,7 +351,8 @@ function PendingPayoutsCard() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Pending Payouts ({filteredRequests.length})</CardTitle>
+                <CardTitle>Pending Payouts</CardTitle>
+                <CardDescription>Review and process creator cash-out requests.</CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="relative mb-4">
@@ -407,7 +413,17 @@ function PendingPayoutsCard() {
     );
 }
 
-function TransactionHistoryCard({ history }: { history: Transaction[] }) {
+function TransactionHistoryCard({ dateRange }: { dateRange?: DateRange }) {
+    const [searchTerm, setSearchTerm] = React.useState('');
+
+    const history = React.useMemo(() => {
+        return initialTransactionHistory.filter(tx => {
+            const isInDateRange = !dateRange?.from || !dateRange?.to || (tx.date >= dateRange.from && tx.date <= dateRange.to);
+            const matchesSearch = !searchTerm || tx.transactionCode.toLowerCase().includes(searchTerm.toLowerCase());
+            return isInDateRange && matchesSearch;
+        })
+    }, [dateRange, searchTerm]);
+
   const getStatusBadge = (status: Transaction['status']) => {
         switch (status) {
             case 'Completed': return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Completed</Badge>;
@@ -416,6 +432,7 @@ function TransactionHistoryCard({ history }: { history: Transaction[] }) {
             default: return <Badge variant="secondary">{status}</Badge>;
         }
     }
+
   return (
     <Card>
         <CardHeader>
@@ -423,6 +440,15 @@ function TransactionHistoryCard({ history }: { history: Transaction[] }) {
             <CardDescription>A log of all completed and rejected financial transactions.</CardDescription>
         </CardHeader>
         <CardContent>
+             <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search by transaction ID..." 
+                    className="pl-9"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -445,7 +471,7 @@ function TransactionHistoryCard({ history }: { history: Transaction[] }) {
                     ))}
                      {history.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={5} className="text-center h-24">No transactions found for this date range.</TableCell>
+                            <TableCell colSpan={5} className="text-center h-24">No transactions found.</TableCell>
                         </TableRow>
                     )}
                 </TableBody>
@@ -589,7 +615,7 @@ function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { childr
                     )
                 )}
 
-                <div className="text-sm text-muted-foreground">
+                <div className="text-sm">
                     Required Transaction Code: <Badge variant="secondary">{transactionCode}</Badge>
                 </div>
 
@@ -705,3 +731,5 @@ function DateRangePicker({ className, date, onDateChange }: { className?: string
     </div>
   )
 }
+
+    
