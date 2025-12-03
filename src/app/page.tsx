@@ -32,13 +32,12 @@ export default function HomePage() {
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <div className="flex flex-col gap-4">
         <Stories />
-        <div className="flex flex-col">
-           <PostCard post={posts[0]} onBoostPost={() => handleBoostPost(posts[0].id)} />
+        <div className="flex flex-col gap-4">
            <FollowSuggestionsCard />
-           {posts.slice(1).map((post, index) => (
+           {posts.map((post, index) => (
             <React.Fragment key={post.id}>
               <PostCard post={post} onBoostPost={() => handleBoostPost(post.id)} />
-              {(index + 2) % adFrequency === 0 && <AdPostCard />}
+              {(index + 1) % adFrequency === 0 && <AdPostCard />}
             </React.Fragment>
           ))}
         </div>

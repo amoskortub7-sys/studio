@@ -265,9 +265,9 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               <div className="relative flex-1 flex items-center justify-center">
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
-              <footer className="relative flex-col items-start gap-2 z-10">
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} />
-              </footer>
+               <div className="relative">
+                <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} />
+               </div>
             </div>
         ) : (
           <>
