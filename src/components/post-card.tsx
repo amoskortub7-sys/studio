@@ -581,7 +581,7 @@ function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }
       {...props}
     >
       <Icon className={cn("h-5 w-5", isLiked && (isBackgroundPost ? "text-red-500 fill-current" : "fill-current"))} />
-      <span className="ml-2 hidden sm:inline-block">{label}</span>
+      <span className="ml-2">{label}</span>
     </Button>
   );
 }
