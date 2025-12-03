@@ -26,6 +26,9 @@ import {
   LifeBuoy,
   Send,
   ShieldAlert,
+  ShieldCheck,
+  UserCog,
+  Trash2,
 } from 'lucide-react';
 import {
   LineChart,
@@ -47,7 +50,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
+import { mockUsers as initialMockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
 import type { User, Transaction, Badge as BadgeType } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
@@ -79,6 +82,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/lib/payment-details';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const conversionRates = {
   diamondToUsd: 0.50,
@@ -137,13 +141,13 @@ type MockPayoutRequest = {
 }
 
 const mockPurchaseRequests: MockPurchaseRequest[] = [
-  { id: 'pur-1', user: mockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
-  { id: 'pur-2', user: mockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
+  { id: 'pur-1', user: initialMockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
+  { id: 'pur-2', user: initialMockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
 ];
 
 const mockPayoutRequests: MockPayoutRequest[] = [
-    { id: 'pay-1', user: mockUsers[0], amount: 50, currency: 'USD', platformCurrency: 'diamond', provider: 'orange', accountName: 'Alex Doe', accountNumber: '0770123456', timestamp: subDays(new Date(), 1), status: 'pending' },
-    { id: 'pay-2', user: mockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
+    { id: 'pay-1', user: initialMockUsers[0], amount: 50, currency: 'USD', platformCurrency: 'diamond', provider: 'orange', accountName: 'Alex Doe', accountNumber: '0770123456', timestamp: subDays(new Date(), 1), status: 'pending' },
+    { id: 'pay-2', user: initialMockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
 ];
 
 const initialTransactionHistory: Transaction[] = [
@@ -155,13 +159,21 @@ const initialTransactionHistory: Transaction[] = [
 
 
 export default function AdminDashboardPage() {
+    const [users, setUsers] = React.useState(initialMockUsers);
+
     const [dateRange, setDateRange] = React.useState<DateRange | undefined>({
         from: subDays(new Date(), 29),
         to: new Date(),
     });
     
-    const loggedInAdmin = mockUsers.find(u => u.id === LOGGED_IN_ADMIN_ID);
-    const adminRole = loggedInAdmin?.adminRole;
+    // Find the user with the earliest createdAt date
+    const superAdmin = React.useMemo(() => users.reduce((earliest, current) => 
+        current.createdAt < earliest.createdAt ? current : earliest
+    ), [users]);
+    
+    const loggedInAdmin = users.find(u => u.id === LOGGED_IN_ADMIN_ID);
+    const isAdminSuper = loggedInAdmin?.id === superAdmin.id;
+    const adminRole = isAdminSuper ? undefined : loggedInAdmin?.adminRole;
 
     const days = dateRange?.from && dateRange?.to 
             ? Math.max(differenceInDays(dateRange.to, dateRange.from) + 1, 1)
@@ -169,32 +181,32 @@ export default function AdminDashboardPage() {
 
     const kpiData = React.useMemo(() => getKpiData(days), [days]);
     const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
-
     const periodLabel = `vs previous ${days} day${days > 1 ? 's' : ''}`;
     
     const platformLiability = React.useMemo(() => {
-        const totalGold = mockUsers.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
-        const totalDiamonds = mockUsers.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
-        
+        const totalGold = users.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
+        const totalDiamonds = users.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
         const goldValue = totalGold * conversionRates.goldToUsd;
         const diamondValue = totalDiamonds * conversionRates.diamondToUsd;
-        
         return goldValue + diamondValue;
-    }, []);
+    }, [users]);
     
     const tabs = [
         { value: 'overview', label: 'Overview', role: undefined },
         { value: 'monetization', label: 'Monetization', role: 'financial' },
         { value: 'moderation', label: 'Moderation', role: 'moderator' },
         { value: 'users', label: 'Users', role: undefined },
+        { value: 'roles', label: 'Admin Roles', role: 'super' },
         { value: 'support', label: 'Support', role: undefined },
     ];
     
-    const visibleTabs = adminRole 
-        ? tabs.filter(tab => tab.role === adminRole || !tab.role) 
-        : tabs;
+    const visibleTabs = tabs.filter(tab => {
+        if (isAdminSuper) return true; // Super admin sees all
+        if (tab.role === 'super') return false; // Hide super-only tabs from non-super
+        if (!adminRole) return !tab.role; // Default view for users without a specific role (non-super)
+        return tab.role === adminRole || !tab.role; // Role-specific view
+    });
     
-    // Default to the first visible tab
     const defaultTab = visibleTabs[0].value;
 
 
@@ -209,9 +221,7 @@ export default function AdminDashboardPage() {
             <ScrollArea className="w-full whitespace-nowrap">
                 <TabsList className="inline-flex">
                     {visibleTabs.map(tab => (
-                        (!adminRole || adminRole === tab.role || !tab.role) && (
-                            <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
-                        )
+                       <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
                     ))}
                 </TabsList>
                 <ScrollBar orientation="horizontal" />
@@ -233,8 +243,8 @@ export default function AdminDashboardPage() {
                         </div>
                     )}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <PendingPurchasesCard />
-                      <PendingPayoutsCard />
+                      <PendingPurchasesCard allUsers={users}/>
+                      <PendingPayoutsCard allUsers={users}/>
                     </div>
                      {(!adminRole) && (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -253,7 +263,30 @@ export default function AdminDashboardPage() {
             
             {(!adminRole || adminRole === undefined) && (
                 <TabsContent value="users" className="mt-6 space-y-6">
-                    <UserManagementCard />
+                    <UserManagementCard allUsers={users}/>
+                </TabsContent>
+            )}
+
+            {isAdminSuper && (
+                <TabsContent value="roles" className="mt-6 space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <AdminRoleManager 
+                            title="Financial Admins" 
+                            description="These users can only view and manage monetization tasks."
+                            role="financial"
+                            users={users}
+                            setUsers={setUsers}
+                            superAdminId={superAdmin.id}
+                        />
+                        <AdminRoleManager 
+                            title="Moderation Admins"
+                            description="These users can only view and manage content moderation tasks."
+                            role="moderator"
+                            users={users}
+                            setUsers={setUsers}
+                            superAdminId={superAdmin.id}
+                        />
+                    </div>
                 </TabsContent>
             )}
             
@@ -331,7 +364,7 @@ function UserGrowthChart({ data }: { data: {date: string, users: number}[]}) {
     )
 }
 
-function PendingPurchasesCard() {
+function PendingPurchasesCard({ allUsers }: { allUsers: User[] }) {
     const [requests, setRequests] = React.useState(mockPurchaseRequests);
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
@@ -416,7 +449,7 @@ function PendingPurchasesCard() {
     );
 }
 
-function PendingPayoutsCard() {
+function PendingPayoutsCard({ allUsers }: { allUsers: User[] }) {
     const [requests, setRequests] = React.useState(mockPayoutRequests);
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
@@ -570,10 +603,10 @@ function TransactionHistoryCard({ dateRange }: { dateRange?: DateRange }) {
   )
 }
 
-function UserManagementCard() {
+function UserManagementCard({ allUsers }: { allUsers: User[] }) {
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
-    const totalUsers = mockUsers.length;
+    const totalUsers = allUsers.length;
 
     const handleAction = (user: User, action: 'suspend' | 'ban') => {
         toast({
@@ -583,7 +616,7 @@ function UserManagementCard() {
         });
     }
 
-    const filteredUsers = mockUsers.filter(user => 
+    const filteredUsers = allUsers.filter(user => 
         user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         user.username.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -1065,4 +1098,147 @@ function ContentModerationCard() {
             </CardContent>
         </Card>
     )
+}
+
+function AdminRoleManager({ title, description, role, users, setUsers, superAdminId }: { title: string, description: string, role: 'financial' | 'moderator', users: User[], setUsers: React.Dispatch<React.SetStateAction<User[]>>, superAdminId: string }) {
+    const { toast } = useToast();
+    const currentAdmins = users.filter(u => u.adminRole === role);
+
+    const handleRemoveAdmin = (userId: string) => {
+        setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, adminRole: undefined } : u));
+        const user = users.find(u => u.id === userId);
+        toast({ title: "Admin Removed", description: `${user?.name} is no longer a ${role} admin.` });
+    };
+
+    const handleAddAdmins = (newAdmins: User[]) => {
+        setUsers(prevUsers => prevUsers.map(u => newAdmins.find(na => na.id === u.id) ? { ...u, adminRole: role } : u));
+        toast({ title: "Admin(s) Added", description: `${newAdmins.length} user(s) have been granted ${role} privileges.` });
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    {role === 'financial' ? <Banknote/> : <ShieldCheck />}
+                    {title}
+                </CardTitle>
+                <CardDescription>{description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    {currentAdmins.map(admin => (
+                        <div key={admin.id} className="flex items-center p-3 rounded-md bg-secondary">
+                            <UserAvatar user={admin} className="h-8 w-8 mr-3"/>
+                            <div className="flex-1">
+                                <p className="font-semibold">{admin.name}</p>
+                                <p className="text-xs text-muted-foreground">@{admin.username}</p>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => handleRemoveAdmin(admin.id)}>
+                                <Trash2 className="h-4 w-4 text-destructive"/>
+                            </Button>
+                        </div>
+                    ))}
+                     {currentAdmins.length === 0 && (
+                        <p className="text-center text-sm text-muted-foreground py-4">No {role} admins assigned.</p>
+                     )}
+                     <AddAdminDialog 
+                        role={role}
+                        onAddAdmins={handleAddAdmins}
+                        allUsers={users}
+                        currentAdmins={currentAdmins}
+                        superAdminId={superAdminId}
+                     >
+                        <Button variant="outline" className="w-full">
+                            <UserPlus className="mr-2 h-4 w-4"/> Add {role.charAt(0).toUpperCase() + role.slice(1)} Admin
+                        </Button>
+                    </AddAdminDialog>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, superAdminId }: { children: React.ReactNode, role: 'financial' | 'moderator', onAddAdmins: (newAdmins: User[]) => void, allUsers: User[], currentAdmins: User[], superAdminId: string }) {
+    const [isOpen, setIsOpen] = React.useState(false);
+    const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
+    const [searchQuery, setSearchQuery] = React.useState('');
+    const { toast } = useToast();
+    
+    const MAX_ADMINS = 5;
+
+    // Users who are not the super admin and not already an admin of any type
+    const eligibleUsers = allUsers.filter(u => u.id !== superAdminId && !u.adminRole);
+    
+    const filteredUsers = eligibleUsers.filter(u => 
+        u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+        u.username.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const handleSelectUser = (user: User) => {
+        const isSelected = selectedUsers.some(su => su.id === user.id);
+        if (isSelected) {
+            setSelectedUsers(prev => prev.filter(su => su.id !== user.id));
+        } else {
+            if (currentAdmins.length + selectedUsers.length >= MAX_ADMINS) {
+                toast({ variant: 'destructive', title: `You can only have up to ${MAX_ADMINS} ${role} admins.` });
+                return;
+            }
+            setSelectedUsers(prev => [...prev, user]);
+        }
+    };
+    
+    const handleSave = () => {
+        onAddAdmins(selectedUsers);
+        setIsOpen(false);
+        setSelectedUsers([]);
+        setSearchQuery('');
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add {role.charAt(0).toUpperCase() + role.slice(1)} Admins</DialogTitle>
+                    <DialogDescription>Select users to grant administrative privileges.</DialogDescription>
+                </DialogHeader>
+                <div className="relative my-2">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search for users..." 
+                        className="pl-9"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+                <ScrollArea className="h-72">
+                    <div className="space-y-2 pr-4">
+                        {filteredUsers.map(user => (
+                            <div key={user.id} className="flex items-center p-2 rounded-md hover:bg-accent" onClick={() => handleSelectUser(user)}>
+                                <Checkbox 
+                                    id={`user-select-${user.id}`}
+                                    checked={selectedUsers.some(su => su.id === user.id)}
+                                    className="mr-3"
+                                />
+                                <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                    <UserAvatar user={user} />
+                                    <div>
+                                        <p className="font-semibold">{user.name}</p>
+                                        <p className="text-xs text-muted-foreground">@{user.username}</p>
+                                    </div>
+                                </label>
+                            </div>
+                        ))}
+                        {filteredUsers.length === 0 && <p className="text-center text-sm text-muted-foreground py-8">No eligible users found.</p>}
+                    </div>
+                </ScrollArea>
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={selectedUsers.length === 0}>
+                        Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Admin(s)
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
