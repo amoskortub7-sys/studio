@@ -65,7 +65,12 @@ const renderContent = (content: string, isExpanded: boolean) => {
 
 export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
-  const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions);
+  const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions || []);
+  const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
+    const reaction = post.reactions?.find(r => r.user.id === mockUsers[0].id);
+    return reaction ? reaction.type : null;
+  });
+
 
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
@@ -78,8 +83,6 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const longPressTimer = React.useRef<NodeJS.Timeout>();
   
   const { toast } = useToast();
-  
-  const userReaction = reactions.find(r => r.user.id === currentUser.id);
 
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
@@ -87,40 +90,30 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
-  const handleReaction = (type: 'like' | 'angry') => {
-    setReactions(currentReactions => {
-      const existingReactionIndex = currentReactions.findIndex(r => r.user.id === currentUser.id);
+  React.useEffect(() => {
+    if (userReaction === 'angry') {
+      toast({ title: 'You reacted with 😠' });
+    }
+  }, [userReaction, toast]);
+  
 
-      if (existingReactionIndex > -1) {
-        // User has an existing reaction
-        if (currentReactions[existingReactionIndex].type === type) {
-          // User is removing their reaction
-          return currentReactions.filter((_, index) => index !== existingReactionIndex);
-        } else {
-          // User is changing their reaction
-          const newReactions = [...currentReactions];
-          newReactions[existingReactionIndex] = { user: currentUser, type };
-          return newReactions;
-        }
-      } else {
-        // User is adding a new reaction
-        return [...currentReactions, { user: currentUser, type }];
+  const handleReaction = (type: 'like' | 'angry') => {
+    setUserReaction(prevReaction => {
+      if (prevReaction === type) {
+        return null; // Toggling off
       }
+      return type; // Setting or changing reaction
     });
   };
   
   const handleLike = () => handleReaction('like');
   
   const handleAngryUnlike = React.useCallback(() => {
-    handleReaction('angry');
-  }, []);
-
-  React.useEffect(() => {
-    if (userReaction?.type === 'angry') {
-      toast({ title: 'You reacted with 😠' });
+    if (userReaction !== 'angry') {
+      handleReaction('angry');
     }
-  }, [userReaction, toast]);
-  
+  }, [userReaction]);
+
   const handleLikePress = () => {
     longPressTimer.current = setTimeout(handleAngryUnlike, 1000);
   };
@@ -164,8 +157,20 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const postType = post.postType || 'standard';
   
-  const likeCount = reactions.filter(r => r.type === 'like').length;
-  const reactionCount = reactions.length;
+  const likeCount = reactions.filter(r => r.type === 'like').length + (userReaction === 'like' ? 1 : (reactions.some(r => r.user.id === currentUser.id && r.type === 'like') ? -1 : 0));
+
+  const allReactions = [...reactions];
+  const currentUserReactionIndex = allReactions.findIndex(r => r.user.id === currentUser.id);
+
+  if (userReaction) {
+    if (currentUserReactionIndex > -1) {
+      allReactions[currentUserReactionIndex].type = userReaction;
+    } else {
+      allReactions.push({ user: currentUser, type: userReaction });
+    }
+  } else if (currentUserReactionIndex > -1) {
+    allReactions.splice(currentUserReactionIndex, 1);
+  }
 
 
   return (
@@ -177,7 +182,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         onClose={closeLightbox}
         likeCount={likeCount}
         commentCount={post.comments.length}
-        isLiked={userReaction?.type === 'like'}
+        isLiked={userReaction === 'like'}
         onLike={handleLike}
         post={post}
         postUrl={postUrl}
@@ -201,7 +206,6 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
 
        <Card className={cn(
         "rounded-none border-x-0 border-t-0 shadow-none sm:rounded-xl sm:border relative",
-        hasBackground && 'border-0 bg-transparent shadow-none',
         postType !== 'standard' && 'bg-transparent border-0 sm:border-0 sm:bg-card sm:border sm:rounded-xl',
       )}>
         {postType === 'profile_update' && post.images?.[0] ? (
@@ -226,7 +230,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={reactions} isLiked={userReaction?.type === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -249,7 +253,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={reactions} isLiked={userReaction?.type === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
             </div>
         ) : hasBackground ? (
             <div
@@ -305,7 +309,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} reactions={reactions} isLiked={userReaction?.type === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
                </div>
             </div>
         ) : (
@@ -391,7 +395,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               )}
             </CardContent>
 
-            <PostFooter post={post} reactions={reactions} isLiked={userReaction?.type === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+            <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
           </>
         )}
         {isLocked && (
@@ -652,4 +656,5 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
+
 
