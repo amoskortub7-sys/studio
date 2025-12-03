@@ -5,6 +5,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ImageIcon,
   BarChart3,
@@ -82,6 +83,7 @@ const getDailyAiBackground = () => {
 };
 
 export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = '', onAction }: { user: User; onPostCreated?: () => void; isSheet?: boolean; initialContent?: string; onAction?: () => void; }) {
+  const router = useRouter();
   const [content, setContent] = React.useState(initialContent);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
@@ -129,88 +131,26 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     setImagePreviews(previews => previews.filter((_, i) => i !== index));
   }
 
-  const clearForm = () => {
-    setContent('');
-    setImagePreviews([]);
-    setTaggedUsers([]);
-    setLocation('');
-    setFeeling(null);
-    setScheduledAt(null);
-    setPoll(null);
-    setIsSafe(null);
-    setBackground('bg-white');
-    setUnlockPrice(null);
+  const handleNext = () => {
+    if (!content.trim() && imagePreviews.length === 0 && !poll) {
+        toast({
+            variant: "destructive",
+            title: "Nothing to post",
+            description: "Write something or add media to create a post."
+        });
+        return;
+    }
+    
+    // In a real app, you might serialize this data to send to the next page
+    // For this mock, we'll use URL params for simplicity with basic data
+    const params = new URLSearchParams();
+    params.set('content', content);
+    imagePreviews.forEach(url => params.append('mediaUrl', url));
+    params.set('mediaType', 'image'); // Assume image for now
+    
+    onAction?.();
+    router.push(`/create/post?${params.toString()}`);
   }
-
-  const handleSaveDraft = () => {
-    if (!content.trim() && imagePreviews.length === 0 && !poll) return;
-    toast({
-      title: 'Draft saved!',
-      description: 'Your post has been saved as a draft.',
-    });
-    clearForm();
-    onPostCreated?.();
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !feeling && !poll) return;
-     if (isSafe === false) {
-      toast({
-        variant: 'destructive',
-        title: 'Cannot post content',
-        description: 'Your post may violate community guidelines.',
-      });
-      return;
-    }
-    
-    // Construct the new post object
-    const newPost: Post = {
-        id: `post-${Date.now()}`,
-        author: user,
-        coAuthors: taggedUsers.length > 0 ? taggedUsers : undefined,
-        content: content,
-        images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post'})),
-        poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
-        background: hasBackground ? background : undefined,
-        unlockPrice: unlockPrice || undefined,
-        likedBy: [],
-        comments: [],
-        shares: 0,
-        createdAt: 'Just now',
-    };
-
-    // Add the new post to the mock data
-    mockPosts.unshift(newPost);
-
-
-    let title = 'Post created!';
-    let description = `Your post is now live for: ${audience.label}`;
-    
-    if (unlockPrice) {
-        title = "Locked post created!";
-        description = `Your post is now live and can be unlocked for ${unlockPrice} 🪙.`;
-    }
-
-    if (scheduledAt) {
-      title = 'Post scheduled!';
-      description = `Your post will be published on ${format(scheduledAt, 'PPP')} at ${format(scheduledAt, 'p')}.`;
-    }
-    
-    if (taggedUsers.length > 0) {
-      description += ` with ${taggedUsers.length} people tagged`;
-    }
-    if (location) {
-      description += ` at ${location}`;
-    }
-
-    toast({
-      title: title,
-      description,
-    });
-    clearForm();
-    onPostCreated?.();
-  };
 
   const handleSetPoll = (newPoll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => {
     setPoll(newPoll);
@@ -218,12 +158,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         setBackground('bg-white');
     }
   }
-  
-  const disablePostButton = (!content.trim() && imagePreviews.length === 0 && taggedUsers.length === 0 && !location && !feeling && !poll) || isChecking;
-  const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4 pt-0">
+    <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4 h-full p-4">
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
@@ -246,12 +183,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-            {unlockPrice && (
-                <Badge variant="secondary" className="gap-1">
-                    <Lock className="h-3 w-3"/>
-                    {unlockPrice} 🪙
-                </Badge>
-            )}
+            <Button onClick={handleNext}>Next</Button>
           </div>
         </div>
       </div>
@@ -331,41 +263,16 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 </div>
             </div>
         </Card>
-        <div className="flex items-center gap-2">
-             <SafetyCheckStatus isChecking={isChecking} isSafe={isSafe} />
-            <div className="flex items-center text-xs text-muted-foreground ml-auto">
-                <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
-                    {content.length} / 280
-                </span>
-            </div>
-        </div>
-        <CardFooter className="p-0 flex flex-col gap-2">
-            <div className="grid grid-cols-2 gap-2 w-full">
-              <SchedulePostButton setScheduledAt={setScheduledAt}>
-                <Button size="lg" type="button" variant="secondary" className="w-full">
-                  <CalendarClock className="h-5 w-5 mr-2" /> Schedule
-                </Button>
-              </SchedulePostButton>
-              {isEligibleForLock && (
-                <LockPostButton onSetPrice={setUnlockPrice}>
-                    <Button size="lg" type="button" variant="secondary" className="w-full">
-                      <Lock className="h-5 w-5 mr-2"/> Lock
-                    </Button>
-                </LockPostButton>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 w-full">
-              <Button type="button" size="lg" variant="secondary" onClick={handleSaveDraft}>Save Draft</Button>
-              <Button size="lg" type="submit" disabled={disablePostButton}>{postButtonText}</Button>
-            </div>
-        </CardFooter>
       </div>
     </form>
   );
 
   return (
     <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
-      <CardContent className={cn("p-4", isSheet && "flex-1 flex flex-col p-0")}>
+      <CardHeader className={cn("p-4", isSheet ? "border-b" : "")}>
+        <DialogTitle>Create Post</DialogTitle>
+      </CardHeader>
+      <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
         {formContent}
       </CardContent>
     </Card>

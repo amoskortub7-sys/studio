@@ -169,9 +169,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
-                  <SheetHeader className="p-4 border-b">
-                    <SheetTitle>Create Post</SheetTitle>
-                  </SheetHeader>
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
                 </SheetContent>
               </Sheet>
@@ -348,13 +345,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DialogTrigger asChild>
                 <Button className="mt-4 w-full">Create Post</Button>
               </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Create Post</DialogTitle>
-                </DialogHeader>
-                <div className="pt-4">
+              <DialogContent className="p-0">
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
-                </div>
               </DialogContent>
             </Dialog>
           </nav>
