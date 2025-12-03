@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -150,8 +151,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SheetTrigger asChild>
             {CreatePostButton}
           </SheetTrigger>
-          <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl">
-              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
+          <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
+            <SheetHeader className="p-4 border-b">
+                <SheetTitle>Create Post</SheetTitle>
+            </SheetHeader>
+            <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
           </SheetContent>
         </Sheet>
       ) : (
@@ -160,9 +164,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button className="mt-4 w-full">Create Post</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create Post</DialogTitle>
-            </DialogHeader>
+            <div className="flex items-center justify-between pr-6">
+                <DialogHeader>
+                  <DialogTitle>Create Post</DialogTitle>
+                </DialogHeader>
+                <Button form="create-post-form">Post</Button>
+            </div>
             <div className="pt-4">
               <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)}/>
             </div>
@@ -197,9 +204,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
-                  <SheetHeader className="p-4 border-b">
-                    <SheetTitle>Create Post</SheetTitle>
-                  </SheetHeader>
+                  <div className="p-4 border-b flex items-center justify-between">
+                    <SheetHeader>
+                        <SheetTitle>Create Post</SheetTitle>
+                    </SheetHeader>
+                    <Button form="create-post-form">Post</Button>
+                  </div>
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
                 </SheetContent>
               </Sheet>
@@ -377,9 +387,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button className="mt-4 w-full">Create Post</Button>
               </DialogTrigger>
               <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Create Post</DialogTitle>
-                </DialogHeader>
+                 <div className="flex items-center justify-between pr-6">
+                    <DialogHeader>
+                      <DialogTitle>Create Post</DialogTitle>
+                    </DialogHeader>
+                    <Button form="create-post-form" type="submit">Post</Button>
+                </div>
                 <div className="pt-4">
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
                 </div>

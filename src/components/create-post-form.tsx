@@ -354,9 +354,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 </LockPostButton>
               )}
             </div>
-            <Button size="lg" type="submit" disabled={disablePostButton} className="w-full">
-            {postButtonText}
-            </Button>
+            <Button type="submit" className="hidden">Submit</Button>
         </CardFooter>
       </div>
     </form>
