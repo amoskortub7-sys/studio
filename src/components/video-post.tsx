@@ -324,8 +324,7 @@ function ActionButton({ icon: Icon, label, isLiked, ...props }: { icon: React.El
   return (
     <Button variant="ghost" className="flex flex-col items-center h-auto text-white p-0 gap-1" {...props}>
       <Icon className={cn("h-8 w-8 drop-shadow-md", isLiked && "text-red-500 fill-current")} />
-      <span className="text-sm font-bold drop-shadow-md">{label}</span>
+      <span className="text-xs font-bold drop-shadow-md">{label}</span>
     </Button>
   );
 }
-
