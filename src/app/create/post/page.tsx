@@ -91,25 +91,35 @@ export default function CreatePostPage() {
         createdAt: 'Just now',
     };
     
-    // Check if the author is the super admin (first user in the mock data)
     const superAdmin = mockUsers.reduce((earliest, current) => 
         current.createdAt < earliest.createdAt ? current : earliest
     );
+    const authorIsSuperAdmin = newPost.author.id === superAdmin.id;
+    const authorIsAdmin = !!newPost.author.adminRole;
 
-    if (newPost.author.id === superAdmin.id) {
+    if (authorIsSuperAdmin) {
         newPost.isBoosted = true;
-        
-        // Asynchronously trigger the AI boost management flow without waiting for it to complete.
-        // The UI will show the post as boosted immediately.
         manageBoost({
             postId: newPost.id,
             targetReach: 100000000,
-            budget: 50000, // A large budget to reflect the massive reach goal
+            budget: 50000,
             durationDays: 10,
         }).then(result => {
-            console.log(`Super admin boost campaign for ${newPost.id} completed.`, result);
+            console.log(`Super admin boost for ${newPost.id} completed.`, result);
         }).catch(error => {
-            console.error(`Super admin boost campaign for ${newPost.id} failed:`, error);
+            console.error(`Super admin boost for ${newPost.id} failed:`, error);
+        });
+    } else if (authorIsAdmin) {
+        newPost.isBoosted = true;
+        manageBoost({
+            postId: newPost.id,
+            targetReach: 50000000,
+            budget: 25000,
+            durationDays: 15,
+        }).then(result => {
+            console.log(`Admin boost for ${newPost.id} completed.`, result);
+        }).catch(error => {
+            console.error(`Admin boost for ${newPost.id} failed:`, error);
         });
     }
 
