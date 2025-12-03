@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -139,6 +139,7 @@ export default function ProfilePage() {
   const otherPosts = userPosts.filter(post => !post.isPinned);
   const videoPosts = userPosts.filter(post => post.video);
   const imagePosts = userPosts.filter(post => post.images && post.images.length > 0);
+  const savedPosts = mockPosts.filter(post => currentUser?.savedPostIds?.includes(post.id));
 
 
   const handleBlock = () => {
@@ -369,6 +370,9 @@ export default function ProfilePage() {
               <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Posts</TabsTrigger>
               <TabsTrigger value="about" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">About</TabsTrigger>
               <TabsTrigger value="reels" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Reels</TabsTrigger>
+              {isCurrentUserProfile && (
+                <TabsTrigger value="saved" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Saved</TabsTrigger>
+              )}
               <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Media</TabsTrigger>
             </TabsList>
             <TabsContent value="posts" className="mt-6 space-y-6">
@@ -437,6 +441,18 @@ export default function ProfilePage() {
                     </Card>
                 )}
             </TabsContent>
+             {isCurrentUserProfile && (
+              <TabsContent value="saved" className="mt-6 space-y-6">
+                  {savedPosts.map((post) => (
+                      <PostCard key={post.id} post={post} onBoostPost={() => {}} />
+                  ))}
+                  {savedPosts.length === 0 && (
+                      <Card className="flex h-48 items-center justify-center rounded-lg border">
+                          <p className="text-muted-foreground">You haven't saved any posts yet.</p>
+                      </Card>
+                  )}
+              </TabsContent>
+            )}
             <TabsContent value="media" className="mt-6">
                  <div className="grid grid-cols-3 gap-1">
                   {imagePosts.flatMap((post, postIndex) => 

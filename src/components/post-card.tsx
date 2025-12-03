@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User, PostReaction } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -89,6 +89,8 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const hasBackground = post.background && post.background !== 'bg-white';
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
+  
+  const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
   React.useEffect(() => {
     if (userReaction === 'angry') {
@@ -171,6 +173,19 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   } else if (currentUserReactionIndex > -1) {
     allReactions.splice(currentUserReactionIndex, 1);
   }
+  
+  const handleSavePost = () => {
+    const wasSaved = isSaved;
+    setIsSaved(!wasSaved);
+
+    if (wasSaved) {
+        currentUser.savedPostIds = currentUser.savedPostIds?.filter(id => id !== post.id);
+        toast({ title: "Post removed from saved." });
+    } else {
+        currentUser.savedPostIds = [...(currentUser.savedPostIds || []), post.id];
+        toast({ title: "Post saved!" });
+    }
+  }
 
 
   return (
@@ -230,7 +245,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -253,7 +268,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
             </div>
         ) : hasBackground ? (
             <div
@@ -309,7 +324,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+                <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
                </div>
             </div>
         ) : (
@@ -395,7 +410,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               )}
             </CardContent>
 
-            <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} />
+            <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
           </>
         )}
         {isLocked && (
@@ -414,14 +429,12 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   );
 }
 
-function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost, onLikePress, onLikeRelease, userReaction }: { post: Post, reactions: PostReaction[], isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onLikePress: () => void; onLikeRelease: () => void; userReaction: PostReaction['type'] | null; }) {
+function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost, onLikePress, onLikeRelease, userReaction, onSave, isSaved }: { post: Post, reactions: PostReaction[], isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onLikePress: () => void; onLikeRelease: () => void; userReaction: PostReaction['type'] | null; onSave: () => void; isSaved: boolean; }) {
     const currentUser = mockUsers[0];
     const canGift = post.author.followers > 1000 && !isOwnPost;
     const reactionCount = reactions.length;
     
-    let gridCols = 'grid-cols-3';
-    if (canGift && isOwnPost) gridCols = 'grid-cols-4';
-    else if (canGift || isOwnPost) gridCols = 'grid-cols-4';
+    let gridCols = 'grid-cols-4';
 
     const angryReaction = reactions.find(r => r.type === 'angry');
 
@@ -457,25 +470,12 @@ function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBa
                        <ActionButton icon={MessageCircle} />
                     </div>
                   </CommentsSheet>
-                  {canGift && (
-                    <GiftingDialog currentUser={currentUser} creator={post.author}>
-                      <div role="button" className="w-full">
-                         <ActionButton icon={Gift} />
-                      </div>
-                    </GiftingDialog>
-                  )}
                   <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
                       <ActionButton icon={Share2} />
                     </div>
                   </ShareDialog>
-                  {isOwnPost && (
-                    <PostAnalyticsDialog post={post}>
-                        <div role="button" className="w-full">
-                            <ActionButton icon={BarChart3} />
-                        </div>
-                    </PostAnalyticsDialog>
-                  )}
+                  <ActionButton icon={Bookmark} onClick={onSave} isSaved={isSaved} />
               </div>
         </CardFooter>
     );
@@ -619,17 +619,18 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, isLiked, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
+function ActionButton({ icon: Icon, isLiked, isSaved, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean, isSaved?: boolean } & React.ComponentProps<typeof Button>) {
+  const finalIsLiked = isLiked !== undefined ? isLiked : (isSaved !== undefined ? isSaved : false);
   return (
     <Button 
       variant="ghost" 
       className={cn(
         "w-full",
-        isLiked ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
+        finalIsLiked ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
       )}
       {...props}
     >
-      <Icon className={cn("h-5 w-5", isLiked && "fill-current")} />
+      <Icon className={cn("h-5 w-5", finalIsLiked && "fill-current")} />
     </Button>
   );
 }

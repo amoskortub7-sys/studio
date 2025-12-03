@@ -31,6 +31,7 @@ export type User = {
   gold: number;
   diamonds: number;
   subscriptions?: string[]; // Array of creator IDs
+  savedPostIds?: string[]; // Array of saved post IDs
   creatorBalance?: { gold: number; diamonds: number; };
   createdAt: Date;
   // For tipping eligibility
@@ -361,6 +362,7 @@ export let mockUsers: User[] = [
     gold: 5250,
     diamonds: 120,
     subscriptions: ['user-4'],
+    savedPostIds: ['post-2', 'post-3'],
     creatorBalance: { gold: 12500, diamonds: 88 },
     createdAt: new Date(new Date().setDate(new Date().getDate() - 900)),
     totalPlays: 1500000,
