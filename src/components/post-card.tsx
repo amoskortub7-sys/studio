@@ -76,10 +76,10 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
 
   const longPressTimer = React.useRef<NodeJS.Timeout>();
-
-  const [userReaction, setUserReaction] = React.useState<'like' | 'angry' | null>(() => post.likedBy.some(u => u.id === currentUser.id) ? 'like' : null);
   
+  const [userReaction, setUserReaction] = React.useState<'like' | 'angry' | null>(() => post.likedBy.some(u => u.id === currentUser.id) ? 'like' : null);
   const { toast } = useToast();
+  const prevUserReactionRef = React.useRef(userReaction);
 
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
@@ -87,6 +87,14 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
+  React.useEffect(() => {
+    if (prevUserReactionRef.current !== userReaction) {
+      if (userReaction === 'angry') {
+        toast({ title: 'You reacted with 😠' });
+      }
+      prevUserReactionRef.current = userReaction;
+    }
+  }, [userReaction, toast]);
   
   const handleLike = () => {
     setUserReaction(prev => {
@@ -103,12 +111,11 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const handleAngryUnlike = () => {
      setUserReaction(prev => {
         if (prev === 'angry') {
-            return 'angry'; // Already angry, do nothing
+            return 'angry';
         }
         if (prev === 'like') {
-            setLikeCount(c => c - 1); // If it was liked, decrease like count
+            setLikeCount(c => c - 1); 
         }
-        toast({ title: 'You reacted with 😠' });
         return 'angry';
     });
   };
