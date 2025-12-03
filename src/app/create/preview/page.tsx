@@ -81,6 +81,8 @@ export default function CreatePreviewPage() {
   const mediaContainerRef = React.useRef<HTMLDivElement>(null);
   const videoSrc = searchParams.get('videoUrl');
   const imageSrc = searchParams.get('imageUrl');
+  const mediaType = videoSrc ? 'video' : 'image';
+  const mediaUrl = videoSrc || imageSrc;
 
   const [overlays, setOverlays] = React.useState<AnyOverlay[]>([]);
 
@@ -120,12 +122,12 @@ export default function CreatePreviewPage() {
     setOverlays(prev => prev.map(o => o.id === id ? { ...o, x, y } : o));
   }
   
-  const handlePost = () => {
-    toast({
-        title: "Posted!",
-        description: "Your content is now live.",
-    });
-    router.push('/');
+  const handleNext = () => {
+    if (!mediaUrl) return;
+    const params = new URLSearchParams();
+    params.set('mediaUrl', mediaUrl);
+    params.set('mediaType', mediaType);
+    router.push(`/create/post?${params.toString()}`);
   }
 
   const handleAddToStory = () => {
@@ -160,7 +162,7 @@ export default function CreatePreviewPage() {
   }
 
 
-  if (!videoSrc && !imageSrc) {
+  if (!mediaUrl) {
     return (
       <div className="h-screen w-screen bg-black flex items-center justify-center text-white">
         <p>Loading preview...</p>
@@ -225,7 +227,7 @@ export default function CreatePreviewPage() {
                 <UserAvatar user={mockUsers[0]} className="w-6 h-6 mr-2" />
                 Your Story
             </Button>
-            <Button className="w-1/2 bg-primary" onClick={handlePost}>Next</Button>
+            <Button className="w-1/2 bg-primary" onClick={handleNext}>Next</Button>
         </div>
       </footer>
     </div>
@@ -525,5 +527,7 @@ function MentionUsers({ onAddMention }: { onAddMention: (mention: Omit<MentionOv
         </div>
     );
 }
+
+    
 
     
