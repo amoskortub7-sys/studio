@@ -20,6 +20,7 @@ import {
   Bell,
   LayoutDashboard,
   Shield,
+  Download,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -91,6 +92,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const currentUser = mockUsers[0];
+  
+  const [installPromptEvent, setInstallPromptEvent] = React.useState<Event | null>(null);
+
+  React.useEffect(() => {
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPromptEvent(event);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = () => {
+    if (installPromptEvent && 'prompt' in installPromptEvent) {
+      (installPromptEvent as any).prompt();
+    }
+  };
+
 
   // --- Notification State ---
   const [notifications, setNotifications] = React.useState({
@@ -205,6 +228,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </header>
                         <Separator />
                         <nav className="flex-1 p-2">
+                            {installPromptEvent && (
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3" onClick={handleInstallClick}>
+                                    <Download /> Install App
+                                </Button>
+                            )}
                             <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
@@ -367,6 +395,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
+                {installPromptEvent && (
+                    <DropdownMenuItem onClick={handleInstallClick}>
+                        <Download className="mr-2 h-4 w-4" />
+                        <span>Install App</span>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link href="/admin">
                         <Shield className="mr-2 h-4 w-4" />
@@ -420,7 +454,3 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
-
-    
-
-    
