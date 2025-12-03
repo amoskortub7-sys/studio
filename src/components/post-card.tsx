@@ -332,7 +332,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
 
               {post.video && (
                   <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                      <video src={post.video} className="w-full h-full object-cover" controls playsInline />
+                      <video src={post.video} className="w-full" controls playsInline />
                   </div>
               )}
 
@@ -608,5 +608,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-    
