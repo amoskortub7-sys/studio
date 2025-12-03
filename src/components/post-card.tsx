@@ -215,7 +215,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         ) : hasBackground ? (
             <div
               className={cn(
-                  'relative w-full aspect-square flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden',
+                  'relative w-full flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden min-h-[350px]',
                   post.background?.startsWith('bg-gradient') ? post.background : ''
               )}
               style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
@@ -401,28 +401,28 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBa
             </div>
             <Separator className={cn(isBackgroundPost ? "bg-white/20" : "")}/>
             <div className={cn("grid w-full", gridCols)}>
-                  <ActionButton icon={Heart} label="Like" isBackgroundPost={isBackgroundPost} onClick={onLike} isLiked={isLiked} />
+                  <ActionButton icon={Heart} onClick={onLike} isLiked={isLiked} />
                   <CommentsSheet post={post}>
                     <div role="button" className="w-full">
-                       <ActionButton icon={MessageCircle} label="Comment" isBackgroundPost={isBackgroundPost} />
+                       <ActionButton icon={MessageCircle} />
                     </div>
                   </CommentsSheet>
                   {canGift && (
                     <GiftingDialog currentUser={currentUser} creator={post.author}>
                       <div role="button" className="w-full">
-                         <ActionButton icon={Gift} label="Gift" isBackgroundPost={isBackgroundPost} />
+                         <ActionButton icon={Gift} />
                       </div>
                     </GiftingDialog>
                   )}
                   <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
-                      <ActionButton icon={Share2} label="Share" isBackgroundPost={isBackgroundPost} />
+                      <ActionButton icon={Share2} />
                     </div>
                   </ShareDialog>
                   {isOwnPost && (
                     <PostAnalyticsDialog post={post}>
                         <div role="button" className="w-full">
-                            <ActionButton icon={BarChart3} label="Analytics" isBackgroundPost={isBackgroundPost} />
+                            <ActionButton icon={BarChart3} />
                         </div>
                     </PostAnalyticsDialog>
                   )}
@@ -569,19 +569,17 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
+function ActionButton({ icon: Icon, isLiked, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
   return (
     <Button 
       variant="ghost" 
       className={cn(
         "w-full",
-        isBackgroundPost ? "text-white/90 hover:text-white hover:bg-white/10" : "text-muted-foreground hover:text-foreground",
-        isLiked && (isBackgroundPost ? "text-red-500 font-bold" : "text-primary font-bold")
+        isLiked ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
       )}
       {...props}
     >
-      <Icon className={cn("h-5 w-5", isLiked && (isBackgroundPost ? "text-red-500 fill-current" : "fill-current"))} />
-      {label && <span className="ml-2">{label}</span>}
+      <Icon className={cn("h-5 w-5", isLiked && "fill-current")} />
     </Button>
   );
 }
