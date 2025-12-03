@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -318,7 +319,7 @@ export default function CreateVideoPage() {
   const isAiEffectActive = !!activeEffect?.isAi;
 
   if (recordingStatus === 'recorded') {
-    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={handleNext} />;
+    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={() => handleNext()} />;
   }
 
   return (
@@ -444,7 +445,7 @@ export default function CreateVideoPage() {
 }
 
 
-function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => void; onNext: (blob: Blob) => void }) {
+function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => void; onNext: () => void }) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const [duration, setDuration] = React.useState(0);
@@ -455,7 +456,13 @@ function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => v
 
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !blob) return;
+
+    // Ensure blob is a Blob object before creating a URL
+    if (!(blob instanceof Blob)) {
+        console.error("Invalid blob type provided to VideoEditor");
+        return;
+    }
     
     const url = URL.createObjectURL(blob);
     video.src = url;
@@ -540,10 +547,9 @@ function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => v
 
   const handleNext = () => {
     // In a real app, we'd use FFmpeg.wasm or a server to actually trim the video.
-    // For this simulation, we'll just pass the blob and timings.
-    // We could pass start/end times via query params and handle it on the preview page.
+    // For this simulation, we'll just pass the original blob.
     console.log(`Proceeding with video trimmed from ${startTime.toFixed(2)}s to ${endTime.toFixed(2)}s`);
-    onNext(blob);
+    onNext();
   }
 
   return (
