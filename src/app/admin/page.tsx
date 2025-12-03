@@ -85,6 +85,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/lib/payment-details';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const conversionRates = {
   diamondToUsd: 0.50,
@@ -1325,3 +1326,4 @@ function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, 
         </Dialog>
     );
 }
+
