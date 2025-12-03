@@ -20,6 +20,8 @@ import {
   Save,
   X,
   Search,
+  Pencil,
+  Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -52,8 +54,9 @@ export default function CreatePostPage() {
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
-  const mediaUrl = searchParams.get('mediaUrl');
+  const mediaUrls = searchParams.getAll('mediaUrl');
   const mediaType = searchParams.get('mediaType');
+  const mediaUrl = mediaUrls[0]; // For single media preview
 
   // --- State for new features ---
   const [content, setContent] = React.useState('');
@@ -66,20 +69,20 @@ export default function CreatePostPage() {
 
   React.useEffect(() => {
     // Redirect if no media is provided, as this is the final step
-    if (!mediaUrl) {
+    if (mediaUrls.length === 0) {
       router.replace('/create/video'); // Default to video creation if no media
     }
-  }, [mediaUrl, router]);
+  }, [mediaUrls, router]);
 
   const handlePost = () => {
-    if (!mediaUrl) return;
+    if (mediaUrls.length === 0) return;
 
     const newPost: Post = {
         id: `post-${Date.now()}`,
         author: mockUsers[0],
         content: content,
         video: mediaType === 'video' ? mediaUrl : undefined,
-        images: mediaType === 'image' ? [{ id: `img-${Date.now()}`, imageUrl: mediaUrl, description: 'new post', imageHint: 'new post' }] : undefined,
+        images: mediaType === 'image' ? mediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
         linkPreview: linkPreview,
         likedBy: [],
         comments: [],
@@ -112,18 +115,18 @@ export default function CreatePostPage() {
         description: `Your post has been saved as a draft.`,
     });
 
-    // Resetting state
+    // In a real app, you might route to a drafts page or just clear the form
     setContent('');
     setLinkPreview(null);
     setAudience(audienceOptions[0]);
-    // In a real app, you might route to a drafts page or just clear the form
+    router.push('/');
   }
   
   const appendToContent = (text: string) => {
     setContent(prev => prev ? `${prev} ${text}` : text);
   }
 
-  if (!mediaUrl) {
+  if (mediaUrls.length === 0) {
     // Render a loading state or null while redirecting
     return null;
   }
@@ -147,6 +150,39 @@ export default function CreatePostPage() {
         </div>
       </div>
   );
+  
+  const MediaPreview = () => {
+      if (mediaUrls.length > 1) {
+          return (
+            <div className="grid grid-cols-2 gap-1 w-24 shrink-0">
+                {mediaUrls.slice(0, 4).map((url, i) => (
+                    <div key={i} className="relative aspect-square">
+                        <Image src={url} alt={`Preview ${i+1}`} fill className="object-cover rounded-md"/>
+                        {i === 3 && mediaUrls.length > 4 && (
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white font-bold text-xs">
+                                +{mediaUrls.length - 4}
+                            </div>
+                        )}
+                    </div>
+                ))}
+            </div>
+          )
+      }
+      
+      return (
+        <div className="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg">
+              {mediaType === 'video' ? (
+                  <video src={mediaUrl} className="h-full w-full object-cover" muted loop autoPlay />
+              ) : (
+                  <Image src={mediaUrl} alt="Post preview" fill className="object-cover" />
+              )}
+              <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-between p-1">
+                  <p className="text-xs font-semibold text-white">Preview</p>
+                  <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none" onClick={() => toast({ title: "Edit Cover", description: "This would open an interface to edit the cover image."})}>Edit cover</Button>
+              </div>
+          </div>
+      )
+  }
 
   return (
     <div className="flex h-screen flex-col bg-background">
@@ -174,17 +210,7 @@ export default function CreatePostPage() {
                 </MentionPeopleDialog>
             </div>
           </div>
-          <div className="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg">
-              {mediaType === 'video' ? (
-                  <video src={mediaUrl} className="h-full w-full object-cover" muted loop autoPlay />
-              ) : (
-                  <Image src={mediaUrl} alt="Post preview" fill className="object-cover" />
-              )}
-              <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-between p-1">
-                  <p className="text-xs font-semibold text-white">Preview</p>
-                  <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none" onClick={() => toast({ title: "Edit Cover", description: "This would open an interface to edit the cover image."})}>Edit cover</Button>
-              </div>
-          </div>
+          <MediaPreview />
         </div>
         
         {linkPreview && (
