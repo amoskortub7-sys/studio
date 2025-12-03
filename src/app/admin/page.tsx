@@ -53,7 +53,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { mockUsers as initialMockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
-import type { User, Transaction, Badge as BadgeType } from '@/lib/data';
+import type { User, Transaction, Badge as BadgeType, LinkPreview } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
 import { UserAvatar } from '@/components/user-avatar';
@@ -1112,27 +1112,76 @@ function ContentModerationCard() {
 
 function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) {
     const { toast } = useToast();
-    const [content, setContent] = React.useState('');
-    const [authorId, setAuthorId] = React.useState<string>(initialMockUsers[0].id);
+    const [brandName, setBrandName] = React.useState('');
+    const [text, setText] = React.useState('');
+    const [link, setLink] = React.useState('');
+    const [photo, setPhoto] = React.useState<File | null>(null);
+    const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+
+    const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setPhoto(file);
+            const reader = new FileReader();
+            reader.onloadend = () => setPhotoPreview(reader.result as string);
+            reader.readAsDataURL(file);
+        }
+    };
 
     const handlePublish = () => {
-        const author = initialMockUsers.find(u => u.id === authorId);
-        if (!author) return;
+        if (!brandName || !text || !link || !photo || !photoPreview) {
+            toast({ variant: 'destructive', title: 'Please fill all fields' });
+            return;
+        }
 
+        const sponsoredAuthor: User = {
+            id: `sponsored-brand-${Date.now()}`,
+            name: brandName,
+            username: brandName.toLowerCase().replace(/\s+/g, ''),
+            avatar: { id: 'sponsored-avatar', imageUrl: photoPreview, description: `${brandName} logo`, imageHint: 'logo' },
+            coverPhoto: { id: 'sponsored-cover', imageUrl: 'https://picsum.photos/seed/ad-cover/800/400', description: 'ad cover', imageHint: 'advertisement background'},
+            bio: 'Sponsored Partner',
+            role: 'user',
+            followers: 0,
+            following: 0,
+            gold: 0,
+            diamonds: 0,
+            createdAt: new Date(),
+        };
+
+        const linkPreviewData: LinkPreview = {
+            url: link,
+            title: brandName,
+            description: text,
+            image: { id: `ad-link-img-${Date.now()}`, imageUrl: photoPreview, description: 'ad image', imageHint: 'advertisement' },
+        };
+        
         const newPost: Post = {
             id: `post-sponsored-${Date.now()}`,
-            author,
-            content,
+            author: sponsoredAuthor,
+            content: text,
+            linkPreview: linkPreviewData,
+            images: [{ id: `ad-img-${Date.now()}`, imageUrl: photoPreview, description: 'ad image', imageHint: 'advertisement' }],
             isSponsored: true,
+            isBoosted: true,
             createdAt: 'Just now',
             likedBy: [],
             comments: [],
             shares: 0,
         };
+
         mockPosts.unshift(newPost);
         toast({ title: 'Sponsored post published successfully!' });
-        setContent('');
+        
+        // Reset form
+        setBrandName('');
+        setText('');
+        setLink('');
+        setPhoto(null);
+        setPhotoPreview(null);
     };
+    
+    const canPublish = brandName && text && link && photo;
 
     return (
         <Dialog>
@@ -1143,40 +1192,27 @@ function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) 
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                        <Label htmlFor="author">Author</Label>
-                         <Select onValueChange={setAuthorId} defaultValue={authorId}>
-                            <SelectTrigger id="author">
-                                <SelectValue placeholder="Select an author" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {initialMockUsers.map(user => (
-                                    <SelectItem key={user.id} value={user.id}>
-                                        <div className="flex items-center gap-2">
-                                            <UserAvatar user={user} className="h-6 w-6"/>
-                                            {user.name} (@{user.username})
-                                        </div>
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <Label htmlFor="brandName">Brand Name</Label>
+                        <Input id="brandName" value={brandName} onChange={e => setBrandName(e.target.value)} placeholder="Name of the brand" />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="photo">Promotional Photo</Label>
+                        <Input id="photo" type="file" accept="image/*" onChange={handlePhotoChange} />
+                        {photoPreview && <Image src={photoPreview} alt="Photo preview" width={100} height={100} className="rounded-md mt-2" />}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="content">Content</Label>
-                        <Textarea 
-                            id="content" 
-                            value={content} 
-                            onChange={(e) => setContent(e.target.value)} 
-                            placeholder="Write the content for the sponsored post..."
-                            rows={6}
-                        />
+                        <Label htmlFor="text">Post Text</Label>
+                        <Textarea id="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write the content for the sponsored post..." rows={4} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="link">Call-to-Action Link</Label>
+                        <Input id="link" value={link} onChange={e => setLink(e.target.value)} placeholder="https://example.com/product" />
                     </div>
                 </div>
                 <DialogFooter>
+                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
                     <DialogClose asChild>
-                        <Button variant="outline">Cancel</Button>
-                    </DialogClose>
-                     <DialogClose asChild>
-                        <Button onClick={handlePublish} disabled={!content || !authorId}>Publish Post</Button>
+                        <Button onClick={handlePublish} disabled={!canPublish}>Publish Post</Button>
                     </DialogClose>
                 </DialogFooter>
             </DialogContent>
