@@ -44,7 +44,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { mockUsers, mockPosts } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
@@ -230,7 +230,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-            <Button onClick={handleNext}>Next</Button>
           </div>
         </div>
       </div>
@@ -316,8 +315,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
   return (
     <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
-      <CardHeader className={cn("p-4", isSheet ? "border-b" : "")}>
+      <CardHeader className={cn("p-4 flex flex-row items-center justify-between", isSheet ? "border-b" : "")}>
         <DialogTitle>Create Post</DialogTitle>
+        <Button onClick={handleNext}>Next</Button>
       </CardHeader>
       <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
         {formContent}
