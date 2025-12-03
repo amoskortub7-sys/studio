@@ -40,6 +40,7 @@ import { LinkPreviewCard } from '@/components/link-preview-card';
 import { getImage } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
+import { manageBoost } from '@/ai/flows/manage-boost-flow';
 
 
 const audienceOptions = [
@@ -74,7 +75,7 @@ export default function CreatePostPage() {
     }
   }, [mediaUrls, router]);
 
-  const handlePost = () => {
+  const handlePost = async () => {
     if (mediaUrls.length === 0) return;
 
     const newPost: Post = {
@@ -89,6 +90,28 @@ export default function CreatePostPage() {
         shares: 0,
         createdAt: 'Just now',
     };
+    
+    // Check if the author is the super admin (first user in the mock data)
+    const superAdmin = mockUsers.reduce((earliest, current) => 
+        current.createdAt < earliest.createdAt ? current : earliest
+    );
+
+    if (newPost.author.id === superAdmin.id) {
+        newPost.isBoosted = true;
+        
+        // Asynchronously trigger the AI boost management flow without waiting for it to complete.
+        // The UI will show the post as boosted immediately.
+        manageBoost({
+            postId: newPost.id,
+            targetReach: 100000000,
+            budget: 50000, // A large budget to reflect the massive reach goal
+            durationDays: 10,
+        }).then(result => {
+            console.log(`Super admin boost campaign for ${newPost.id} completed.`, result);
+        }).catch(error => {
+            console.error(`Super admin boost campaign for ${newPost.id} failed:`, error);
+        });
+    }
 
     mockPosts.unshift(newPost);
     
