@@ -67,6 +67,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isLiked, setIsLiked] = React.useState(false);
   const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
+  const [reactions, setReactions] = React.useState<{ id: string, emoji: string }[]>([]);
   
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
@@ -75,6 +76,8 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [isUnlocked, setIsUnlocked] = React.useState(false);
   const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+
+  const longPressTimer = React.useRef<NodeJS.Timeout>();
   
   const { toast } = useToast();
 
@@ -93,6 +96,24 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
     }
     setIsLiked(!isLiked);
   }
+
+  const handleAngryUnlike = () => {
+    if (isLiked) {
+      setLikeCount(prev => prev - 1);
+      setIsLiked(false);
+    }
+    const newReaction = { id: `angry-${Date.now()}`, emoji: '😠' };
+    setReactions(prev => [...prev, newReaction]);
+    toast({ title: 'You reacted with 😠' });
+  };
+  
+  const handleLikePress = () => {
+    longPressTimer.current = setTimeout(handleAngryUnlike, 1000);
+  };
+
+  const handleLikeRelease = () => {
+    clearTimeout(longPressTimer.current);
+  };
 
   const handleUnlock = () => {
     if (!post.unlockPrice) return;
@@ -188,7 +209,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} reactions={reactions} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -211,7 +232,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
+                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} reactions={reactions} />
             </div>
         ) : hasBackground ? (
             <div
@@ -267,7 +288,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} />
+                <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} reactions={reactions} />
                </div>
             </div>
         ) : (
@@ -353,7 +374,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               )}
             </CardContent>
 
-            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} />
+            <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} reactions={reactions} />
           </>
         )}
         {isLocked && (
@@ -372,7 +393,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   );
 }
 
-function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; }) {
+function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost, onLikePress, onLikeRelease, reactions }: { post: Post, likeCount: number, isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onLikePress: () => void; onLikeRelease: () => void; reactions: {id: string, emoji: string}[] }) {
     const currentUser = mockUsers[0];
     const canGift = post.author.followers > 1000 && !isOwnPost;
     
@@ -384,14 +405,17 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBa
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
             <div className={cn("flex w-full items-center justify-between text-sm", isBackgroundPost ? "text-white/80" : "text-muted-foreground")}>
-                <LikesDialog post={post} likeCount={likeCount}>
-                      <button className="flex items-center gap-1 hover:underline">
-                          <div className={cn("p-1 rounded-full", isBackgroundPost ? "bg-white/90" : "bg-primary/90")}>
-                              <Heart className={cn("h-3 w-3", isBackgroundPost ? "text-red-500 fill-current" : "text-primary-foreground fill-current")} />
-                          </div>
-                          <span>{formatNumber(likeCount)}</span>
-                      </button>
-                </LikesDialog>
+                <div className="flex items-center gap-1">
+                    <LikesDialog post={post} likeCount={likeCount}>
+                          <button className="flex items-center gap-1 hover:underline">
+                              <div className={cn("p-1 rounded-full", isBackgroundPost ? "bg-white/90" : "bg-primary/90")}>
+                                  <Heart className={cn("h-3 w-3", isBackgroundPost ? "text-red-500 fill-current" : "text-primary-foreground fill-current")} />
+                              </div>
+                              <span>{formatNumber(likeCount)}</span>
+                          </button>
+                    </LikesDialog>
+                    {reactions.map(r => <span key={r.id} className="text-lg">{r.emoji}</span>)}
+                </div>
                  <div className="flex items-center gap-4">
                     <CommentsSheet post={post}>
                       <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
@@ -403,7 +427,7 @@ function PostFooter({ post, likeCount, isLiked, onLike, postUrl, isOwnPost, isBa
             </div>
             <Separator className={cn(isBackgroundPost ? "bg-white/20" : "")}/>
             <div className={cn("grid w-full", gridCols)}>
-                  <ActionButton icon={Heart} onClick={onLike} isLiked={isLiked} />
+                  <ActionButton icon={Heart} onClick={onLike} onMouseDown={onLikePress} onMouseUp={onLikeRelease} onTouchStart={onLikePress} onTouchEnd={onLikeRelease} isLiked={isLiked} />
                   <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                        <ActionButton icon={MessageCircle} />
