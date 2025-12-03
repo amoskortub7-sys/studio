@@ -30,7 +30,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import type { Poll, User, Post } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
@@ -44,7 +44,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { mockUsers, mockPosts } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
@@ -141,15 +141,27 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         return;
     }
     
-    // In a real app, you might serialize this data to send to the next page
-    // For this mock, we'll use URL params for simplicity with basic data
-    const params = new URLSearchParams();
-    params.set('content', content);
-    imagePreviews.forEach(url => params.append('mediaUrl', url));
-    params.set('mediaType', 'image'); // Assume image for now
-    
-    onAction?.();
-    router.push(`/create/post?${params.toString()}`);
+    const newPost: Post = {
+        id: `post-${Date.now()}`,
+        author: user,
+        content: content,
+        images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
+        poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(o => ({text: o, votes: 0})) } : undefined,
+        likedBy: [],
+        comments: [],
+        shares: 0,
+        createdAt: 'Just now',
+    };
+
+    mockPosts.unshift(newPost);
+    toast({
+        title: "Post Published!",
+        description: "Your post is now live.",
+    });
+
+    if (onPostCreated) {
+        onPostCreated();
+    }
   }
 
   const handleSetPoll = (newPoll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => {
@@ -159,8 +171,43 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     }
   }
 
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!content.trim() && imagePreviews.length === 0 && !poll) {
+      toast({
+        variant: "destructive",
+        title: "Nothing to post",
+        description: "Write something or add media to create a post."
+      });
+      return;
+    }
+
+    const newPost: Post = {
+      id: `post-${Date.now()}`,
+      author: user,
+      content,
+      images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
+      poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
+      background: hasBackground ? background : undefined,
+      likedBy: [],
+      comments: [],
+      shares: 0,
+      createdAt: 'Just now',
+    };
+
+    mockPosts.unshift(newPost);
+    if (onPostCreated) onPostCreated();
+
+    toast({
+      title: "Post Published!",
+      description: "Your post is now live.",
+    });
+  }
+
   const formContent = (
-    <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4 h-full p-4">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4">
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
