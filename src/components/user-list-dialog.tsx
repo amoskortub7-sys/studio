@@ -104,7 +104,7 @@ function UserList({ users }: { users: User[] }) {
                             <Link href={`/profile/${user.username}`} className="hover:underline">
                                 <p className="font-semibold inline-flex items-center">
                                   {user.name}
-                                  {user.isVerified && <VerifiedBadge />}
+                                  <VerifiedBadge user={user} />
                                 </p>
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>

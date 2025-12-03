@@ -93,7 +93,7 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
     const UserName = ({ user }: { user: { name: string, isVerified?: boolean }}) => (
       <span className="font-bold inline-flex items-center">
         {user.name}
-        {user.isVerified && <VerifiedBadge />}
+        <VerifiedBadge user={user as User} />
       </span>
     );
 

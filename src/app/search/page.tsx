@@ -164,7 +164,7 @@ function UserResult({ user }: { user: User }) {
       <div>
         <p className="font-semibold inline-flex items-center">
           {user.name}
-          {user.isVerified && <VerifiedBadge />}
+          <VerifiedBadge user={user} />
         </p>
         <p className="text-sm text-muted-foreground">@{user.username}</p>
       </div>
@@ -206,7 +206,7 @@ function ArtistResult({ artist }: { artist: Artist }) {
             <div className="flex-1">
                 <p className="font-semibold inline-flex items-center">
                   {artist.name}
-                  {artist.isVerified && <VerifiedBadge />}
+                  <VerifiedBadge user={artist} />
                 </p>
                 <p className="text-sm text-muted-foreground">Artist</p>
             </div>

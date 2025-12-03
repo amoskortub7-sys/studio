@@ -54,10 +54,12 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
                 <p className="text-sm uppercase text-muted-foreground font-bold">Playlist</p>
                 <h1 className="font-headline text-4xl sm:text-5xl md:text-6xl font-extrabold mt-2 break-words">{playlist.title}</h1>
                 <p className="text-lg text-muted-foreground mt-4">{playlist.description}</p>
-                <p className="text-sm text-muted-foreground mt-2 inline-flex items-center">
-                    Created by {creator?.name || playlist.createdBy}
-                    {creator?.isVerified && <VerifiedBadge />}
-                </p>
+                {creator && (
+                    <p className="text-sm text-muted-foreground mt-2 inline-flex items-center">
+                        Created by {creator.name}
+                        <VerifiedBadge user={creator} />
+                    </p>
+                )}
             </div>
         </div>
 

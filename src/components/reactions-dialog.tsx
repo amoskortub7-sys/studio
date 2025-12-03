@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -131,7 +129,7 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
                             <Link href={`/profile/${reaction.user.username}`} className="hover:underline">
                                 <p className="font-semibold inline-flex items-center">
                                   {reaction.user.name}
-                                  {reaction.user.isVerified && <VerifiedBadge />}
+                                  <VerifiedBadge user={reaction.user} />
                                 </p>
                             </Link>
                             <p className="text-sm text-muted-foreground">@{reaction.user.username}</p>

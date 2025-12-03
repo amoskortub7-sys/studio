@@ -62,7 +62,7 @@ function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowTogg
                 <p className="text-muted-foreground">
                     <Link href={`/profile/${user.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                       {user.name}
-                      {user.isVerified && <VerifiedBadge />}
+                      <VerifiedBadge user={user} />
                     </Link>
                     {' '}
                     {children}

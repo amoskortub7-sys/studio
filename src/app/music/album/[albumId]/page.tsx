@@ -56,7 +56,7 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                 <h1 className="font-headline text-4xl sm:text-5xl md:text-6xl font-extrabold mt-2 break-words">{album.title}</h1>
                 <p className="text-lg text-muted-foreground mt-4 inline-flex items-center">
                     By <span className="font-semibold text-foreground ml-1">{album.artist.name}</span>
-                    {album.artist.isVerified && <VerifiedBadge />}
+                    <VerifiedBadge user={album.artist} />
                 </p>
             </div>
         </div>

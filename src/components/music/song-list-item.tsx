@@ -50,7 +50,7 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
         </p>
         <p className="text-sm text-muted-foreground truncate inline-flex items-center">
             {song.artist.name}
-            {song.artist.isVerified && <VerifiedBadge />}
+            <VerifiedBadge user={song.artist} />
         </p>
       </div>
       <div className="text-sm text-muted-foreground font-mono">{song.duration}</div>

@@ -27,7 +27,7 @@ import { ShareDialog } from './share-dialog';
 import { ReactionsDialog } from './reactions-dialog';
 import { CommentsSheet } from './comments-sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
-import { mockUsers } from '@/lib/data';
+import { mockUsers, isSuperAdmin } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
@@ -66,8 +66,9 @@ const renderContent = (content: string, isExpanded: boolean) => {
 export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions || []);
+  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
-    const reaction = post.reactions?.find(r => r.user.id === mockUsers[0].id);
+    const reaction = reactions.find(r => r.user.id === currentUser.id);
     return reaction ? reaction.type : null;
   });
 
@@ -78,8 +79,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
 
   const [isUnlocked, setIsUnlocked] = React.useState(false);
   const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
-  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
-
+  
   const longPressTimer = React.useRef<NodeJS.Timeout>();
   
   const { toast } = useToast();
@@ -215,7 +215,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     <p>
                         <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
-                            {post.author.isVerified && <VerifiedBadge />}
+                            <VerifiedBadge user={post.author} />
                         </Link>
                         {' '}updated their profile picture.
                     </p>
@@ -239,7 +239,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     <p>
                         <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
-                            {post.author.isVerified && <VerifiedBadge />}
+                            <VerifiedBadge user={post.author} />
                         </Link>
                         {' '}updated their cover photo.
                     </p>
@@ -272,7 +272,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     <Link href={`/profile/${post.author.username}`} className="hover:underline">
                       <p className="font-semibold text-white/90 inline-flex items-center">
                           {post.author.name}
-                          {post.author.isVerified && <VerifiedBadge />}
+                          <VerifiedBadge user={post.author} />
                           {post.coAuthors && post.coAuthors.length > 0 && (
                               <span className="ml-1 font-normal text-white/70">
                                   with {post.coAuthors.map(author => author.name).join(', ')}
@@ -322,7 +322,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <Link href={`/profile/${post.author.username}`} className="hover:underline">
                     <p className="font-semibold inline-flex items-center">
                       {post.author.name}
-                      {post.author.isVerified && <VerifiedBadge />}
+                      <VerifiedBadge user={post.author} />
                       {post.coAuthors && post.coAuthors.length > 0 && (
                           <span className="ml-1 font-normal text-muted-foreground">
                               with {post.coAuthors.map(author => author.name).join(', ')}

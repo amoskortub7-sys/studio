@@ -98,7 +98,7 @@ function CommentSection({ post }: { post: Post }) {
                 <div className="text-sm bg-secondary rounded-lg p-2 px-3">
                     <Link href={`/profile/${comment.author.username}`} className="hover:underline inline-flex items-center">
                         <span className="font-semibold">{comment.author.name}</span>
-                        {comment.author.isVerified && <VerifiedBadge />}
+                        <VerifiedBadge user={comment.author} />
                     </Link>
                     <p className="whitespace-pre-wrap">{comment.content}</p>
                 </div>

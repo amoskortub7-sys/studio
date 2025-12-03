@@ -1173,3 +1173,16 @@ export const guideArticles: GuideArticleContent[] = [
     {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
     {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
 ];
+
+
+export const isSuperAdmin = (user: User): boolean => {
+  if (!mockUsers || mockUsers.length === 0) return false;
+  const superAdmin = mockUsers.reduce((earliest, current) => 
+    current.createdAt < earliest.createdAt ? current : earliest
+  );
+  return user.id === superAdmin.id;
+};
+
+export const isUserVerified = (user: User): boolean => {
+  return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
+};

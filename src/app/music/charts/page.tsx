@@ -95,7 +95,7 @@ function RankedSongItem({ song, rank, playlist }: { song: Song, rank: number, pl
                 <p className={cn("font-semibold truncate", isActive && 'text-primary')}>{song.title}</p>
                 <p className="text-sm text-muted-foreground truncate inline-flex items-center">
                     {song.artist.name}
-                    {song.artist.isVerified && <VerifiedBadge />}
+                    <VerifiedBadge user={song.artist} />
                 </p>
             </div>
             <div className="text-sm text-muted-foreground font-mono">{formatNumber(song.streams)}</div>
@@ -113,7 +113,7 @@ function RankedAlbumItem({ album, rank }: { album: Album, rank: number }) {
                     <p className="font-semibold truncate">{album.title}</p>
                     <p className="text-sm text-muted-foreground truncate inline-flex items-center">
                         {album.artist.name}
-                        {album.artist.isVerified && <VerifiedBadge />}
+                        <VerifiedBadge user={album.artist} />
                     </p>
                 </div>
                 <div className="text-sm text-muted-foreground font-mono">{formatNumber(album.streams)}</div>
@@ -130,7 +130,7 @@ function RankedArtistItem({ artist, rank }: { artist: Artist, rank: number }) {
             <div className="flex-1 overflow-hidden">
                 <p className="font-semibold truncate inline-flex items-center">
                     {artist.name}
-                    {artist.isVerified && <VerifiedBadge />}
+                    <VerifiedBadge user={artist} />
                 </p>
             </div>
             <div className="text-sm text-muted-foreground font-mono">{formatNumber(artist.monthlyListeners)}</div>

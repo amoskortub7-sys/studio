@@ -191,7 +191,7 @@ function UserListCard({ users, actionType, onAction, title, description, friends
                         <div className="flex-1">
                             <Link href={`/profile/${user.username}`} className="hover:underline inline-flex items-center">
                                 <p className="font-semibold">{user.name}</p>
-                                {user.isVerified && <VerifiedBadge />}
+                                <VerifiedBadge user={user} />
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>
                         </div>

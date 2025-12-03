@@ -34,6 +34,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
+import { isUserVerified } from '@/lib/data';
 
 
 export default function ProfilePage() {
@@ -198,6 +199,7 @@ export default function ProfilePage() {
         comments: [],
         shares: 0,
         createdAt: 'Just now',
+        reactions: [],
       };
       mockPosts.unshift(newPost);
     }
@@ -213,6 +215,7 @@ export default function ProfilePage() {
         comments: [],
         shares: 0,
         createdAt: 'Just now',
+        reactions: [],
       };
       mockPosts.unshift(newPost);
     }
@@ -268,7 +271,7 @@ export default function ProfilePage() {
                 <div className="mt-16 w-full text-center">
                     <h1 className="font-headline text-2xl font-bold md:text-3xl inline-flex items-center">
                       {user.name}
-                      {user.isVerified && <VerifiedBadge />}
+                      <VerifiedBadge user={user} />
                     </h1>
                     {user.pronouns && (
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
@@ -303,7 +306,7 @@ export default function ProfilePage() {
                           Dashboard
                         </Button>
                       </Link>
-                      {!user.isVerified && (
+                      {!isUserVerified(user) && (
                         <GetVerifiedDialog>
                            <Button size="lg" variant="secondary" className="flex-1 bg-purple-100 text-purple-700 hover:bg-purple-200">
                               <Check className="mr-2 h-4 w-4" /> Get Verified
