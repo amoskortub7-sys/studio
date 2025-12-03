@@ -1,13 +1,14 @@
+
 'use client';
 
 import { Stories } from '@/components/stories';
-import { CreatePostForm } from '@/components/create-post-form';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
 import { mockPosts, mockUsers } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
+import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState(mockPosts);
@@ -32,10 +33,12 @@ export default function HomePage() {
       <div className="flex flex-col gap-4">
         <Stories />
         <div className="flex flex-col">
-           {posts.map((post, index) => (
+           <PostCard post={posts[0]} onBoostPost={() => handleBoostPost(posts[0].id)} />
+           <FollowSuggestionsCard />
+           {posts.slice(1).map((post, index) => (
             <React.Fragment key={post.id}>
               <PostCard post={post} onBoostPost={() => handleBoostPost(post.id)} />
-              {(index + 1) % adFrequency === 0 && <AdPostCard />}
+              {(index + 2) % adFrequency === 0 && <AdPostCard />}
             </React.Fragment>
           ))}
         </div>
