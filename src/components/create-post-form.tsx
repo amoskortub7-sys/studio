@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -30,7 +31,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import type { Poll, User } from '@/lib/data';
+import type { Poll, User, Post } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { mockUsers } from '@/lib/data';
+import { mockUsers, mockPosts } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -162,6 +163,26 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       });
       return;
     }
+    
+    // Construct the new post object
+    const newPost: Post = {
+        id: `post-${Date.now()}`,
+        author: user,
+        coAuthors: taggedUsers.length > 0 ? taggedUsers : undefined,
+        content: content,
+        images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post'})),
+        poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
+        background: hasBackground ? background : undefined,
+        unlockPrice: unlockPrice || undefined,
+        likedBy: [],
+        comments: [],
+        shares: 0,
+        createdAt: 'Just now',
+    };
+
+    // Add the new post to the mock data
+    mockPosts.unshift(newPost);
+
 
     let title = 'Post created!';
     let description = `Your post is now live for: ${audience.label}`;
@@ -319,11 +340,22 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             </div>
         </div>
         <CardFooter className="p-0 flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2 w-full">
+              <SchedulePostButton setScheduledAt={setScheduledAt}>
+                <Button size="lg" type="button" variant="secondary" className="w-full">
+                  <CalendarClock className="h-5 w-5 mr-2" /> Schedule
+                </Button>
+              </SchedulePostButton>
+              {isEligibleForLock && (
+                <LockPostButton onSetPrice={setUnlockPrice}>
+                    <Button size="lg" type="button" variant="secondary" className="w-full">
+                      <Lock className="h-5 w-5 mr-2"/> Lock
+                    </Button>
+                </LockPostButton>
+              )}
+            </div>
             <Button size="lg" type="submit" disabled={disablePostButton} className="w-full">
             {postButtonText}
-            </Button>
-            <Button size="lg" type="button" variant="secondary" className="w-full" onClick={handleSaveDraft}>
-                Save as Draft
             </Button>
         </CardFooter>
       </div>
