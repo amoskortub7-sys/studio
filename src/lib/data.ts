@@ -770,6 +770,28 @@ export let mockPosts: Post[] = [
     shares: 20,
     createdAt: '5d ago',
     postType: 'standard',
+  },
+    {
+    id: 'post-avatar-change',
+    postType: 'profile_update',
+    author: mockUsers[0],
+    content: `${mockUsers[0].name} updated their profile picture.`,
+    images: [mockUsers[0].avatar],
+    reactions: [],
+    comments: [],
+    shares: 0,
+    createdAt: 'Just now',
+  },
+  {
+    id: 'post-cover-change',
+    postType: 'cover_update',
+    author: mockUsers[0],
+    content: `${mockUsers[0].name} updated their cover photo.`,
+    images: [mockUsers[0].coverPhoto],
+    reactions: [],
+    comments: [],
+    shares: 0,
+    createdAt: 'Just now',
   }
 ];
 
