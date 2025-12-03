@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,12 +27,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { Textarea } from '@/components/ui/textarea';
-
+import {useTranslations} from 'next-intl';
+import { allCountries, allLanguages } from '@/lib/countries-languages';
 
 export default function SettingsPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
   const { toast } = useToast();
+  const t = useTranslations('SettingsPage');
   
   const [notificationSwitches, setNotificationSwitches] = React.useState({
     push: true,
@@ -106,167 +108,167 @@ export default function SettingsPage() {
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft />
         </Button>
-        <h1 className="text-xl font-bold">Settings</h1>
+        <h1 className="text-xl font-bold">{t('title')}</h1>
       </header>
       <main className="container mx-auto max-w-2xl py-6">
         <Accordion type="multiple" defaultValue={['account', 'security']} className="w-full">
-            <SettingsAccordionItem value="account" title="Account" icon={User}>
+            <SettingsAccordionItem value="account" title={t('account')} icon={User}>
                 <EditProfileWrapper user={currentUser} onProfileUpdate={handleProfileUpdate}>
-                  <SettingsLink>Edit Profile</SettingsLink>
+                  <SettingsLink>{t('editProfile')}</SettingsLink>
                 </EditProfileWrapper>
                 <ChangeUsernameDialog username={currentUser.username} onUsernameUpdate={handleUsernameUpdate}>
-                    <SettingsLink>Change Username</SettingsLink>
+                    <SettingsLink>{t('changeUsername')}</SettingsLink>
                 </ChangeUsernameDialog>
                 <ManageSubscriptionsDialog user={currentUser} onUserUpdate={setCurrentUser}>
-                  <SettingsLink>Manage Subscriptions</SettingsLink>
+                  <SettingsLink>{t('manageSubscriptions')}</SettingsLink>
                 </ManageSubscriptionsDialog>
                  <LanguageRegionDialog settings={appSettings} onSettingsUpdate={setAppSettings}>
-                    <SettingsLink>Language &amp; Region</SettingsLink>
+                    <SettingsLink>{t('languageAndRegion')}</SettingsLink>
                  </LanguageRegionDialog>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="wallet" title="Wallet &amp; Payments" icon={Wallet}>
+            <SettingsAccordionItem value="wallet" title={t('wallet')} icon={Wallet}>
                 <div className="p-4 space-y-2">
                     <div className="flex justify-between items-center">
-                        <span className="font-semibold">Gold Balance</span>
+                        <span className="font-semibold">{t('goldBalance')}</span>
                         <span className="font-bold text-lg flex items-center gap-1">🪙 {formatNumber(currentUser.gold)}</span>
                     </div>
                      <div className="flex justify-between items-center">
-                        <span className="font-semibold">Diamond Balance</span>
+                        <span className="font-semibold">{t('diamondBalance')}</span>
                         <span className="font-bold text-lg flex items-center gap-1">💎 {formatNumber(currentUser.diamonds)}</span>
                     </div>
                 </div>
                 <TransactionHistoryDialog>
-                  <SettingsLink>Transaction History</SettingsLink>
+                  <SettingsLink>{t('transactionHistory')}</SettingsLink>
                 </TransactionHistoryDialog>
                 <ManagePaymentMethodsDialog>
-                  <SettingsLink>Manage Payment Methods</SettingsLink>
+                  <SettingsLink>{t('managePayments')}</SettingsLink>
                 </ManagePaymentMethodsDialog>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="security" title="Security &amp; Login" icon={Shield}>
+            <SettingsAccordionItem value="security" title={t('security')} icon={Shield}>
                 <ChangePasswordDialog>
-                  <SettingsLink>Change Password</SettingsLink>
+                  <SettingsLink>{t('changePassword')}</SettingsLink>
                 </ChangePasswordDialog>
                  <TwoFactorAuthDialog 
                     isEnabled={securitySettings.twoFactorEnabled} 
                     onToggle={(enabled) => setSecuritySettings(prev => ({ ...prev, twoFactorEnabled: enabled }))}
                  />
                 <LoginActivityDialog>
-                    <SettingsLink>Login Activity</SettingsLink>
+                    <SettingsLink>{t('loginActivity')}</SettingsLink>
                 </LoginActivityDialog>
             </SettingsAccordionItem>
             
-            <SettingsAccordionItem value="notifications" title="Notifications" icon={Bell}>
+            <SettingsAccordionItem value="notifications" title={t('notifications')} icon={Bell}>
                 <SettingsSwitch 
-                    label="Push Notifications" 
+                    label={t('push')} 
                     checked={notificationSwitches.push} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'push', checked)}
                 />
                 <SettingsSwitch 
-                    label="Likes" 
+                    label={t('likes')}
                     checked={notificationSwitches.likes} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'likes', checked)} 
                     className="ml-8" 
                 />
                 <SettingsSwitch 
-                    label="Comments" 
+                    label={t('comments')}
                     checked={notificationSwitches.comments} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'comments', checked)} 
                     className="ml-8" 
                 />
                 <SettingsSwitch 
-                    label="New Followers" 
+                    label={t('newFollowers')}
                     checked={notificationSwitches.newFollowers} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'newFollowers', checked)} 
                     className="ml-8" 
                 />
                 <Separator className="my-2" />
                 <SettingsSwitch 
-                    label="Email Notifications" 
+                    label={t('email')}
                     checked={notificationSwitches.email} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'email', checked)} 
                 />
                 <SettingsSwitch 
-                    label="Weekly Summary" 
+                    label={t('weeklySummary')}
                     checked={notificationSwitches.weeklySummary} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'weeklySummary', checked)} 
                     className="ml-8" 
                 />
                 <SettingsSwitch 
-                    label="Security Alerts" 
+                    label={t('securityAlerts')}
                     checked={notificationSwitches.securityAlerts} 
                     onCheckedChange={(checked) => handleSwitchChange('notifications', 'securityAlerts', checked)} 
                     className="ml-8" 
                 />
             </SettingsAccordionItem>
 
-             <SettingsAccordionItem value="privacy" title="Privacy &amp; Safety" icon={Lock}>
+             <SettingsAccordionItem value="privacy" title={t('privacy')} icon={Lock}>
                 <SettingsSwitch 
-                  label="Private Account" 
+                  label={t('privateAccount')}
                   checked={privacySettings.privateAccount}
                   onCheckedChange={(checked) => handleSwitchChange('privacy', 'privateAccount', checked)}
                 />
                 <PrivacyControlDialog
-                    title="Who can comment on your posts"
+                    title={t('whoCanComment')}
                     currentValue={privacySettings.commentPrivacy as PrivacySetting}
                     onSave={(value) => setPrivacySettings(prev => ({...prev, commentPrivacy: value}))}
                 >
-                    <SettingsLink>Who can comment on your posts</SettingsLink>
+                    <SettingsLink>{t('whoCanComment')}</SettingsLink>
                 </PrivacyControlDialog>
                 <PrivacyControlDialog
-                    title="Who can tag you"
+                    title={t('whoCanTag')}
                     currentValue={privacySettings.tagPrivacy as PrivacySetting}
                     onSave={(value) => setPrivacySettings(prev => ({...prev, tagPrivacy: value}))}
                 >
-                    <SettingsLink>Who can tag you</SettingsLink>
+                    <SettingsLink>{t('whoCanTag')}</SettingsLink>
                 </PrivacyControlDialog>
                 <BlockedAccountsDialog>
-                    <SettingsLink>Blocked Accounts</SettingsLink>
+                    <SettingsLink>{t('blockedAccounts')}</SettingsLink>
                 </BlockedAccountsDialog>
             </SettingsAccordionItem>
             
-             <SettingsAccordionItem value="display" title="Display" icon={Eye}>
+             <SettingsAccordionItem value="display" title={t('display')} icon={Eye}>
                 <ThemeSelectorDialog>
-                  <SettingsLink>Theme</SettingsLink>
+                  <SettingsLink>{t('theme')}</SettingsLink>
                 </ThemeSelectorDialog>
             </SettingsAccordionItem>
 
-            <SettingsAccordionItem value="data" title="Content &amp; Data Management" icon={Download}>
+            <SettingsAccordionItem value="data" title={t('data')} icon={Download}>
                  <DataManagementDialog
-                    title="Download Your Data"
+                    title={t('downloadData')}
                     description="We'll send a copy of your photos, posts, and account information to your registered email address. This process may take a few hours."
                     actionText="Request My Data"
                     onConfirm={() => handleAction('Download Request Sent', 'You will receive an email with your data soon.')}
                  >
-                    <SettingsLink>Download Your Data</SettingsLink>
+                    <SettingsLink>{t('downloadData')}</SettingsLink>
                  </DataManagementDialog>
                  <DataManagementDialog
-                    title="Clear Cache"
+                    title={t('clearCache')}
                     description="This will clear locally stored data from your device. This may log you out and reset some of your preferences. This action cannot be undone."
                     actionText="Clear Cache Now"
                     onConfirm={() => handleAction('Cache Cleared', 'The local application cache has been cleared.')}
                     isDestructive
                  >
-                    <SettingsLink>Clear Cache</SettingsLink>
+                    <SettingsLink>{t('clearCache')}</SettingsLink>
                  </DataManagementDialog>
             </SettingsAccordionItem>
             
-            <SettingsAccordionItem value="help" title="Help &amp; Support" icon={HelpCircle}>
+            <SettingsAccordionItem value="help" title={t('help')} icon={HelpCircle}>
                  <Link href="/help">
-                   <SettingsLink>Help Center</SettingsLink>
+                   <SettingsLink>{t('helpCenter')}</SettingsLink>
                  </Link>
                  <ContactSupportDialog>
-                    <SettingsLink>Contact Support</SettingsLink>
+                    <SettingsLink>{t('contactSupport')}</SettingsLink>
                  </ContactSupportDialog>
             </SettingsAccordionItem>
 
-             <SettingsAccordionItem value="about" title="About" icon={Info}>
-                 <Link href="/privacy-policy"><SettingsLink>Privacy Policy</SettingsLink></Link>
-                 <Link href="/terms-of-service"><SettingsLink>Terms of Service</SettingsLink></Link>
-                 <Link href="/community-guidelines"><SettingsLink>Community Guidelines</SettingsLink></Link>
+             <SettingsAccordionItem value="about" title={t('about')} icon={Info}>
+                 <Link href="/privacy-policy"><SettingsLink>{t('privacyPolicy')}</SettingsLink></Link>
+                 <Link href="/terms-of-service"><SettingsLink>{t('termsOfService')}</SettingsLink></Link>
+                 <Link href="/community-guidelines"><SettingsLink>{t('communityGuidelines')}</SettingsLink></Link>
                  <div className="p-2">
-                    <Button variant="destructive" className="w-full" onClick={handleLogout}><LogOut className="mr-2 h-4 w-4"/>Log Out</Button>
+                    <Button variant="destructive" className="w-full" onClick={handleLogout}><LogOut className="mr-2 h-4 w-4"/>{t('logout')}</Button>
                  </div>
             </SettingsAccordionItem>
 
@@ -623,11 +625,18 @@ function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settin
     const { toast } = useToast();
     const [currentSettings, setCurrentSettings] = React.useState(settings);
     const [isOpen, setIsOpen] = React.useState(false);
+    const router = useRouter();
+    const pathname = usePathname();
+    const t = useTranslations('LanguageRegionDialog');
+
 
     const handleSave = () => {
         onSettingsUpdate(currentSettings);
-        toast({ title: 'Settings Updated!', description: 'Your language and region have been saved.' });
+        toast({ title: t('success'), description: t('successDescription') });
         setIsOpen(false);
+        // Redirect to the new locale
+        const newPathname = pathname.replace(/^\/[a-z]{2}/, `/${currentSettings.language}`);
+        router.push(newPathname);
     }
     
     return (
@@ -635,11 +644,11 @@ function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settin
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Language &amp; Region</DialogTitle>
+                    <DialogTitle>{t('title')}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                        <Label htmlFor="language">Language</Label>
+                        <Label htmlFor="language">{t('language')}</Label>
                         <Select
                             value={currentSettings.language}
                             onValueChange={(value) => setCurrentSettings(prev => ({ ...prev, language: value }))}
@@ -648,14 +657,14 @@ function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settin
                                 <SelectValue placeholder="Select language" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="en">English</SelectItem>
-                                <SelectItem value="es">Español</SelectItem>
-                                <SelectItem value="fr">Français</SelectItem>
+                                {allLanguages.map(lang => (
+                                    <SelectItem key={lang.code} value={lang.code}>{lang.name}</SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="region">Region</Label>
+                        <Label htmlFor="region">{t('region')}</Label>
                         <Select
                             value={currentSettings.region}
                             onValueChange={(value) => setCurrentSettings(prev => ({ ...prev, region: value }))}
@@ -664,17 +673,18 @@ function LanguageRegionDialog({ settings, onSettingsUpdate, children }: { settin
                                 <SelectValue placeholder="Select region" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="us">United States</SelectItem>
-                                <SelectItem value="gb">United Kingdom</SelectItem>
-                                <SelectItem value="ca">Canada</SelectItem>
-                                <SelectItem value="au">Australia</SelectItem>
+                              <ScrollArea className="h-72">
+                                {allCountries.map(country => (
+                                    <SelectItem key={country.code} value={country.code.toLowerCase()}>{country.name}</SelectItem>
+                                ))}
+                              </ScrollArea>
                             </SelectContent>
                         </Select>
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
-                    <Button onClick={handleSave}>Save</Button>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>{t('cancel')}</Button>
+                    <Button onClick={handleSave}>{t('save')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
