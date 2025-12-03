@@ -245,11 +245,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 )}
                 style={{ backgroundImage: background.startsWith('https') ? `url(${background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
             >
-                {hasBackground && <div className="absolute inset-0 bg-black/20" />}
+                {hasBackground && <div className="absolute inset-0 bg-black/20 pointer-events-none" />}
                 <Textarea
                   placeholder="What's on your mind?"
                   className={cn(
-                      "flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px] resize-none",
+                      "relative flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px] resize-none",
                       hasBackground && "text-white placeholder:text-gray-200 text-center text-2xl font-bold"
                   )}
                   value={content}
@@ -759,3 +759,4 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
   )
 }
 
+    
