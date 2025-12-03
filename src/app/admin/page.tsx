@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -29,6 +30,7 @@ import {
   ShieldCheck,
   UserCog,
   Trash2,
+  Megaphone,
 } from 'lucide-react';
 import {
   LineChart,
@@ -1067,10 +1069,17 @@ function ContentModerationCard() {
                 <CardDescription>Review posts automatically flagged by AI for potential community guideline violations.</CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={scanPosts} disabled={isLoading} className="mb-4">
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldAlert className="mr-2 h-4 w-4"/>}
-                    {isLoading ? 'Scanning...' : 'Scan All Posts'}
-                </Button>
+                <div className="flex flex-wrap gap-2 mb-4">
+                    <Button onClick={scanPosts} disabled={isLoading}>
+                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldAlert className="mr-2 h-4 w-4"/>}
+                        {isLoading ? 'Scanning...' : 'Scan All Posts'}
+                    </Button>
+                     <CreateSponsoredPostDialog>
+                        <Button variant="secondary">
+                            <Megaphone className="mr-2 h-4 w-4" /> Create Sponsored Post
+                        </Button>
+                    </CreateSponsoredPostDialog>
+                </div>
                 
                  {isLoading ? (
                     <div className="text-center p-8"><Loader2 className="h-8 w-8 animate-spin mx-auto"/></div>
@@ -1098,6 +1107,80 @@ function ContentModerationCard() {
             </CardContent>
         </Card>
     )
+}
+
+function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [content, setContent] = React.useState('');
+    const [authorId, setAuthorId] = React.useState<string>(initialMockUsers[0].id);
+
+    const handlePublish = () => {
+        const author = initialMockUsers.find(u => u.id === authorId);
+        if (!author) return;
+
+        const newPost: Post = {
+            id: `post-sponsored-${Date.now()}`,
+            author,
+            content,
+            isSponsored: true,
+            createdAt: 'Just now',
+            likedBy: [],
+            comments: [],
+            shares: 0,
+        };
+        mockPosts.unshift(newPost);
+        toast({ title: 'Sponsored post published successfully!' });
+        setContent('');
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create Sponsored Post</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="author">Author</Label>
+                         <Select onValueChange={setAuthorId} defaultValue={authorId}>
+                            <SelectTrigger id="author">
+                                <SelectValue placeholder="Select an author" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {initialMockUsers.map(user => (
+                                    <SelectItem key={user.id} value={user.id}>
+                                        <div className="flex items-center gap-2">
+                                            <UserAvatar user={user} className="h-6 w-6"/>
+                                            {user.name} (@{user.username})
+                                        </div>
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="content">Content</Label>
+                        <Textarea 
+                            id="content" 
+                            value={content} 
+                            onChange={(e) => setContent(e.target.value)} 
+                            placeholder="Write the content for the sponsored post..."
+                            rows={6}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                     <DialogClose asChild>
+                        <Button onClick={handlePublish} disabled={!content || !authorId}>Publish Post</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 function AdminRoleManager({ title, description, role, users, setUsers, superAdminId }: { title: string, description: string, role: 'financial' | 'moderator', users: User[], setUsers: React.Dispatch<React.SetStateAction<User[]>>, superAdminId: string }) {

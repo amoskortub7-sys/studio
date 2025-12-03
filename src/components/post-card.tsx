@@ -1,10 +1,11 @@
 
+
 'use client';
 
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -291,6 +292,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   <p>{post.createdAt}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
                   {post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
+                  {post.isSponsored && <span className="text-purple-600 font-bold flex items-center gap-1"><Megaphone className="h-3 w-3"/>Sponsored</span>}
                 </div>
               </div>
               <DropdownMenu>
