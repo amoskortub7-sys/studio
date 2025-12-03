@@ -25,6 +25,7 @@ import {
   Edit,
   LifeBuoy,
   Send,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   LineChart,
@@ -46,8 +47,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets } from '@/lib/data';
-import type { User, Transaction, Badge as BadgeType, Post } from '@/lib/data';
+import { mockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
+import type { User, Transaction, Badge as BadgeType } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
 import { UserAvatar } from '@/components/user-avatar';
@@ -70,17 +71,23 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
-import { Alert } from '@/components/ui/alert';
+import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/lib/payment-details';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 
 const conversionRates = {
   diamondToUsd: 0.50,
   goldToUsd: 0.01,
 };
+
+// SIMULATE LOGGED-IN ADMIN
+// Change this to 'user-2' for financial, 'user-3' for moderator, or any other for super admin
+const LOGGED_IN_ADMIN_ID = 'user-1';
 
 // Mock data specific to the admin dashboard
 const getKpiData = (days: number) => {
@@ -152,6 +159,9 @@ export default function AdminDashboardPage() {
         from: subDays(new Date(), 29),
         to: new Date(),
     });
+    
+    const loggedInAdmin = mockUsers.find(u => u.id === LOGGED_IN_ADMIN_ID);
+    const adminRole = loggedInAdmin?.adminRole;
 
     const days = dateRange?.from && dateRange?.to 
             ? Math.max(differenceInDays(dateRange.to, dateRange.from) + 1, 1)
@@ -171,45 +181,87 @@ export default function AdminDashboardPage() {
         
         return goldValue + diamondValue;
     }, []);
+    
+    const tabs = [
+        { value: 'overview', label: 'Overview', role: undefined },
+        { value: 'monetization', label: 'Monetization', role: 'financial' },
+        { value: 'moderation', label: 'Moderation', role: 'moderator' },
+        { value: 'users', label: 'Users', role: undefined },
+        { value: 'support', label: 'Support', role: undefined },
+    ];
+    
+    const visibleTabs = adminRole 
+        ? tabs.filter(tab => tab.role === adminRole || !tab.role) 
+        : tabs;
+    
+    // Default to the first visible tab
+    const defaultTab = visibleTabs[0].value;
+
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="bg-background border-b p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-2xl font-bold">Platform Analyst Dashboard</h1>
-        <DateRangePicker date={dateRange} onDateChange={setDateRange} />
+        {(!adminRole || adminRole === undefined) && <DateRangePicker date={dateRange} onDateChange={setDateRange} />}
       </header>
       <main className="p-4 sm:p-6 space-y-6">
-        <Tabs defaultValue="overview">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="monetization">Monetization</TabsTrigger>
-            <TabsTrigger value="users">Users</TabsTrigger>
-            <TabsTrigger value="support">Support</TabsTrigger>
-          </TabsList>
-          <TabsContent value="overview" className="mt-6 space-y-6">
-            <KpiGrid data={kpiData} periodLabel={periodLabel} platformLiability={platformLiability} />
-            <UserGrowthChart data={userGrowthData}/>
-          </TabsContent>
-          <TabsContent value="monetization" className="mt-6 space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-                <KpiCard title="Total Revenue" value={`$${formatNumber(kpiData.totalRevenue.value)}`} change={kpiData.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
-                <KpiCard title="New Subscribers" value={formatNumber(kpiData.newSubscriptions.value)} change={kpiData.newSubscriptions.change} icon={UserPlus} periodLabel={periodLabel}/>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <PendingPurchasesCard />
-              <PendingPayoutsCard />
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <TransactionHistoryCard dateRange={dateRange}/>
-              <PaymentDetailsCard />
-            </div>
-          </TabsContent>
-          <TabsContent value="users" className="mt-6 space-y-6">
-            <UserManagementCard />
-          </TabsContent>
-          <TabsContent value="support" className="mt-6 space-y-6">
-            <SupportTicketsCard />
-          </TabsContent>
+        <Tabs defaultValue={defaultTab}>
+            <ScrollArea className="w-full whitespace-nowrap">
+                <TabsList className="inline-flex">
+                    {visibleTabs.map(tab => (
+                        (!adminRole || adminRole === tab.role || !tab.role) && (
+                            <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+                        )
+                    ))}
+                </TabsList>
+                <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+          
+            {(!adminRole || adminRole === undefined) && (
+                <TabsContent value="overview" className="mt-6 space-y-6">
+                    <KpiGrid data={kpiData} periodLabel={periodLabel} platformLiability={platformLiability} />
+                    <UserGrowthChart data={userGrowthData}/>
+                </TabsContent>
+            )}
+
+            {(!adminRole || adminRole === 'financial') && (
+                <TabsContent value="monetization" className="mt-6 space-y-6">
+                    {(!adminRole) && (
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <KpiCard title="Total Revenue" value={`$${formatNumber(kpiData.totalRevenue.value)}`} change={kpiData.totalRevenue.change} icon={Banknote} periodLabel={periodLabel}/>
+                            <KpiCard title="New Subscribers" value={formatNumber(kpiData.newSubscriptions.value)} change={kpiData.newSubscriptions.change} icon={UserPlus} periodLabel={periodLabel}/>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <PendingPurchasesCard />
+                      <PendingPayoutsCard />
+                    </div>
+                     {(!adminRole) && (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                          <TransactionHistoryCard dateRange={dateRange}/>
+                          <PaymentDetailsCard />
+                        </div>
+                     )}
+                </TabsContent>
+            )}
+
+            {(!adminRole || adminRole === 'moderator') && (
+                 <TabsContent value="moderation" className="mt-6 space-y-6">
+                    <ContentModerationCard />
+                </TabsContent>
+            )}
+            
+            {(!adminRole || adminRole === undefined) && (
+                <TabsContent value="users" className="mt-6 space-y-6">
+                    <UserManagementCard />
+                </TabsContent>
+            )}
+            
+             {(!adminRole || adminRole === undefined) && (
+                <TabsContent value="support" className="mt-6 space-y-6">
+                    <SupportTicketsCard />
+                </TabsContent>
+             )}
         </Tabs>
       </main>
     </div>
@@ -521,6 +573,7 @@ function TransactionHistoryCard({ dateRange }: { dateRange?: DateRange }) {
 function UserManagementCard() {
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
+    const totalUsers = mockUsers.length;
 
     const handleAction = (user: User, action: 'suspend' | 'ban') => {
         toast({
@@ -539,7 +592,7 @@ function UserManagementCard() {
         <Card>
             <CardHeader>
                 <CardTitle>User Management</CardTitle>
-                <CardDescription>Search, view, and manage all users on the platform.</CardDescription>
+                <CardDescription>Search, view, and manage all {formatNumber(totalUsers)} users on the platform.</CardDescription>
             </CardHeader>
             <CardContent>
                  <div className="relative mb-4">
@@ -940,4 +993,76 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
       </CardContent>
     </Card>
   )
+}
+
+
+function ContentModerationCard() {
+    const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: ModeratePostOutput })[]>([]);
+    const [isLoading, setIsLoading] = React.useState(false);
+    
+    const scanPosts = async () => {
+        setIsLoading(true);
+        const results: (Post & { moderationResult: ModeratePostOutput })[] = [];
+        for (const post of mockPosts) {
+            if (!post.content) continue;
+            try {
+                const result = await moderatePost({ postContent: post.content });
+                if (result.isFlagged) {
+                    results.push({ ...post, moderationResult: result });
+                }
+            } catch (error) {
+                console.error(`Failed to moderate post ${post.id}`, error);
+            }
+        }
+        setFlaggedPosts(results);
+        setIsLoading(false);
+    };
+
+    const handleAction = (postId: string, action: 'ignore' | 'remove') => {
+        setFlaggedPosts(prev => prev.filter(p => p.id !== postId));
+        const post = flaggedPosts.find(p => p.id === postId);
+        useToast().toast({
+            title: `Post ${action === 'ignore' ? 'Ignored' : 'Removed'}`,
+            description: `Post by @${post?.author.username} has been processed.`,
+        });
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>AI Content Moderation</CardTitle>
+                <CardDescription>Review posts automatically flagged by AI for potential community guideline violations.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button onClick={scanPosts} disabled={isLoading} className="mb-4">
+                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldAlert className="mr-2 h-4 w-4"/>}
+                    {isLoading ? 'Scanning...' : 'Scan All Posts'}
+                </Button>
+                
+                 {isLoading ? (
+                    <div className="text-center p-8"><Loader2 className="h-8 w-8 animate-spin mx-auto"/></div>
+                ) : flaggedPosts.length > 0 ? (
+                    <div className="space-y-4">
+                        {flaggedPosts.map(post => (
+                             <Card key={post.id} className="bg-secondary">
+                                <CardHeader>
+                                    <AlertTitle className="flex items-center gap-2 text-destructive"><AlertTriangle/> Potential Violation: {post.moderationResult.reason}</AlertTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="text-xs text-muted-foreground">Post by @{post.author.username}</p>
+                                    <p className="italic border-l-4 pl-3 mt-2">"{post.content}"</p>
+                                </CardContent>
+                                <CardContent className="flex justify-end gap-2">
+                                     <Button variant="ghost" size="sm" onClick={() => handleAction(post.id, 'ignore')}>Ignore</Button>
+                                     <Button variant="destructive" size="sm" onClick={() => handleAction(post.id, 'remove')}>Remove Post</Button>
+                                </CardContent>
+                             </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-center text-muted-foreground py-8">No flagged posts to review. Run a scan to check for violations.</p>
+                )}
+            </CardContent>
+        </Card>
+    )
 }

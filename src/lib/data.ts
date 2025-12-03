@@ -14,6 +14,7 @@ export type User = {
   coverPhoto: ImagePlaceholder;
   bio: string;
   role: 'user' | 'artist';
+  adminRole?: 'financial' | 'moderator';
   isVerified?: boolean;
   lastVerified?: Date;
   isOnline?: boolean;
@@ -362,6 +363,7 @@ export let mockUsers: User[] = [
     id: 'user-2',
     name: 'Jane Smith',
     username: 'janesmith',
+    adminRole: 'financial',
     avatar: getImage('profile2'),
     coverPhoto: getImage('cover2'),
     bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
@@ -386,6 +388,7 @@ export let mockUsers: User[] = [
     id: 'user-3',
     name: 'Chris Lee',
     username: 'chrislee',
+    adminRole: 'moderator',
     avatar: getImage('profile3'),
     coverPhoto: getImage('cover3'),
     bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
@@ -626,7 +629,7 @@ export let mockPosts: Post[] = [
     {
     id: 'post-intro',
     author: mockUsers[4],
-    content: 'Create beautiful text posts with colorful backgrounds!',
+    content: 'This is a potentially harmful post with bullying language. I hate this product, it is the worst thing ever made.',
     background: 'bg-gradient-to-br from-purple-400 to-pink-600',
     likedBy: [mockUsers[0], mockUsers[1], mockUsers[2]],
     comments: [],
@@ -877,7 +880,7 @@ export const mockBadges: Badge[] = [
     { id: 'b6', title: 'Engager', description: 'Receive 1,000 comments', icon: MessageCircle, progress: 78 },
     { id: 'b7', title: 'Power Poster', description: 'Post content every day for 30 days', icon: Calendar, progress: 25 },
     { id: 'b8', title: 'Reel Rookie', description: 'Post 10 reels', icon: VideoIcon, progress: 100 },
-    { id: 'b9', title: 'Reel Pro', description: 'Get 1,000,000 total reel views', icon: Video, progress: 55 },
+    { id: 'b9', 'title': 'Reel Pro', 'description': 'Get 1,000,000 total reel views', 'icon': Video, 'progress': 55},
     { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
 ];
 
