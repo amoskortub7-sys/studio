@@ -24,9 +24,9 @@ export default function FriendsPage() {
   const { toast } = useToast();
   const currentUser = mockUsers[0];
 
-  const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions);
-  const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
-  const [friends, setFriends] = React.useState<User[]>(mockFriends);
+  const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions.filter(u => u.id !== currentUser.id));
+  const [followers, setFollowers] = React.useState<User[]>(mockFollowers.filter(u => u.id !== currentUser.id));
+  const [friends, setFriends] = React.useState<User[]>(mockFriends.filter(u => u.id !== currentUser.id));
 
   const handleFollow = (userToFollow: User) => {
     // Move from suggestions to friends (simulating following)
@@ -72,6 +72,7 @@ export default function FriendsPage() {
             title="Suggestions"
             description="People you might know."
             friendsList={friends}
+            currentUser={currentUser}
           />
         </TabsContent>
         <TabsContent value="followers" className="mt-6">
@@ -82,6 +83,7 @@ export default function FriendsPage() {
             title="Followers"
             description="Users who are following you."
             friendsList={friends}
+            currentUser={currentUser}
           />
         </TabsContent>
         <TabsContent value="friends" className="mt-6">
@@ -92,6 +94,7 @@ export default function FriendsPage() {
             title="Friends"
             description="People you follow."
             friendsList={friends}
+            currentUser={currentUser}
           />
         </TabsContent>
       </Tabs>
@@ -106,9 +109,10 @@ interface UserListCardProps {
   title: string;
   description: string;
   friendsList: User[];
+  currentUser: User;
 }
 
-function UserListCard({ users, actionType, onAction, title, description, friendsList }: UserListCardProps) {
+function UserListCard({ users, actionType, onAction, title, description, friendsList, currentUser }: UserListCardProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const router = useRouter();
 
@@ -126,6 +130,8 @@ function UserListCard({ users, actionType, onAction, title, description, friends
   };
 
   const getButton = (type: UserListCardProps['actionType'], user: User) => {
+    if (user.id === currentUser.id) return null;
+
     if (type === 'unfollow') {
       return (
         <div className="flex items-center gap-2">

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockFollowers, mockSuggestions, mockFriends, type User } from '@/lib/data';
+import { mockFollowers, mockSuggestions, mockFriends, type User, mockUsers } from '@/lib/data';
 import Image from 'next/image';
 import { X, UserPlus, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -15,12 +15,13 @@ import Link from 'next/link';
 
 export function FollowSuggestionsCard() {
   const { toast } = useToast();
+  const currentUser = mockUsers[0];
 
   const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
   const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions);
 
-  const followBackSuggestions = followers.slice(0, 5); // Take top 5 followers to suggest
-  const newSuggestions = suggestions.slice(0, 5); // Take top 5 new suggestions
+  const followBackSuggestions = followers.filter(u => u.id !== currentUser.id).slice(0, 5); // Take top 5 followers to suggest
+  const newSuggestions = suggestions.filter(u => u.id !== currentUser.id).slice(0, 5); // Take top 5 new suggestions
 
   const allSuggestions = [
     ...followBackSuggestions.map(user => ({ user, type: 'follow_back' as const })),

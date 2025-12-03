@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction } from '@/lib/data';
+import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction, mockUsers } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -68,6 +68,7 @@ export function ReactionsDialog({ post, reactions, children }: { post: Post, rea
 function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
     const router = useRouter();
     const { toast } = useToast();
+    const currentUser = mockUsers[0];
     
     // Simulate relationship state management within the dialog
     const [friends, setFriends] = React.useState<User[]>(mockFriends);
@@ -97,6 +98,8 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
     };
     
     const getButtonAction = (user: User) => {
+        if (user.id === currentUser.id) return null;
+
         const isFriend = friends.some(f => f.id === user.id);
         const isFollower = followers.some(f => f.id === user.id);
 

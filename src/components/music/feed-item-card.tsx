@@ -12,6 +12,7 @@ import { PlaylistCard } from './playlist-card';
 import { AlbumCard } from './album-card';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '../verified-badge';
+import { mockUsers } from '@/lib/data';
 
 interface FeedItemCardProps {
     item: MusicFeedItem;
@@ -42,6 +43,7 @@ interface FeedItemHeaderProps {
 function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowToggle }: FeedItemHeaderProps) {
     const { toast } = useToast();
     const isFollowing = followedUsers.some(u => u.id === user.id);
+    const currentUser = mockUsers[0];
 
     const handleFollowClick = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -67,19 +69,21 @@ function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowTogg
                 </p>
                 <p className="text-xs text-muted-foreground">{timestamp}</p>
             </div>
-             <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={handleFollowClick}>
-                {isFollowing ? (
-                    <>
-                        <UserCheck className="mr-2 h-4 w-4" />
-                        Following
-                    </>
-                ) : (
-                    <>
-                        <UserPlus className="mr-2 h-4 w-4" />
-                        Follow
-                    </>
-                )}
-            </Button>
+            {user.id !== currentUser.id && (
+                <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={handleFollowClick}>
+                    {isFollowing ? (
+                        <>
+                            <UserCheck className="mr-2 h-4 w-4" />
+                            Following
+                        </>
+                    ) : (
+                        <>
+                            <UserPlus className="mr-2 h-4 w-4" />
+                            Follow
+                        </>
+                    )}
+                </Button>
+            )}
         </CardHeader>
     )
 }

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { User, mockFollowers, mockFriends, mockConversations } from '@/lib/data';
+import { User, mockFollowers, mockFriends, mockConversations, mockUsers } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 
@@ -41,6 +41,7 @@ export function UserListDialog({ title, users, children }: { title: string, user
 function UserList({ users }: { users: User[] }) {
     const router = useRouter();
     const { toast } = useToast();
+    const currentUser = mockUsers[0];
     
     // Simulate relationship state management within the dialog
     const [friends, setFriends] = React.useState<User[]>(mockFriends);
@@ -70,6 +71,8 @@ function UserList({ users }: { users: User[] }) {
     };
     
     const getButtonAction = (user: User) => {
+        if (user.id === currentUser.id) return null;
+
         const isFriend = friends.some(f => f.id === user.id);
         const isFollower = followers.some(f => f.id === user.id);
 
