@@ -261,7 +261,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             <div 
                 className={cn(
                     'relative w-full rounded-lg transition-all', 
-                    hasBackground ? 'aspect-square flex items-center justify-center p-6' : '',
+                    hasBackground ? 'flex items-center justify-center p-6 min-h-[250px]' : '',
                     background.startsWith('bg-gradient') ? background : 'bg-white'
                 )}
                 style={{ backgroundImage: background.startsWith('https') ? `url(${background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
@@ -354,7 +354,10 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 </LockPostButton>
               )}
             </div>
-            <Button type="submit" className="hidden">Submit</Button>
+            <div className="grid grid-cols-2 gap-2 w-full">
+              <Button type="button" size="lg" variant="secondary" onClick={handleSaveDraft}>Save Draft</Button>
+              <Button size="lg" type="submit" disabled={disablePostButton}>{postButtonText}</Button>
+            </div>
         </CardFooter>
       </div>
     </form>
