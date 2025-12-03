@@ -75,7 +75,7 @@ export default function CreatePostPage() {
     }
   }, [mediaUrls, router]);
 
-  const handlePost = async () => {
+  const handlePost = () => {
     if (mediaUrls.length === 0) return;
 
     const newPost: Post = {
@@ -85,7 +85,7 @@ export default function CreatePostPage() {
         video: mediaType === 'video' ? mediaUrl : undefined,
         images: mediaType === 'image' ? mediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
         linkPreview: linkPreview,
-        likedBy: [],
+        reactions: [],
         comments: [],
         shares: 0,
         createdAt: 'Just now',
@@ -452,3 +452,4 @@ function AddHashtagsDialog({ children, onHashtagSelect }: { children: React.Reac
     </Dialog>
   )
 }
+
