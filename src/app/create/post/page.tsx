@@ -19,10 +19,11 @@ import {
   MessageCircle,
   Save,
   X,
+  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { mockUsers, mockPosts, Post, LinkPreview as LinkPreviewType } from '@/lib/data';
+import { mockUsers, mockPosts, Post, LinkPreview as LinkPreviewType, mockTrendingItems } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,8 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { LinkPreviewCard } from '@/components/link-preview-card';
 import { getImage } from '@/lib/data';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { UserAvatar } from '@/components/user-avatar';
 
 
 const audienceOptions = [
@@ -53,6 +56,7 @@ export default function CreatePostPage() {
   const mediaType = searchParams.get('mediaType');
 
   // --- State for new features ---
+  const [content, setContent] = React.useState('');
   const [audience, setAudience] = React.useState(audienceOptions[0]);
   const [link, setLink] = React.useState('');
   const [linkPreview, setLinkPreview] = React.useState<LinkPreviewType | null>(null);
@@ -73,7 +77,7 @@ export default function CreatePostPage() {
     const newPost: Post = {
         id: `post-${Date.now()}`,
         author: mockUsers[0],
-        content: 'This is the description from the new post page!',
+        content: content,
         video: mediaType === 'video' ? mediaUrl : undefined,
         images: mediaType === 'image' ? [{ id: `img-${Date.now()}`, imageUrl: mediaUrl, description: 'new post', imageHint: 'new post' }] : undefined,
         linkPreview: linkPreview,
@@ -91,6 +95,10 @@ export default function CreatePostPage() {
     });
 
     router.push('/');
+  }
+  
+  const appendToContent = (text: string) => {
+    setContent(prev => prev ? `${prev} ${text}` : text);
   }
 
   if (!mediaUrl) {
@@ -132,10 +140,16 @@ export default function CreatePostPage() {
             <Textarea
               placeholder="Add description..."
               className="min-h-[120px] border-0 px-0 shadow-none focus-visible:ring-0"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
             />
              <div className="mt-4 flex gap-2">
-                <Button variant="secondary" size="sm"><Hash className="h-4 w-4 mr-1"/> Hashtags</Button>
-                <Button variant="secondary" size="sm"><AtSign className="h-4 w-4 mr-1"/> Mention</Button>
+                <AddHashtagsDialog onHashtagSelect={appendToContent}>
+                    <Button variant="secondary" size="sm"><Hash className="h-4 w-4 mr-1"/> Hashtags</Button>
+                </AddHashtagsDialog>
+                <MentionPeopleDialog onMention={appendToContent}>
+                    <Button variant="secondary" size="sm"><AtSign className="h-4 w-4 mr-1"/> Mention</Button>
+                </MentionPeopleDialog>
             </div>
           </div>
           <div className="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg">
@@ -159,7 +173,9 @@ export default function CreatePostPage() {
 
         <div className="mt-6 space-y-2">
             <AddLinkDialog setLinkPreview={setLinkPreview}>
-                <SettingsRow icon={LinkIcon} title="Add link" />
+                <button className="w-full">
+                  <SettingsRow icon={LinkIcon} title="Add link" />
+                </button>
             </AddLinkDialog>
             
             <DropdownMenu>
@@ -181,7 +197,9 @@ export default function CreatePostPage() {
             {isMobile ? (
                 <Sheet>
                     <SheetTrigger asChild>
-                         <SettingsRow icon={MoreHorizontal} title="More options" subtitle="Manage comments & saving" hasChevron />
+                         <button className="w-full">
+                           <SettingsRow icon={MoreHorizontal} title="More options" subtitle="Manage comments & saving" hasChevron />
+                         </button>
                     </SheetTrigger>
                     <SheetContent side="bottom" className="rounded-t-2xl">
                         <SheetHeader><SheetTitle>More Options</SheetTitle></SheetHeader>
@@ -191,7 +209,9 @@ export default function CreatePostPage() {
             ) : (
                  <Dialog>
                     <DialogTrigger asChild>
-                        <SettingsRow icon={MoreHorizontal} title="More options" subtitle="Manage comments & saving" hasChevron />
+                        <button className="w-full">
+                           <SettingsRow icon={MoreHorizontal} title="More options" subtitle="Manage comments & saving" hasChevron />
+                        </button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader><DialogTitle>More Options</DialogTitle></DialogHeader>
@@ -285,4 +305,79 @@ function AddLinkDialog({ children, setLinkPreview }: { children: React.ReactNode
             </DialogContent>
         </Dialog>
     )
+}
+
+function MentionPeopleDialog({ children, onMention }: { children: React.ReactNode; onMention: (text: string) => void; }) {
+  const [searchQuery, setSearchQuery] = React.useState('');
+  
+  const filteredUsers = mockUsers.filter(u => 
+    u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    u.username.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Mention People</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search people..." className="pl-9" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            </div>
+            <ScrollArea className="h-80">
+                <div className="flex flex-col gap-2 p-1">
+                    {filteredUsers.map(user => (
+                        <DialogClose key={user.id} asChild>
+                            <button className="flex items-center gap-3 p-2 rounded-md hover:bg-accent text-left w-full" onClick={() => onMention(`@${user.username}`)}>
+                                <UserAvatar user={user} />
+                                <div>
+                                    <p className="font-semibold">{user.name}</p>
+                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                </div>
+                            </button>
+                        </DialogClose>
+                    ))}
+                </div>
+            </ScrollArea>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AddHashtagsDialog({ children, onHashtagSelect }: { children: React.ReactNode; onHashtagSelect: (text: string) => void; }) {
+  const trendingHashtags = mockTrendingItems.filter(item => item.type === 'hashtag');
+
+  return (
+     <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add Hashtags</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+            <ScrollArea className="h-80">
+                <div className="flex flex-col gap-2 p-1">
+                    {trendingHashtags.map(item => (
+                        <DialogClose key={item.id} asChild>
+                            <button className="flex items-center gap-3 p-2 rounded-md hover:bg-accent text-left w-full" onClick={() => onHashtagSelect(item.title)}>
+                                <div className="p-2 bg-secondary rounded-md">
+                                    <Hash className="h-5 w-5 text-secondary-foreground" />
+                                </div>
+                                <div>
+                                    <p className="font-semibold">{item.title}</p>
+                                    <p className="text-sm text-muted-foreground">{item.postsCount.toLocaleString()} posts</p>
+                                </div>
+                            </button>
+                        </DialogClose>
+                    ))}
+                </div>
+            </ScrollArea>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 }
