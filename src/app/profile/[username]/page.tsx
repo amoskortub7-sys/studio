@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -32,6 +33,7 @@ import { UserListDialog } from '@/components/user-list-dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 
 
 export default function ProfilePage() {
@@ -301,6 +303,13 @@ export default function ProfilePage() {
                           Dashboard
                         </Button>
                       </Link>
+                      {!user.isVerified && (
+                        <GetVerifiedDialog>
+                           <Button size="lg" variant="secondary" className="flex-1 bg-purple-100 text-purple-700 hover:bg-purple-200">
+                              <Check className="mr-2 h-4 w-4" /> Get Verified
+                            </Button>
+                        </GetVerifiedDialog>
+                      )}
                     </>
                   ) : (
                     <>
@@ -678,5 +687,3 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
     </ScrollArea>
   )
 }
-
-    
