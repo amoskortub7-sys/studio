@@ -7,8 +7,6 @@ import { AppProviders } from '@/components/app-providers';
 import { Suspense } from 'react';
 import { PageTransitionIndicator } from '@/components/page-transition-indicator';
 import { ThemeProvider } from '@/components/theme-provider';
-import {NextIntlClientProvider} from 'next-intl';
-import {getMessages} from 'next-intl/server';
 
 export const metadata: Metadata = {
   title: 'VIMore',
@@ -16,17 +14,13 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
-  params: {locale}
 }: Readonly<{
   children: React.ReactNode;
-  params: {locale: string};
 }>) {
-  const messages = await getMessages();
-  
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -52,21 +46,19 @@ export default async function RootLayout({
         <Suspense>
           <PageTransitionIndicator />
         </Suspense>
-        <NextIntlClientProvider messages={messages}>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
-            <AppProviders>
-              <AppShell>
-                {children}
-              </AppShell>
-              <Toaster />
-            </AppProviders>
-          </ThemeProvider>
-        </NextIntlClientProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <AppProviders>
+            <AppShell>
+              {children}
+            </AppShell>
+            <Toaster />
+          </AppProviders>
+        </ThemeProvider>
       </body>
     </html>
   );
