@@ -9,7 +9,6 @@ import {
   BarChart3,
   Smile,
   CalendarClock,
-  FileText,
   X,
   Globe,
   Users2,
@@ -26,6 +25,7 @@ import {
   MapPin,
   UserPlus,
   Unlock,
+  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -238,8 +238,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full">
-      <div className={cn("flex items-start gap-4", isSheet && "p-4")}>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4">
+      <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
           <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
@@ -271,28 +271,27 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         </div>
       </div>
       
-      <div className={cn("relative flex-1 flex flex-col", isSheet ? 'px-4' : '')}>
-        <div 
-            className={cn(
-                'relative w-full rounded-lg transition-all', 
-                hasBackground ? 'aspect-square flex items-center justify-center p-6' : '',
-                background.startsWith('bg-gradient') ? background : 'bg-white'
-            )}
-            style={{ backgroundImage: background.startsWith('https') ? `url(${background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
-        >
-            {hasBackground && <div className="absolute inset-0 bg-black/20" />}
-            <Textarea
-              placeholder="What's on your mind?"
-              className={cn(
-                  "flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px] resize-none",
-                  hasBackground && "text-white placeholder:text-gray-200 text-center text-2xl font-bold"
-              )}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
-        </div>
-
-        <ScrollArea className={cn("flex-1", isSheet ? '' : 'max-h-60 pr-4', hasBackground && 'hidden')}>
+      <ScrollArea className={cn("flex-1 -mx-4", isSheet ? '' : 'max-h-80')}>
+        <div className="px-4">
+            <div 
+                className={cn(
+                    'relative w-full rounded-lg transition-all', 
+                    hasBackground ? 'aspect-square flex items-center justify-center p-6' : '',
+                    background.startsWith('bg-gradient') ? background : 'bg-white'
+                )}
+                style={{ backgroundImage: background.startsWith('https') ? `url(${background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+            >
+                {hasBackground && <div className="absolute inset-0 bg-black/20" />}
+                <Textarea
+                  placeholder="What's on your mind?"
+                  className={cn(
+                      "flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 text-lg min-h-[120px] resize-none",
+                      hasBackground && "text-white placeholder:text-gray-200 text-center text-2xl font-bold"
+                  )}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                />
+            </div>
             {imagePreviews.length > 0 && (
                 <div className="mt-4 grid grid-cols-3 gap-2">
                     {imagePreviews.map((preview, index) => (
@@ -323,118 +322,47 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             )}
             {poll && <PostPoll poll={poll} onRemove={() => handleSetPoll(null)} />}
             <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} a_scheduledAt={scheduledAt}/>
-        </ScrollArea>
-      </div>
+        </div>
+      </ScrollArea>
       
-      {isSheet ? (
-        <>
-          <div className="px-4">
+      <div className="mt-auto flex flex-col gap-2">
+         <Card className="p-2">
+            <div className="flex items-center justify-between">
+                <p className="font-semibold text-sm px-2">Add to your post</p>
+                <div className="flex items-center text-primary">
+                    <input type="file" ref={imageInputRef} onChange={handleImageSelect} accept="image/*" className="hidden" multiple/>
+                    <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
+                    <Link href="/create/video" passHref><IconButton icon={Video} tooltip="Video" /></Link>
+                     {isTextOnlyPost && (
+                        <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
+                            <IconButton icon={Palette} tooltip="Background"/>
+                        </BackgroundSelectorButton>
+                      )}
+                    <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
+                    <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
+                    <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
+                    <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
+                </div>
+            </div>
+        </Card>
+        <div className="flex items-center gap-2">
              <SafetyCheckStatus isChecking={isChecking} isSafe={isSafe} />
-            <div className="flex items-center text-xs text-muted-foreground">
-              <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
-                {content.length} / 280
-              </span>
-            </div>
-          </div>
-          <footer className="p-2 border-t mt-auto">
-            <input
-              type="file"
-              ref={imageInputRef}
-              onChange={handleImageSelect}
-              accept="image/*"
-              className="hidden"
-              multiple
-            />
-            <div className="flex flex-wrap gap-2 text-primary">
-              <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
-              <Link href="/create/video" passHref>
-                <IconButton icon={Video} tooltip="Video" />
-              </Link>
-              {isTextOnlyPost && (
-                <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
-                    <IconButton icon={Palette} tooltip="Background"/>
-                </BackgroundSelectorButton>
-              )}
-              {isEligibleForLock && (
-                <LockPostButton onSetPrice={setUnlockPrice}><IconButton icon={Lock} tooltip="Lock Post"/></LockPostButton>
-              )}
-              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
-              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
-              <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
-              <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
-              <IconButton icon={FileText} tooltip="Save as Draft" onClick={handleSaveDraft} />
-            </div>
-          </footer>
-        </>
-      ) : (
-         <>
-          <Separator />
-          <div className="flex items-center">
-            <div className="flex flex-wrap items-center gap-1 text-primary -ml-2">
-              <input
-                type="file"
-                ref={imageInputRef}
-                onChange={handleImageSelect}
-                accept="image/*"
-                className="hidden"
-                multiple
-              />
-              <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
-              <Link href="/create/video" passHref>
-                <IconButton icon={Video} tooltip="Video" />
-              </Link>
-              {isTextOnlyPost && (
-                <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
-                    <IconButton icon={Palette} tooltip="Background" />
-                </BackgroundSelectorButton>
-              )}
-              {isEligibleForLock && (
-                <LockPostButton onSetPrice={setUnlockPrice}><IconButton icon={Lock} tooltip="Lock Post"/></LockPostButton>
-              )}
-              <TagPeopleButton a_taggedUsers={taggedUsers} setTaggedUsers={setTaggedUsers}><IconButton icon={UserPlus} tooltip="Tag people" /></TagPeopleButton>
-              <AddLocationButton a_location={location} setLocation={setLocation}><IconButton icon={MapPin} tooltip="Check in" /></AddLocationButton>
-              <AddFeelingButton a_feeling={feeling} setFeeling={setFeeling}><IconButton icon={Smile} tooltip="Feeling/activity" /></AddFeelingButton>
-              <CreatePollButton setPoll={handleSetPoll}><IconButton icon={BarChart3} tooltip="Poll" /></CreatePollButton>
-              <SchedulePostButton setScheduledAt={setScheduledAt}><IconButton icon={CalendarClock} tooltip="Schedule" /></SchedulePostButton>
-            </div>
-            <div className="flex items-center gap-2 ml-auto">
-              <SafetyCheckStatus isChecking={isChecking} isSafe={isSafe} />
-              <div className="flex items-center text-xs text-muted-foreground">
+            <div className="flex items-center text-xs text-muted-foreground ml-auto">
                 <span className={cn('ml-auto', content.length > 280 ? 'text-destructive' : '')}>
-                  {content.length} / 280
+                    {content.length} / 280
                 </span>
-              </div>
-              <Button variant="ghost" type="button" onClick={handleSaveDraft}>
-                Save Draft
-              </Button>
-              <Button type="submit" disabled={disablePostButton}>
-                {postButtonText}
-              </Button>
             </div>
-          </div>
-        </>
-      )}
+        </div>
+        <Button size="lg" type="submit" disabled={disablePostButton}>
+          {postButtonText}
+        </Button>
+      </div>
     </form>
   );
 
-  if (isSheet) {
-    return (
-        <div className="flex flex-col h-full">
-            <header className="flex items-center justify-between p-4 border-b">
-                <h2 className="text-xl font-bold">Create Post</h2>
-                <Button onClick={handleSubmit} disabled={disablePostButton} size="lg">
-                    {postButtonText}
-                </Button>
-            </header>
-            {formContent}
-        </div>
-    )
-  }
-
   return (
-    <Card className="border-0 shadow-none">
-      <CardContent className="p-0">
+    <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
+      <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
         {formContent}
       </CardContent>
     </Card>
@@ -865,7 +793,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-
-    
-
