@@ -265,7 +265,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               <div className="relative flex-1 flex items-center justify-center">
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
-               <div className="relative">
+               <div className="relative z-10">
                 <PostFooter post={post} likeCount={likeCount} isLiked={isLiked} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} />
                </div>
             </div>
@@ -569,7 +569,7 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }: { icon: React.ElementType, label: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
+function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean } & React.ComponentProps<typeof Button>) {
   return (
     <Button 
       variant="ghost" 
@@ -581,7 +581,7 @@ function ActionButton({ icon: Icon, label, isBackgroundPost, isLiked, ...props }
       {...props}
     >
       <Icon className={cn("h-5 w-5", isLiked && (isBackgroundPost ? "text-red-500 fill-current" : "fill-current"))} />
-      <span className="ml-2 hidden sm:inline-block">{label}</span>
+      {label && <span className="ml-2">{label}</span>}
     </Button>
   );
 }
