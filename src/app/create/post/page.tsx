@@ -96,6 +96,28 @@ export default function CreatePostPage() {
 
     router.push('/');
   }
+
+  const handleSaveDraft = () => {
+    if (!content && !linkPreview) {
+        toast({
+            variant: "destructive",
+            title: "Nothing to save",
+            description: "Write a description or add a link to save a draft."
+        });
+        return;
+    }
+    
+    toast({
+        title: "Draft Saved!",
+        description: `Your post has been saved as a draft.`,
+    });
+
+    // Resetting state
+    setContent('');
+    setLinkPreview(null);
+    setAudience(audienceOptions[0]);
+    // In a real app, you might route to a drafts page or just clear the form
+  }
   
   const appendToContent = (text: string) => {
     setContent(prev => prev ? `${prev} ${text}` : text);
@@ -160,7 +182,7 @@ export default function CreatePostPage() {
               )}
               <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-between p-1">
                   <p className="text-xs font-semibold text-white">Preview</p>
-                  <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none">Edit cover</Button>
+                  <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none" onClick={() => toast({ title: "Edit Cover", description: "This would open an interface to edit the cover image."})}>Edit cover</Button>
               </div>
           </div>
         </div>
@@ -225,10 +247,10 @@ export default function CreatePostPage() {
         <div className="mt-6">
             <p className="font-semibold text-sm mb-2">Share to</p>
              <div className="flex gap-4">
-                <div className="h-10 w-10 rounded-full bg-muted"></div>
-                <div className="h-10 w-10 rounded-full bg-muted"></div>
-                <div className="h-10 w-10 rounded-full bg-muted"></div>
-                <div className="h-10 w-10 rounded-full bg-muted"></div>
+                <button onClick={() => toast({title: "Sharing to Other Platforms", description: "This would toggle sharing to another platform."})}><div className="h-10 w-10 rounded-full bg-muted"></div></button>
+                <button onClick={() => toast({title: "Sharing to Other Platforms", description: "This would toggle sharing to another platform."})}><div className="h-10 w-10 rounded-full bg-muted"></div></button>
+                <button onClick={() => toast({title: "Sharing to Other Platforms", description: "This would toggle sharing to another platform."})}><div className="h-10 w-10 rounded-full bg-muted"></div></button>
+                <button onClick={() => toast({title: "Sharing to Other Platforms", description: "This would toggle sharing to another platform."})}><div className="h-10 w-10 rounded-full bg-muted"></div></button>
             </div>
         </div>
       </main>
@@ -240,7 +262,7 @@ export default function CreatePostPage() {
             </Label>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Button variant="secondary" size="lg">
+          <Button variant="secondary" size="lg" onClick={handleSaveDraft}>
             <Folder className="mr-2 h-5 w-5" />
             Drafts
           </Button>
