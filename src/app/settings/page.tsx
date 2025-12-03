@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -58,7 +59,7 @@ export default function SettingsPage() {
   
   const [appSettings, setAppSettings] = React.useState({
     language: 'en',
-    region: 'us',
+    region: 'lr',
   });
 
   const handleSwitchChange = (category: 'notifications' | 'privacy', key: string, checked: boolean) => {
