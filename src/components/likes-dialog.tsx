@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -14,40 +12,64 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
+import { useIsMobile } from '@/hooks/use-mobile';
 
-export function LikesDialog({ post, reactionCount, children }: { post: Post, reactionCount: number, children: React.ReactNode }) {
-    if (reactionCount === 0) {
-        return <div>{children}</div>;
-    }
-    
+export function ReactionsDialog({ post, reactions, children }: { post: Post, reactions: PostReaction[], children: React.ReactNode }) {
+  const isMobile = useIsMobile();
+  const reactionCount = reactions.length;
+
+  if (reactionCount === 0) {
+    return <>{children}</>;
+  }
+  
+  if (isMobile) {
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                {children}
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Reactions</DialogTitle>
-                </DialogHeader>
-                <LikesList post={post} />
-            </DialogContent>
-        </Dialog>
+        <Sheet>
+            <SheetTrigger asChild>{children}</SheetTrigger>
+            <SheetContent side="bottom" className="h-[80vh] flex flex-col p-0">
+                 <SheetHeader className="p-4">
+                    <SheetTitle>Reactions</SheetTitle>
+                </SheetHeader>
+                <ReactionsList reactions={reactions} />
+            </SheetContent>
+        </Sheet>
     )
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        {children}
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Reactions</DialogTitle>
+        </DialogHeader>
+        <ReactionsList reactions={reactions} />
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-function LikesList({ post }: { post: Post }) {
+function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
     const router = useRouter();
     const { toast } = useToast();
     
     // Simulate relationship state management within the dialog
     const [friends, setFriends] = React.useState<User[]>(mockFriends);
     const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
-    const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions);
 
     const handleMessage = (user: User) => {
         const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));
@@ -93,7 +115,7 @@ function LikesList({ post }: { post: Post }) {
     };
 
     return (
-        <ScrollArea className="h-96">
+        <ScrollArea className="flex-1">
             <div className="flex flex-col gap-4 p-4">
                 {reactions.map(reaction => (
                     <div key={reaction.user.id} className="flex items-center gap-4">
