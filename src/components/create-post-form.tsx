@@ -80,7 +80,7 @@ const getDailyAiBackground = () => {
   return `https://picsum.photos/seed/${seed}/800/800`;
 };
 
-export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = '' }: { user: User; onPostCreated?: () => void; isSheet?: boolean; initialContent?: string; }) {
+export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = '', onAction }: { user: User; onPostCreated?: () => void; isSheet?: boolean; initialContent?: string; onAction?: () => void; }) {
   const [content, setContent] = React.useState(initialContent);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
@@ -278,7 +278,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                         </div>
                     ))}
                     {imagePreviews.length < 5 && (
-                        <Link href="/create/photo" passHref>
+                        <Link href="/create/photo" passHref onClick={onAction}>
                           <Button variant="outline" className="aspect-square w-full h-full">
                               <Plus className="h-6 w-6" />
                           </Button>
@@ -296,7 +296,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             <div className="flex items-center justify-between">
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
-                    <Link href="/create/photo" passHref><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
+                    <Link href="/create/photo" passHref onClick={onAction}><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
                     <Link href="/create/video" passHref><IconButton icon={Video} tooltip="Video" /></Link>
                      {isTextOnlyPost && (
                         <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>

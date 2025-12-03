@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create/video', '/create/preview', '/reels', '/search', '/settings', '/admin'];
+  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin'];
   const isMusicPage = pathname.startsWith('/music');
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
   const showBottomAd = ['/friends', '/buy-currency', '/dashboard'].some(p => pathname.startsWith(p));
@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {CreatePostButton}
           </SheetTrigger>
           <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl">
-              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet />
+              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
           </SheetContent>
         </Sheet>
       ) : (
@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DialogTitle>Create Post</DialogTitle>
             </DialogHeader>
             <div className="pt-4">
-              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} />
+              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)}/>
             </div>
           </DialogContent>
         </Dialog>
@@ -175,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <SheetHeader className="p-4 border-b">
                     <SheetTitle>Create Post</SheetTitle>
                   </SheetHeader>
-                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet/>
+                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
                 </SheetContent>
               </Sheet>
               <Link href="/search">
@@ -350,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <DialogTitle>Create Post</DialogTitle>
                 </DialogHeader>
                 <div className="pt-4">
-                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} />
+                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
                 </div>
               </DialogContent>
             </Dialog>

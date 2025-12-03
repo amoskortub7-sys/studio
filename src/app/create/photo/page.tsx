@@ -6,13 +6,10 @@ import { useRouter } from 'next/navigation';
 import { 
     X,
     UploadCloud,
-    Check,
-    Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Image from 'next/image';
 
 export default function CreatePhotoPage() {
@@ -53,7 +50,7 @@ export default function CreatePhotoPage() {
     }
     
     const url = URL.createObjectURL(imageFile);
-    router.push(`/create/post?mediaUrl=${encodeURIComponent(url)}&mediaType=image`);
+    router.push(`/create/preview?imageUrl=${encodeURIComponent(url)}`);
   }
 
   const handleDragEvents = (e: React.DragEvent<HTMLDivElement>, isOver: boolean) => {
