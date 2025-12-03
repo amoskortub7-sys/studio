@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { 
     X,
     UploadCloud,
+    Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -17,30 +18,44 @@ export default function CreatePhotoPage() {
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const [imageFile, setImageFile] = React.useState<File | null>(null);
-  const [imagePreview, setImagePreview] = React.useState<string | null>(null);
+  const [imageFiles, setImageFiles] = React.useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   const [isDragOver, setIsDragOver] = React.useState(false);
 
   const handleFileSelect = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     
-    const file = files[0];
+    const newFiles = Array.from(files).filter(file => {
+        if (!file.type.startsWith('image/')) {
+            toast({ variant: 'destructive', title: 'Invalid file type', description: 'Please upload an image file.' });
+            return false;
+        }
+        return true;
+    });
 
-    if (!file.type.startsWith('image/')) {
-        toast({ variant: 'destructive', title: 'Invalid file type', description: 'Please upload an image file.' });
+    if (imageFiles.length + newFiles.length > 10) {
+        toast({ variant: 'destructive', title: 'Maximum 10 images allowed.' });
         return;
     }
 
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    setImageFiles(prev => [...prev, ...newFiles]);
+
+    newFiles.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setImagePreviews(prev => [...prev, reader.result as string]);
+        };
+        reader.readAsDataURL(file);
+    });
   };
+
+  const removeImage = (index: number) => {
+      setImageFiles(prev => prev.filter((_, i) => i !== index));
+      setImagePreviews(prev => prev.filter((_, i) => i !== index));
+  }
   
   const handleNext = () => {
-    if (!imageFile) {
+    if (imageFiles.length === 0) {
         toast({
             variant: "destructive",
             title: "No image selected",
@@ -49,8 +64,12 @@ export default function CreatePhotoPage() {
         return;
     }
     
-    const url = URL.createObjectURL(imageFile);
-    router.push(`/create/preview?imageUrl=${encodeURIComponent(url)}`);
+    const urls = imageFiles.map(file => URL.createObjectURL(file));
+    const params = new URLSearchParams();
+    urls.forEach(url => params.append('mediaUrl', url));
+    params.set('mediaType', 'image');
+
+    router.push(`/create/post?${params.toString()}`);
   }
 
   const handleDragEvents = (e: React.DragEvent<HTMLDivElement>, isOver: boolean) => {
@@ -74,6 +93,7 @@ export default function CreatePhotoPage() {
         ref={fileInputRef} 
         className="hidden" 
         accept="image/*"
+        multiple
         onChange={(e) => handleFileSelect(e.target.files)}
       />
 
@@ -81,19 +101,40 @@ export default function CreatePhotoPage() {
         <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
           <X />
         </Button>
-        <h1 className="font-semibold">Upload Photo</h1>
-        <Button disabled={!imageFile} onClick={handleNext}>Next</Button>
+        <h1 className="font-semibold">Upload Photos</h1>
+        <Button disabled={imageFiles.length === 0} onClick={handleNext}>Next</Button>
       </header>
       
       <main className="flex-1 flex items-center justify-center p-4">
-        {imagePreview ? (
-            <div className="relative w-full h-full max-w-lg max-h-[80vh]">
-                <Image 
-                    src={imagePreview}
-                    alt="Image preview"
-                    fill
-                    className="object-contain"
-                />
+        {imagePreviews.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-2xl h-full max-h-[80vh] overflow-y-auto p-4">
+                {imagePreviews.map((preview, index) => (
+                    <div key={index} className="relative aspect-square">
+                        <Image 
+                            src={preview}
+                            alt={`Image preview ${index + 1}`}
+                            fill
+                            className="object-cover rounded-lg"
+                        />
+                         <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-1 right-1 h-6 w-6 rounded-full"
+                            onClick={() => removeImage(index)}
+                            >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+                ))}
+                {imageFiles.length < 10 && (
+                     <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="aspect-square flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-600 hover:border-primary transition-colors"
+                    >
+                        <Plus className="h-8 w-8 text-gray-500" />
+                        <p className="mt-2 text-sm">Add Photo</p>
+                    </button>
+                )}
             </div>
         ) : (
              <div 
@@ -107,9 +148,9 @@ export default function CreatePhotoPage() {
                 onDrop={handleDrop}
             >
                 <UploadCloud className="h-16 w-16 text-gray-500" />
-                <p className="mt-4 text-lg font-semibold">Drag & drop your photo here</p>
+                <p className="mt-4 text-lg font-semibold">Drag & drop your photos here</p>
                 <p className="text-gray-400">or</p>
-                <Button className="mt-4" variant="outline">Select File</Button>
+                <Button className="mt-4" variant="outline">Select Files</Button>
             </div>
         )}
       </main>
