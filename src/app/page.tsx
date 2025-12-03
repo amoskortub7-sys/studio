@@ -31,11 +31,6 @@ export default function HomePage() {
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <div className="flex flex-col gap-4">
         <Stories />
-        <Card>
-          <CardContent className="p-4">
-            <CreatePostForm user={mockUsers[0]} />
-          </CardContent>
-        </Card>
         <div className="flex flex-col">
            {posts.map((post, index) => (
             <React.Fragment key={post.id}>
