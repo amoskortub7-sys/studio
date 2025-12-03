@@ -85,7 +85,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
-  const imageInputRef = React.useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [audience, setAudience] = React.useState(audienceOptions[0]);
 
@@ -125,44 +124,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     };
   }, [content]);
 
-
-  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files) {
-        if (files.length + imagePreviews.length > 5) {
-            toast({
-                variant: "destructive",
-                title: "Upload limit reached",
-                description: "You can only upload a maximum of 5 images.",
-            });
-            return;
-        }
-
-        const newPreviews: string[] = [];
-        Array.from(files).forEach(file => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                newPreviews.push(reader.result as string);
-                if (newPreviews.length === files.length) {
-                    setImagePreviews(prev => [...prev, ...newPreviews]);
-                }
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-    setBackground('bg-white');
-    if (imageInputRef.current) {
-        imageInputRef.current.value = '';
-    }
-  };
-
   const removeImage = (index: number) => {
     setImagePreviews(previews => previews.filter((_, i) => i !== index));
   }
-
-  const triggerImageUpload = () => {
-    imageInputRef.current?.click();
-  };
 
   const clearForm = () => {
     setContent('');
@@ -239,7 +203,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
   const formContent = (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4">
-      <input type="file" ref={imageInputRef} onChange={handleImageSelect} accept="image/*" className="hidden" multiple/>
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
@@ -315,9 +278,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                         </div>
                     ))}
                     {imagePreviews.length < 5 && (
-                        <Button variant="outline" className="aspect-square w-full h-full" onClick={triggerImageUpload}>
-                            <Plus className="h-6 w-6" />
-                        </Button>
+                        <Link href="/create/photo" passHref>
+                          <Button variant="outline" className="aspect-square w-full h-full">
+                              <Plus className="h-6 w-6" />
+                          </Button>
+                        </Link>
                     )}
                 </div>
             )}
@@ -331,7 +296,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             <div className="flex items-center justify-between">
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
-                    <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
+                    <Link href="/create/photo" passHref><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
                     <Link href="/create/video" passHref><IconButton icon={Video} tooltip="Video" /></Link>
                      {isTextOnlyPost && (
                         <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>

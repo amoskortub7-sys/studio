@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   Folder,
   Sparkles,
+  ChevronRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,21 +31,21 @@ export default function CreatePostPage() {
   const mediaType = searchParams.get('mediaType');
 
   React.useEffect(() => {
+    // Redirect if no media is provided, as this is the final step
     if (!mediaUrl) {
-      router.replace('/create/video');
+      router.replace('/create/video'); // Default to video creation if no media
     }
   }, [mediaUrl, router]);
 
   const handlePost = () => {
-    // In a real app, this would submit the data to a server
-    // For now, we'll just simulate it and add to our mock data.
+    if (!mediaUrl) return;
 
     const newPost: Post = {
         id: `post-${Date.now()}`,
         author: mockUsers[0],
         content: 'This is the description from the new post page!',
-        video: mediaType === 'video' ? mediaUrl! : undefined,
-        images: mediaType === 'image' ? [{ id: `img-${Date.now()}`, imageUrl: mediaUrl!, description: 'new post', imageHint: 'new post' }] : undefined,
+        video: mediaType === 'video' ? mediaUrl : undefined,
+        images: mediaType === 'image' ? [{ id: `img-${Date.now()}`, imageUrl: mediaUrl, description: 'new post', imageHint: 'new post' }] : undefined,
         likedBy: [],
         comments: [],
         shares: 0,
@@ -59,6 +60,11 @@ export default function CreatePostPage() {
     });
 
     router.push('/');
+  }
+
+  if (!mediaUrl) {
+    // Render a loading state or null while redirecting
+    return null;
   }
 
   return (
@@ -81,19 +87,17 @@ export default function CreatePostPage() {
                 <Button variant="secondary" size="sm"><AtSign className="h-4 w-4 mr-1"/> Mention</Button>
             </div>
           </div>
-          {mediaUrl && (
-            <div className="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg">
-                {mediaType === 'video' ? (
-                    <video src={mediaUrl} className="h-full w-full object-cover" muted />
-                ) : (
-                    <Image src={mediaUrl} alt="Post preview" fill className="object-cover" />
-                )}
-                <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-between p-1">
-                    <p className="text-xs font-semibold text-white">Preview</p>
-                    <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none">Edit cover</Button>
-                </div>
-            </div>
-          )}
+          <div className="relative h-32 w-24 shrink-0 overflow-hidden rounded-lg">
+              {mediaType === 'video' ? (
+                  <video src={mediaUrl} className="h-full w-full object-cover" muted loop autoPlay />
+              ) : (
+                  <Image src={mediaUrl} alt="Post preview" fill className="object-cover" />
+              )}
+              <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-between p-1">
+                  <p className="text-xs font-semibold text-white">Preview</p>
+                  <Button variant="secondary" size="sm" className="h-6 text-xs bg-black/50 text-white border-none">Edit cover</Button>
+              </div>
+          </div>
         </div>
         
         <div className="mt-6 space-y-2">
@@ -146,11 +150,3 @@ function SettingsRow({ icon: Icon, title, subtitle }: { icon: React.ElementType,
         </button>
     )
 }
-
-function ChevronRight(props: React.ComponentProps<'svg'>) {
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m9 18 6-6-6-6"/></svg>
-    )
-}
-
-    
