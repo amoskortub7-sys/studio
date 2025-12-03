@@ -297,7 +297,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
                     <Link href="/create/photo" passHref onClick={onAction}><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
-                    <Link href="/create/video" passHref><IconButton icon={Video} tooltip="Video" /></Link>
+                    <Link href="/create/video" passHref onClick={onAction}><IconButton icon={Video} tooltip="Video" /></Link>
                      {isTextOnlyPost && (
                         <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
                             <IconButton icon={Palette} tooltip="Background"/>
@@ -758,3 +758,4 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
