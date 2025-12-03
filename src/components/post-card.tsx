@@ -333,7 +333,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <p>{post.createdAt}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
-                  {post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
+                  {isOwnPost && post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
                   {post.isSponsored && <span className="text-purple-600 font-bold flex items-center gap-1"><Megaphone className="h-3 w-3"/>Sponsored</span>}
                 </div>
               </div>
@@ -656,5 +656,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-
