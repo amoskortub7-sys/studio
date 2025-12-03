@@ -148,6 +148,11 @@ export type Comment = {
   createdAt: string;
 };
 
+export type PostReaction = {
+  user: User;
+  type: 'like' | 'angry';
+}
+
 export type Post = {
   id: string;
   postType?: 'standard' | 'profile_update' | 'cover_update';
@@ -160,7 +165,7 @@ export type Post = {
   poll?: Poll;
   background?: string;
   linkPreview?: LinkPreview;
-  likedBy: User[];
+  reactions: PostReaction[];
   comments: Comment[];
   shares: number;
   createdAt: string;
@@ -633,7 +638,11 @@ export let mockPosts: Post[] = [
     author: mockUsers[4],
     content: 'This is a potentially harmful post with bullying language. I hate this product, it is the worst thing ever made.',
     background: 'bg-gradient-to-br from-purple-400 to-pink-600',
-    likedBy: [mockUsers[0], mockUsers[1], mockUsers[2]],
+    reactions: [
+        { user: mockUsers[0], type: 'like' },
+        { user: mockUsers[1], type: 'like' },
+        { user: mockUsers[2], type: 'angry' },
+    ],
     comments: [],
     shares: 4,
     createdAt: '1h ago',
@@ -645,7 +654,7 @@ export let mockPosts: Post[] = [
     content: 'Here is my secret recipe for the best pizza dough. It took me years to perfect! Only for my true supporters.',
     images: [getImage('story3-1')],
     unlockPrice: 50,
-    likedBy: [],
+    reactions: [],
     comments: [],
     shares: 2,
     createdAt: '1h ago',
@@ -655,7 +664,12 @@ export let mockPosts: Post[] = [
     id: 'post-1',
     author: mockUsers[1],
     content: 'Just shipped a new feature for our app! It feels great to see hard work pay off. #coding #developerlife',
-    likedBy: [mockUsers[0], mockUsers[2], mockUsers[3], mockUsers[4]],
+    reactions: [
+        { user: mockUsers[0], type: 'like' },
+        { user: mockUsers[2], type: 'like' },
+        { user: mockUsers[3], type: 'like' },
+        { user: mockUsers[4], type: 'like' },
+    ],
     comments: [
         { id: 'comment-1', author: mockUsers[0], content: 'Congrats Jane! That\'s awesome news.', createdAt: '1h ago' },
         { id: 'comment-2', author: mockUsers[2], content: 'Woot woot! Way to go!', createdAt: '45m ago' },
@@ -681,7 +695,11 @@ export let mockPosts: Post[] = [
     coAuthors: [mockUsers[3]],
     content: 'Chasing sunsets in Santorini. This place is magical! ✨',
     images: [getImage('post1'), getImage('post4'), getImage('post5'), getImage('story2-1'), getImage('story2-2')],
-    likedBy: [mockUsers[1], mockUsers[2], mockUsers[4]],
+    reactions: [
+        { user: mockUsers[1], type: 'like' },
+        { user: mockUsers[2], type: 'like' },
+        { user: mockUsers[4], type: 'like' },
+    ],
     comments: [
         { id: 'comment-3', author: mockUsers[1], content: 'Stunning shots, Alex!', createdAt: '1d ago' },
     ],
@@ -700,7 +718,10 @@ export let mockPosts: Post[] = [
       description: 'Production grade React applications that scale. The world’s leading companies use Next.js by Vercel to build static and dynamic websites and web applications.',
       image: getImage('link-nextjs'),
     },
-    likedBy: [mockUsers[3], mockUsers[4]],
+    reactions: [
+        { user: mockUsers[3], type: 'like' },
+        { user: mockUsers[4], type: 'like' },
+    ],
     comments: [],
     shares: 9,
     createdAt: '2d ago',
@@ -711,7 +732,11 @@ export let mockPosts: Post[] = [
     author: mockUsers[2],
     content: 'Perfected my sourdough recipe this weekend. The crust, the crumb... *chef\'s kiss* 🤌',
     images: [getImage('post2')],
-    likedBy: [mockUsers[0], mockUsers[1], mockUsers[3]],
+    reactions: [
+        { user: mockUsers[0], type: 'like' },
+        { user: mockUsers[1], type: 'like' },
+        { user: mockUsers[3], type: 'like' },
+    ],
     comments: [],
     shares: 15,
     createdAt: '3d ago',
@@ -722,7 +747,10 @@ export let mockPosts: Post[] = [
     author: mockUsers[3],
     content: 'Found some amazing brutalist architecture on my walk today. So much inspiration.',
     images: [getImage('post3')],
-    likedBy: [mockUsers[0], mockUsers[2]],
+    reactions: [
+        { user: mockUsers[0], type: 'like' },
+        { user: mockUsers[2], type: 'like' },
+    ],
     comments: [],
     shares: 11,
     createdAt: '4d ago',
@@ -734,7 +762,10 @@ export let mockPosts: Post[] = [
     content: 'My first attempt at pottery! It\'s harder than it looks, but so rewarding.',
     video: 'https://storage.googleapis.com/static.a-studio.dev/videos/pottery.mp4',
     song: allMockSongs[5],
-    likedBy: [mockUsers[1], mockUsers[3]],
+    reactions: [
+        { user: mockUsers[1], type: 'like' },
+        { user: mockUsers[3], type: 'like' },
+    ],
     comments: [],
     shares: 20,
     createdAt: '5d ago',
