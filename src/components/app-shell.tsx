@@ -40,6 +40,7 @@ import { useMusicPlayer } from './music/music-player-provider';
 import { MiniPlayer } from './music/mini-player';
 import { Separator } from './ui/separator';
 import { AdBanner } from './ad-banner';
+import { VIMoreLogo } from './icons/logo';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -161,7 +162,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div>
         <header className="fixed top-0 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
           <div className="flex h-14 items-center justify-between p-2">
-            <Link href="/">
+            <Link href="/" className="flex items-center gap-2">
+              <VIMoreLogo className="h-8 w-8" />
               <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
             </Link>
             <div className="flex items-center gap-1">
@@ -316,6 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-full flex-col p-4">
           <header className="mb-8 flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
+              <VIMoreLogo className="h-8 w-8" />
               <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
             </Link>
           </header>
