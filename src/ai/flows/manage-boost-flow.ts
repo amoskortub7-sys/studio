@@ -13,7 +13,7 @@ import {z} from 'genkit';
 
 
 // Schemas
-export const ManageBoostInputSchema = z.object({
+const ManageBoostInputSchema = z.object({
   postId: z.string().describe('The ID of the post to be boosted.'),
   targetReach: z.number().describe('The desired number of unique users to reach.'),
   budget: z.number().describe('The total budget for the boost in Diamonds.'),
@@ -21,7 +21,7 @@ export const ManageBoostInputSchema = z.object({
 });
 export type ManageBoostInput = z.infer<typeof ManageBoostInputSchema>;
 
-export const ManageBoostOutputSchema = z.object({
+const ManageBoostOutputSchema = z.object({
   finalReach: z.number().describe('The total reach achieved by the campaign.'),
   budgetSpent: z.number().describe('The total budget spent.'),
   status: z.enum(['COMPLETED', 'BUDGET_EXCEEDED', 'FAILED']).describe('The final status of the campaign.'),
