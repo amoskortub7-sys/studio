@@ -355,7 +355,7 @@ export let mockUsers: User[] = [
     diamonds: 120,
     subscriptions: ['user-4'],
     creatorBalance: { gold: 12500, diamonds: 88 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 400)),
+    createdAt: new Date(new Date().setDate(new Date().getDate() - 900)),
     totalPlays: 1500000,
     totalDownloads: 1200
   },
