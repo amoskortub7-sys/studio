@@ -28,7 +28,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import type { Poll, User } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
@@ -202,7 +202,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
   const postButtonText = scheduledAt ? 'Schedule' : 'Post';
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4 pt-0">
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
@@ -318,16 +318,21 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 </span>
             </div>
         </div>
-        <Button size="lg" type="submit" disabled={disablePostButton}>
-          {postButtonText}
-        </Button>
+        <CardFooter className="p-0 flex flex-col gap-2">
+            <Button size="lg" type="submit" disabled={disablePostButton} className="w-full">
+            {postButtonText}
+            </Button>
+            <Button size="lg" type="button" variant="secondary" className="w-full" onClick={handleSaveDraft}>
+                Save as Draft
+            </Button>
+        </CardFooter>
       </div>
     </form>
   );
 
   return (
     <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
-      <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
+      <CardContent className={cn("p-4", isSheet && "flex-1 flex flex-col p-0")}>
         {formContent}
       </CardContent>
     </Card>
