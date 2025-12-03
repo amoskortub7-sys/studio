@@ -239,6 +239,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
   const formContent = (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 h-full p-4">
+      <input type="file" ref={imageInputRef} onChange={handleImageSelect} accept="image/*" className="hidden" multiple/>
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
@@ -330,7 +331,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
             <div className="flex items-center justify-between">
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
-                    <input type="file" ref={imageInputRef} onChange={handleImageSelect} accept="image/*" className="hidden" multiple/>
                     <IconButton icon={ImageIcon} tooltip="Photo" onClick={triggerImageUpload} />
                     <Link href="/create/video" passHref><IconButton icon={Video} tooltip="Video" /></Link>
                      {isTextOnlyPost && (
