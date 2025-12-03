@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -317,7 +316,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
       <CardHeader className={cn("p-4 flex flex-row items-center justify-between", isSheet ? "border-b" : "")}>
         <DialogTitle>Create Post</DialogTitle>
-        <Button onClick={handleNext}>Next</Button>
+        <Button onClick={handleSubmit}>Post</Button>
       </CardHeader>
       <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
         {formContent}
@@ -750,5 +749,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
-    

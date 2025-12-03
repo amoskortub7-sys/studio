@@ -14,6 +14,13 @@ export default function HomePage() {
   const [posts, setPosts] = React.useState(mockPosts);
   const { toast } = useToast();
 
+  React.useEffect(() => {
+    // This effect can be used to listen for updates to mockPosts if it's changed elsewhere,
+    // though a more robust solution would involve a state management library.
+    // For now, this component manages its own state, which will be updated by its children.
+  }, []);
+
+
   const handleBoostPost = (postId: string) => {
     setPosts(prevPosts => 
       prevPosts.map(p => 
