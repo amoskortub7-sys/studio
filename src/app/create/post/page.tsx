@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -54,6 +55,7 @@ export default function CreatePostPage() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  const currentUser = mockUsers[0];
 
   const mediaUrls = searchParams.getAll('mediaUrl');
   const mediaType = searchParams.get('mediaType');
@@ -80,7 +82,7 @@ export default function CreatePostPage() {
 
     const newPost: Post = {
         id: `post-${Date.now()}`,
-        author: mockUsers[0],
+        author: currentUser,
         content: content,
         video: mediaType === 'video' ? mediaUrl : undefined,
         images: mediaType === 'image' ? mediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
@@ -462,4 +464,3 @@ function AddHashtagsDialog({ children, onHashtagSelect }: { children: React.Reac
     </Dialog>
   )
 }
-
