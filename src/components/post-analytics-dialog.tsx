@@ -21,7 +21,7 @@ interface PostAnalyticsDialogProps {
 const generateAnalytics = (post: Post) => ({
   reach: Math.floor(Math.random() * 50000) + 1000,
   impressions: Math.floor(Math.random() * 80000) + 5000,
-  engagement: post.likedBy.length + post.comments.length + post.shares,
+  engagement: post.reactions.length + post.comments.length + post.shares,
   profileVisits: Math.floor(Math.random() * 500) + 10,
   newFollows: Math.floor(Math.random() * 50),
   demographics: {
@@ -83,6 +83,7 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
     ...Object.fromEntries(analyticsData.discovery.map((d, i) => [d.name.replace(/\s+/g, ''), { label: d.name, color: `hsl(var(--chart-${i+1}))` }]))
   } satisfies import('@/components/ui/chart').ChartConfig;
 
+  const likeCount = post.reactions.filter(r => r.type === 'like').length;
 
   return (
     <Dialog>
@@ -102,7 +103,7 @@ export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps
                     <CardContent className="grid grid-cols-2 gap-4 text-center">
                         <Metric icon={Eye} label="Reach" value={formatNumber(analyticsData.reach)} />
                         <Metric icon={TrendingUp} label="Impressions" value={formatNumber(analyticsData.impressions)} />
-                        <Metric icon={Heart} label="Likes" value={formatNumber(post.likedBy.length)} />
+                        <Metric icon={Heart} label="Likes" value={formatNumber(likeCount)} />
                         <Metric icon={MessageCircle} label="Comments" value={formatNumber(post.comments.length)} />
                         <Metric icon={Share2} label="Shares" value={formatNumber(post.shares)} />
                         <Metric icon={UserCheck} label="New Follows" value={formatNumber(analyticsData.newFollows)} />
