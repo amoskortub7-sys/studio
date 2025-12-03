@@ -7,6 +7,7 @@ import { AdPostCard } from '@/components/ad-post-card';
 import { mockPosts, mockUsers } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent } from '@/components/ui/card';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState(mockPosts);
@@ -30,7 +31,11 @@ export default function HomePage() {
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <div className="flex flex-col gap-4">
         <Stories />
-        <CreatePostForm user={mockUsers[0]} />
+        <Card>
+          <CardContent className="p-4">
+            <CreatePostForm user={mockUsers[0]} />
+          </CardContent>
+        </Card>
         <div className="flex flex-col">
            {posts.map((post, index) => (
             <React.Fragment key={post.id}>
