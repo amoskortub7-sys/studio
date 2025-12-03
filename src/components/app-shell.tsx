@@ -143,41 +143,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Plus className="h-6 w-6" />
     </Button>
   );
-
-  const createPostDialog = (
-    <>
-      {isMobile ? (
-        <Sheet open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
-          <SheetTrigger asChild>
-            {CreatePostButton}
-          </SheetTrigger>
-          <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
-            <SheetHeader className="p-4 border-b">
-                <SheetTitle>Create Post</SheetTitle>
-            </SheetHeader>
-            <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
-          </SheetContent>
-        </Sheet>
-      ) : (
-        <Dialog open={isCreatePostOpen} onOpenChange={setIsCreatePostOpen}>
-          <DialogTrigger asChild>
-            <Button className="mt-4 w-full">Create Post</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <div className="flex items-center justify-between pr-6">
-                <DialogHeader>
-                  <DialogTitle>Create Post</DialogTitle>
-                </DialogHeader>
-                <Button form="create-post-form">Post</Button>
-            </div>
-            <div className="pt-4">
-              <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)}/>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
-  );
   
   // Don't wrap music pages in the main shell
   if (isMusicPage) {
@@ -208,7 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <SheetHeader>
                         <SheetTitle>Create Post</SheetTitle>
                     </SheetHeader>
-                    <Button form="create-post-form">Post</Button>
+                    <Button form="create-post-form" type="submit">Post</Button>
                   </div>
                   <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
                 </SheetContent>
