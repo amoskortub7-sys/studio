@@ -863,19 +863,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </div>
         )}
        
-        <div className="relative flex-1 flex flex-col overflow-hidden">
-            <ScrollArea ref={scrollAreaRef} className="flex-1">
-                <div className="p-4 sm:p-6 flex flex-col gap-1">
-                {messageGroups.map((group, index) => renderMessageGroup(group, index))}
-                {messages.length === 0 && (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
-                        <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
-                        <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
-                        <p>with {participant?.name}</p>
-                    </div>
-                )}
+        <div className="relative flex-1 overflow-y-auto" ref={scrollAreaRef}>
+          <div className="p-4 sm:p-6 flex flex-col gap-1">
+            {messageGroups.map((group, index) => renderMessageGroup(group, index))}
+            {messages.length === 0 && (
+                <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
+                    <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
+                    <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
+                    <p>with {participant?.name}</p>
                 </div>
-            </ScrollArea>
+            )}
+          </div>
         </div>
 
         {isTyping && (
@@ -1499,3 +1497,6 @@ function ThemeSelector({ children, onThemeChange, conversation }: { children: Re
     
 
 
+
+
+    
