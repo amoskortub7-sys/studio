@@ -66,8 +66,8 @@ export default function SignupPage() {
 
   const handlePhoneSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-     if (!gender) {
-      toast({ variant: 'destructive', title: 'Please select a gender.' });
+     if (!gender || !name || !username) {
+      toast({ variant: 'destructive', title: 'Please fill out all fields.' });
       return;
     }
     setIsLoading(true);
@@ -255,18 +255,18 @@ export default function SignupPage() {
                 </TabsContent>
                 <TabsContent value="phone" className="pt-4">
                      <form onSubmit={handlePhoneSignUp} className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="phone-name">Name</Label>
-                                <Input id="phone-name" placeholder="Max" required value={name} onChange={(e) => setName(e.target.value)} disabled={step === 'enterOtp'}/>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="phone-username">Username</Label>
-                                <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} disabled={step === 'enterOtp'}/>
-                            </div>
-                        </div>
                          {step === 'enterPhone' && (
                             <>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="phone-name">Name</Label>
+                                        <Input id="phone-name" placeholder="Max" required value={name} onChange={(e) => setName(e.target.value)} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="phone-username">Username</Label>
+                                        <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                    </div>
+                                </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="phone">Phone Number</Label>
                                     <Input
