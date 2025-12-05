@@ -42,6 +42,7 @@ import {
     Plus,
     Smile,
     ThumbsUp,
+    MapPin,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
