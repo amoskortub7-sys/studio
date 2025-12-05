@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from './image-lightbox';
 import { ShareDialog } from './share-dialog';
@@ -62,6 +63,13 @@ const renderContent = (content: string, isExpanded: boolean) => {
     );
 };
 
+const reactionOptions: { type: PostReaction['type']; emoji: string }[] = [
+  { type: 'like', emoji: '❤️' },
+  { type: 'funny', emoji: '😂' },
+  { type: 'wow', emoji: '😮' },
+  { type: 'sad', emoji: '😢' },
+  { type: 'angry', emoji: '😠' },
+];
 
 export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
@@ -83,6 +91,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const longPressTimer = React.useRef<NodeJS.Timeout>();
   const isLongPress = React.useRef(false);
+  const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
   
   const { toast } = useToast();
   
@@ -99,22 +108,24 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
   React.useEffect(() => {
-    if (userReaction === 'angry') {
-      toast({ title: 'You reacted with 😠' });
+    // This is just a mock side-effect. In a real app, this would be a server call.
+    if (userReaction) {
+      toast({ title: `You reacted with ${reactionOptions.find(r => r.type === userReaction)?.emoji}` });
     }
   }, [userReaction, toast]);
   
 
-  const handleReaction = (type: 'like' | 'angry') => {
+  const handleReaction = (type: PostReaction['type']) => {
     setUserReaction(prevReaction => {
       if (prevReaction === type) {
         return null; // Toggling off
       }
       return type; // Setting or changing reaction
     });
+    setIsPopoverOpen(false);
   };
   
-  const handleLike = () => {
+  const handleLikeClick = () => {
     if (isLongPress.current) {
         isLongPress.current = false;
         return;
@@ -122,17 +133,17 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
     handleReaction('like');
   };
   
-  const handleAngryReaction = React.useCallback(() => {
+  const handleLongPress = React.useCallback(() => {
     isLongPress.current = true;
-    handleReaction('angry');
+    setIsPopoverOpen(true);
   }, []);
 
-  const handleLikePress = () => {
+  const handlePointerDown = () => {
     isLongPress.current = false;
-    longPressTimer.current = setTimeout(handleAngryReaction, 1000);
+    longPressTimer.current = setTimeout(handleLongPress, 1000);
   };
 
-  const handleLikeRelease = () => {
+  const handlePointerUp = () => {
     clearTimeout(longPressTimer.current);
   };
 
@@ -210,7 +221,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         likeCount={likeCount}
         commentCount={post.comments.length}
         isLiked={userReaction === 'like'}
-        onLike={handleLike}
+        onLike={handleLikeClick}
         post={post}
         postUrl={postUrl}
       />
@@ -257,7 +268,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
+                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -280,7 +291,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         data-ai-hint={post.images[0].imageHint}
                     />
                 </div>
-                 <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
+                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : hasBackground ? (
             <div
@@ -336,7 +347,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
+                <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
                </div>
             </div>
         ) : (
@@ -422,7 +433,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               )}
             </CardContent>
 
-            <PostFooter post={post} reactions={allReactions} isLiked={userReaction === 'like'} onLike={handleLike} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onLikePress={handleLikePress} onLikeRelease={handleLikeRelease} userReaction={userReaction} onSave={handleSavePost} isSaved={isSaved} />
+            <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
           </>
         )}
         {isLocked && (
@@ -441,15 +452,19 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   );
 }
 
-function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBackgroundPost, onBoost, onLikePress, onLikeRelease, userReaction, onSave, isSaved }: { post: Post, reactions: PostReaction[], isLiked: boolean, onLike: () => void, postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onLikePress: () => void; onLikeRelease: () => void; userReaction: PostReaction['type'] | null; onSave: () => void; isSaved: boolean; }) {
+function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, onPointerDown, onPointerUp, postUrl, isOwnPost, isBackgroundPost, onBoost, onSave, isSaved, isPopoverOpen, setIsPopoverOpen }: { post: Post, reactions: PostReaction[], onReaction: (type: PostReaction['type']) => void; userReaction: PostReaction['type'] | null, onLikeClick: () => void; onPointerDown: () => void; onPointerUp: () => void; postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onSave: () => void, isSaved: boolean; isPopoverOpen: boolean; setIsPopoverOpen: (open: boolean) => void; }) {
     const currentUser = mockUsers[0];
     const canGift = post.author.followers > 1000 && !isOwnPost;
     const reactionCount = reactions.length;
     
     let gridCols = 'grid-cols-4';
 
-    const angryReaction = reactions.find(r => r.type === 'angry');
+    const getEmojiForReaction = (type: PostReaction['type']) => {
+        return reactionOptions.find(r => r.type === type)?.emoji || '❤️';
+    }
 
+    const mainReaction = userReaction ? getEmojiForReaction(userReaction) : '❤️';
+    const mainReactionComponent = userReaction ? <span className="text-lg">{mainReaction}</span> : <Heart className={cn("h-5 w-5", userReaction === 'like' && "fill-current text-red-500")} />;
 
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
@@ -457,10 +472,15 @@ function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBa
                 <div className="flex items-center gap-1">
                     <ReactionsDialog post={post} reactions={reactions}>
                           <button className="flex items-center gap-1 hover:underline">
-                              <div className={cn("p-1 rounded-full", isBackgroundPost ? "bg-white/90" : "bg-primary/90")}>
-                                  <Heart className={cn("h-3 w-3", isBackgroundPost ? "text-red-500 fill-current" : "text-primary-foreground fill-current")} />
-                              </div>
-                              {angryReaction && <span className="text-lg -ml-2">😠</span>}
+                              {reactionCount > 0 && (
+                                <div className={cn("flex items-center -space-x-1")}>
+                                    {[...new Set(reactions.map(r => r.type))].slice(0,3).map(type => (
+                                        <div key={type} className={cn("p-0.5 rounded-full text-sm", isBackgroundPost ? 'bg-black/50' : 'bg-background')}>
+                                            {getEmojiForReaction(type)}
+                                        </div>
+                                    ))}
+                                </div>
+                              )}
                               <span>{formatNumber(reactionCount)}</span>
                           </button>
                     </ReactionsDialog>
@@ -476,7 +496,22 @@ function PostFooter({ post, reactions, isLiked, onLike, postUrl, isOwnPost, isBa
             </div>
             <Separator className={cn(isBackgroundPost ? "bg-white/20" : "")}/>
             <div className={cn("grid w-full", gridCols)}>
-                  <ActionButton icon={Heart} onClick={onLike} onMouseDown={onLikePress} onMouseUp={onLikeRelease} onTouchStart={onLikePress} onTouchEnd={onLikeRelease} isLiked={isLiked} />
+                  <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                    <PopoverTrigger asChild>
+                        <ActionButton onPointerDown={onPointerDown} onPointerUp={onPointerUp} onClick={onLikeClick} onContextMenu={(e) => e.preventDefault()} className={cn(userReaction && `text-primary`)}>
+                           {mainReactionComponent}
+                        </ActionButton>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-1 rounded-full">
+                        <div className="flex gap-1">
+                            {reactionOptions.map(r => (
+                                <button key={r.type} onClick={() => onReaction(r.type)} className="text-2xl p-2 rounded-full hover:bg-accent transition-transform hover:scale-125">
+                                    {r.emoji}
+                                </button>
+                            ))}
+                        </div>
+                    </PopoverContent>
+                  </Popover>
                   <CommentsSheet post={post}>
                     <div role="button" className="w-full">
                        <ActionButton icon={MessageCircle} />
@@ -631,18 +666,20 @@ function PollDisplay({ poll, postId }: { poll: Poll; postId: string }) {
 }
 
 
-function ActionButton({ icon: Icon, isLiked, isSaved, ...props }: { icon: React.ElementType, label?: string, isBackgroundPost?: boolean, isLiked?: boolean, isSaved?: boolean } & React.ComponentProps<typeof Button>) {
-  const finalIsLiked = isLiked !== undefined ? isLiked : (isSaved !== undefined ? isSaved : false);
+function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: React.ElementType, children?: React.ReactNode, isSaved?: boolean } & React.ComponentProps<typeof Button>) {
+  const isToggled = isSaved !== undefined ? isSaved : false;
   return (
     <Button 
       variant="ghost" 
       className={cn(
-        "w-full",
-        finalIsLiked ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
+        "w-full text-muted-foreground hover:text-foreground",
+        (props.className || '').includes('text-primary') && 'text-primary font-bold',
+         isToggled && "text-primary font-bold"
       )}
       {...props}
     >
-      <Icon className={cn("h-5 w-5", finalIsLiked && "fill-current")} />
+      {Icon && <Icon className={cn("h-5 w-5", isToggled && "fill-current")} />}
+      {children}
     </Button>
   );
 }

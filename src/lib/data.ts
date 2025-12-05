@@ -151,7 +151,7 @@ export type Comment = {
 
 export type PostReaction = {
   user: User;
-  type: 'like' | 'angry';
+  type: 'like' | 'angry' | 'sad' | 'funny' | 'wow';
 }
 
 export type Post = {

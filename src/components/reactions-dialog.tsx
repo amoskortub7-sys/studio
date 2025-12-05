@@ -94,6 +94,14 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
         setFriends(prev => [...prev, userToFollowBack]);
         toast({ title: `You followed back ${userToFollowBack.name}.`});
     };
+
+    const reactionEmojis: Record<PostReaction['type'], string> = {
+        like: '❤️',
+        angry: '😠',
+        sad: '😢',
+        funny: '😂',
+        wow: '😮',
+    };
     
     const getButtonAction = (user: User) => {
         if (user.id === currentUser.id) return null;
@@ -135,7 +143,7 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
                             <p className="text-sm text-muted-foreground">@{reaction.user.username}</p>
                         </div>
                          <div className="flex items-center gap-2">
-                            <span className="text-xl">{reaction.type === 'like' ? '❤️' : '😠'}</span>
+                            <span className="text-xl">{reactionEmojis[reaction.type]}</span>
                             {getButtonAction(reaction.user)}
                         </div>
                     </div>

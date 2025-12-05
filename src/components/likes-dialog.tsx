@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction } from '@/lib/data';
+import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction, mockUsers } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -66,6 +66,7 @@ export function ReactionsDialog({ post, reactions, children }: { post: Post, rea
 function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
     const router = useRouter();
     const { toast } = useToast();
+    const currentUser = mockUsers[0];
     
     // Simulate relationship state management within the dialog
     const [friends, setFriends] = React.useState<User[]>(mockFriends);
@@ -93,8 +94,18 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
         setFriends(prev => [...prev, userToFollowBack]);
         toast({ title: `You followed back ${userToFollowBack.name}.`});
     };
+
+    const reactionEmojis: Record<PostReaction['type'], string> = {
+        like: '❤️',
+        angry: '😠',
+        sad: '😢',
+        funny: '😂',
+        wow: '😮',
+    };
     
     const getButtonAction = (user: User) => {
+        if (user.id === currentUser.id) return null;
+
         const isFriend = friends.some(f => f.id === user.id);
         const isFollower = followers.some(f => f.id === user.id);
 
@@ -126,13 +137,13 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
                             <Link href={`/profile/${reaction.user.username}`} className="hover:underline">
                                 <p className="font-semibold inline-flex items-center">
                                   {reaction.user.name}
-                                  {reaction.user.isVerified && <VerifiedBadge />}
+                                  <VerifiedBadge user={reaction.user} />
                                 </p>
                             </Link>
                             <p className="text-sm text-muted-foreground">@{reaction.user.username}</p>
                         </div>
                          <div className="flex items-center gap-2">
-                            <span className="text-xl">{reaction.type === 'like' ? '❤️' : '😠'}</span>
+                            <span className="text-xl">{reactionEmojis[reaction.type]}</span>
                             {getButtonAction(reaction.user)}
                         </div>
                     </div>
