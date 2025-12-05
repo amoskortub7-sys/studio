@@ -3,7 +3,8 @@
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle, User, Move } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle } from 'lucide-react';
+import AgoraRTC, { IAgoraRTCClient, IAgoraRTCRemoteUser, IMicrophoneAudioTrack, ICameraVideoTrack } from 'agora-rtc-sdk-ng';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
 import { mockUsers } from '@/lib/data';
@@ -13,6 +14,14 @@ import { useToast } from '@/hooks/use-toast';
 import { formatTime } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 
+// --- IMPORTANT ---
+// Replace with your Agora App ID.
+const AGORA_APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID || '';
+// For production, you should generate a token from your server. For testing, you can use a temporary token or null.
+const AGORA_TOKEN = process.env.NEXT_PUBLIC_AGORA_TOKEN || null;
+
+const client: IAgoraRTCClient = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+
 export default function CallPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -20,18 +29,20 @@ export default function CallPage() {
   const callType = searchParams.get('type') || 'video';
   const conversationId = searchParams.get('conversationId');
 
-  const localVideoRef = React.useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
-  const streamRef = React.useRef<MediaStream | null>(null);
+  const localVideoRef = React.useRef<HTMLDivElement>(null);
+  const remoteVideoRef = React.useRef<HTMLDivElement>(null);
+  
+  const [localTracks, setLocalTracks] = React.useState<{ audio: IMicrophoneAudioTrack | null, video: ICameraVideoTrack | null }>({ audio: null, video: null });
+  const [remoteUser, setRemoteUser] = React.useState<IAgoraRTCRemoteUser | null>(null);
 
   const [status, setStatus] = React.useState<'connecting' | 'connected' | 'denied'>('connecting');
-  const [hasPermission, setHasPermission] = React.useState(true);
   const [isMuted, setIsMuted] = React.useState(false);
   const [isCameraOff, setIsCameraOff] = React.useState(callType === 'audio');
   const [callDuration, setCallDuration] = React.useState(0);
   
-  const remoteUser = mockUsers[1];
+  const remoteUserDetails = mockUsers[1];
 
+  // --- Call Duration Timer ---
   React.useEffect(() => {
     let timer: NodeJS.Timeout | undefined;
     if (status === 'connected') {
@@ -42,62 +53,91 @@ export default function CallPage() {
     return () => clearInterval(timer);
   }, [status]);
 
-
+  // --- Agora Call Logic ---
   React.useEffect(() => {
-    const getMedia = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: callType === 'video',
-          audio: true,
+    if (!AGORA_APP_ID) {
+        toast({
+            variant: 'destructive',
+            title: 'Agora App ID Missing',
+            description: 'Please add your Agora App ID to the call page to enable calls.',
         });
-        streamRef.current = stream;
-        setHasPermission(true);
+        setStatus('denied');
+        return;
+    }
 
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
+    const channelName = conversationId || 'default-channel';
+    const uid = Math.floor(Math.random() * 10000);
+
+    const handleUserPublished = async (user: IAgoraRTCRemoteUser, mediaType: 'audio' | 'video') => {
+      await client.subscribe(user, mediaType);
+      setRemoteUser(user);
+      setStatus('connected');
+      
+      if (mediaType === 'video' && remoteVideoRef.current) {
+        user.videoTrack?.play(remoteVideoRef.current);
+      }
+      if (mediaType === 'audio') {
+        user.audioTrack?.play();
+      }
+    };
+    
+    const handleUserUnpublished = () => {
+        setRemoteUser(null);
+    };
+
+    const joinChannel = async () => {
+      try {
+        await client.join(AGORA_APP_ID, channelName, AGORA_TOKEN, uid);
+        
+        const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+        let videoTrack: ICameraVideoTrack | null = null;
+        if (callType === 'video') {
+            videoTrack = await AgoraRTC.createCameraVideoTrack();
+             if (localVideoRef.current) {
+                videoTrack.play(localVideoRef.current);
+            }
+        }
+        
+        await client.publish(Object.values({ audioTrack, videoTrack }).filter(Boolean) as (IMicrophoneAudioTrack | ICameraVideoTrack)[]);
+        setLocalTracks({ audio: audioTrack, video: videoTrack });
+        
+        // If not a video call, immediately disable the video track
+        if (callType === 'audio' && videoTrack) {
+            await videoTrack.setEnabled(false);
+            setIsCameraOff(true);
         }
 
-        // Simulate connection and show remote stream
-        const connectionTimer = setTimeout(() => {
-          setStatus('connected');
-          if (remoteVideoRef.current) {
-            // In a real app, this would be the remote stream
-            // For simulation, we reuse the local stream for video calls
-            // For audio calls, we don't show any remote video stream
-            if (callType === 'video') {
-                remoteVideoRef.current.srcObject = stream;
-            }
-          }
-        }, 2500);
-
-        return () => clearTimeout(connectionTimer);
-
       } catch (error) {
-        console.error('Error accessing media devices.', error);
-        setHasPermission(false);
+        console.error('Agora join failed:', error);
         setStatus('denied');
         toast({
-          variant: 'destructive',
-          title: 'Permissions Denied',
-          description: 'Camera and/or microphone access is required for calls.',
+            variant: 'destructive',
+            title: 'Call Failed',
+            description: 'Could not connect to the call service.',
         });
       }
     };
 
-    getMedia();
+    client.on('user-published', handleUserPublished);
+    client.on('user-unpublished', handleUserUnpublished);
+
+    joinChannel();
 
     return () => {
-      // Cleanup: stop all tracks on component unmount
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      localTracks.audio?.close();
+      localTracks.video?.close();
+      client.leave();
+      client.off('user-published', handleUserPublished);
+      client.off('user-unpublished', handleUserUnpublished);
     };
-  }, [toast, callType]);
+  }, [conversationId, callType, toast]);
 
+  // --- UI Handlers ---
   const handleEndCall = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-    }
+    localTracks.audio?.close();
+    localTracks.video?.close();
+    client.leave();
+    
     const params = new URLSearchParams();
     if (conversationId) {
       params.set('conversationId', conversationId);
@@ -110,32 +150,26 @@ export default function CallPage() {
     router.push(`/messages?${params.toString()}`);
   };
 
-  const toggleMute = () => {
-    if (streamRef.current) {
-      streamRef.current.getAudioTracks().forEach(track => {
-        track.enabled = !track.enabled;
-      });
-      setIsMuted(prev => !prev);
+  const toggleMute = async () => {
+    if (localTracks.audio) {
+      await localTracks.audio.setEnabled(!isMuted);
+      setIsMuted(!isMuted);
     }
   };
 
-  const toggleCamera = () => {
-    if (callType !== 'video') return;
-    if (streamRef.current) {
-      streamRef.current.getVideoTracks().forEach(track => {
-        track.enabled = !track.enabled;
-      });
-      setIsCameraOff(prev => !prev);
-    }
+  const toggleCamera = async () => {
+    if (callType !== 'video' || !localTracks.video) return;
+    await localTracks.video.setEnabled(!isCameraOff);
+    setIsCameraOff(!isCameraOff);
   };
 
 
   if (status === 'connecting') {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-gray-900">
-        <UserAvatar user={remoteUser} className="h-32 w-32 mb-4" />
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-gray-900 text-white">
+        <UserAvatar user={remoteUserDetails} className="h-32 w-32 mb-4" />
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="text-lg text-white">Connecting to {remoteUser.name}...</p>
+        <p className="text-lg">Calling {remoteUserDetails.name}...</p>
       </div>
     );
   }
@@ -145,9 +179,9 @@ export default function CallPage() {
       <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background p-4">
         <Alert variant="destructive" className="max-w-md">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Permissions Required</AlertTitle>
+            <AlertTitle>Call Failed</AlertTitle>
             <AlertDescription>
-                Camera and/or microphone access has been denied. Please enable them in your browser settings to use this feature.
+                Could not establish a connection. Please check your permissions and network.
             </AlertDescription>
         </Alert>
         <Button onClick={() => router.push('/messages')}>Back to Messages</Button>
@@ -155,14 +189,14 @@ export default function CallPage() {
     );
   }
 
-  const showRemoteVideo = callType === 'video' && status === 'connected';
+  const showRemoteVideo = callType === 'video' && status === 'connected' && remoteUser?.hasVideo;
 
   return (
     <div className="relative flex h-screen w-full flex-col bg-gray-900 text-white">
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4">
         <div className="text-center text-white">
-            <p className="text-xl font-bold">{remoteUser.name}</p>
+            <p className="text-xl font-bold">{remoteUserDetails.name}</p>
         </div>
         {status === 'connected' && 
             <div className="flex items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-sm font-mono">
@@ -174,14 +208,14 @@ export default function CallPage() {
 
       {/* Main content */}
       <main className="flex-1 flex items-center justify-center overflow-hidden p-4">
-        <div className="relative w-full h-full max-w-6xl max-h-[80vh] aspect-video">
-            {showRemoteVideo ? (
-                <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover rounded-xl bg-black" />
-            ) : (
+        <div className="relative w-full h-full max-w-6xl max-h-[80vh]">
+            <div ref={remoteVideoRef} className={cn("h-full w-full rounded-xl bg-black", !showRemoteVideo && 'hidden')} />
+
+            {!showRemoteVideo && (
                 <Card className="h-full w-full bg-gray-800/50 border-gray-700 flex flex-col items-center justify-center text-center">
                     <CardContent className="flex flex-col items-center justify-center p-6">
-                        <UserAvatar user={remoteUser} className="h-40 w-40 mb-6" />
-                        <h2 className="text-3xl font-bold">{remoteUser.name}</h2>
+                        <UserAvatar user={remoteUserDetails} className="h-40 w-40 mb-6" />
+                        <h2 className="text-3xl font-bold">{remoteUserDetails.name}</h2>
                         {callType === 'video' && isCameraOff ? (
                             <p className="text-muted-foreground mt-2">Camera is off</p>
                         ) : (
@@ -232,88 +266,18 @@ export default function CallPage() {
 }
 
 
-// --- Draggable Local Video Preview ---
+// --- Local Video Preview ---
 interface LocalVideoPreviewProps {
-    videoRef: React.RefObject<HTMLVideoElement>;
+    videoRef: React.RefObject<HTMLDivElement>;
     isCameraOff: boolean;
 }
 
 function LocalVideoPreview({ videoRef, isCameraOff }: LocalVideoPreviewProps) {
-    const [position, setPosition] = React.useState({ x: 20, y: 20 });
-    const dragStartPosRef = React.useRef({ x: 0, y: 0 });
-    const elementStartPosRef = React.useRef({ x: 0, y: 0 });
-    const isDraggingRef = React.useRef(false);
-    const boundsRef = React.useRef<HTMLDivElement>(null);
-
-    const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
-        isDraggingRef.current = true;
-        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-        dragStartPosRef.current = { x: clientX, y: clientY };
-        elementStartPosRef.current = { x: position.x, y: position.y };
-        e.preventDefault();
-        e.stopPropagation();
-    };
-
-    const handleDragMove = React.useCallback((e: MouseEvent | TouchEvent) => {
-        if (!isDraggingRef.current || !boundsRef.current) return;
-
-        const parentRect = boundsRef.current.offsetParent?.getBoundingClientRect();
-        if (!parentRect) return;
-
-        const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-        const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-        
-        const deltaX = clientX - dragStartPosRef.current.x;
-        const deltaY = clientY - dragStartPosRef.current.y;
-        
-        const newX = elementStartPosRef.current.x + deltaX;
-        const newY = elementStartPosRef.current.y + deltaY;
-
-        const clampedX = Math.max(0, Math.min(newX, parentRect.width - boundsRef.current.offsetWidth));
-        const clampedY = Math.max(0, Math.min(newY, parentRect.height - boundsRef.current.offsetHeight));
-
-        setPosition({ x: clampedX, y: clampedY });
-
-    }, []);
-
-    const handleDragEnd = React.useCallback(() => {
-        isDraggingRef.current = false;
-    }, []);
-    
-    React.useEffect(() => {
-        window.addEventListener('mousemove', handleDragMove);
-        window.addEventListener('touchmove', handleDragMove);
-        window.addEventListener('mouseup', handleDragEnd);
-        window.addEventListener('touchend', handleDragEnd);
-
-        return () => {
-            window.removeEventListener('mousemove', handleDragMove);
-            window.removeEventListener('touchmove', handleDragMove);
-            window.removeEventListener('mouseup', handleDragEnd);
-            window.removeEventListener('touchend', handleDragEnd);
-        };
-    }, [handleDragMove, handleDragEnd]);
-
-
     return (
         <div
-            ref={boundsRef}
-            className="absolute h-48 w-36 overflow-hidden rounded-lg border-2 border-primary bg-black group shadow-lg"
-            style={{ 
-                left: `${position.x}px`,
-                top: `${position.y}px`,
-                touchAction: 'none'
-            }}
+            className="absolute h-48 w-36 bottom-24 right-4 overflow-hidden rounded-lg border-2 border-primary bg-black group shadow-lg"
         >
-             <div 
-                className="absolute top-0 right-0 z-20 cursor-move p-2 text-white/50 group-hover:text-white"
-                onMouseDown={handleDragStart}
-                onTouchStart={handleDragStart}
-             >
-                <Move className="h-4 w-4" />
-             </div>
-            <video ref={videoRef} autoPlay playsInline muted className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
+            <div ref={videoRef} className={cn("h-full w-full object-cover scale-x-[-1]", isCameraOff && 'hidden')} />
             {isCameraOff && (
               <div className="flex h-full w-full items-center justify-center">
                 <VideoOff className="h-8 w-8 text-muted-foreground" />
@@ -323,4 +287,3 @@ function LocalVideoPreview({ videoRef, isCameraOff }: LocalVideoPreviewProps) {
         </div>
     );
 }
-
