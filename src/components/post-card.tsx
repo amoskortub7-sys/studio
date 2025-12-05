@@ -107,14 +107,6 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
-  React.useEffect(() => {
-    // This is just a mock side-effect. In a real app, this would be a server call.
-    if (userReaction) {
-      toast({ title: `You reacted with ${reactionOptions.find(r => r.type === userReaction)?.emoji}` });
-    }
-  }, [userReaction, toast]);
-  
-
   const handleReaction = (type: PostReaction['type']) => {
     setUserReaction(prevReaction => {
       if (prevReaction === type) {
@@ -716,3 +708,4 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
 }
 
   
+
