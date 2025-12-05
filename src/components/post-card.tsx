@@ -497,7 +497,9 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
     const canGift = post.author.followers > 1000 && !isOwnPost;
     const reactionCount = reactions.length;
     
-    let gridCols = 'grid-cols-4';
+    let gridCols = canGift ? 'grid-cols-5' : 'grid-cols-4';
+    if(isOwnPost) gridCols = 'grid-cols-4';
+
 
     const getEmojiForReaction = (type: PostReaction['type']) => {
         return reactionOptions.find(r => r.type === type)?.emoji || '❤️';
@@ -564,6 +566,13 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                        <ActionButton icon={MessageCircle} />
                     </div>
                   </CommentsSheet>
+                  {canGift && (
+                     <GiftingDialog currentUser={currentUser!} creator={post.author}>
+                        <div role="button" className="w-full">
+                           <ActionButton icon={Gift} />
+                        </div>
+                    </GiftingDialog>
+                  )}
                   <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
                       <ActionButton icon={Share2} />
