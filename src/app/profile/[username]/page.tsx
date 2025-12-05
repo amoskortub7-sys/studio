@@ -289,7 +289,7 @@ export default function ProfilePage() {
                     <div className="mt-2 flex justify-center gap-4 text-sm">
                         <UserListDialog title="Followers" users={userFollowers}>
                             <button className="hover:underline">
-                                strong>{formatNumber(followersCount)}</strong> followers
+                                <strong>{formatNumber(followersCount)}</strong> followers
                             </button>
                         </UserListDialog>
                         <UserListDialog title="Following" users={userFollowing}>
