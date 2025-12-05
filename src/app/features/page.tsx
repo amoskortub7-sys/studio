@@ -31,6 +31,11 @@ import {
   ImageIcon,
   Banknote,
   CheckCircle,
+  UserPlus,
+  MapPin,
+  Smile,
+  Sticker,
+  Type as TypeIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -55,7 +60,7 @@ const features = [
   {
     icon: Send,
     title: "Real-Time Messaging",
-    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, and fun features like custom themes, emoji reactions, voice memos, image sharing, and in-chat polls.",
+    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, voice memos, image sharing, and in-chat polls. Personalize your chats with custom themes, including unique AI-generated backgrounds.",
   },
   {
     icon: Music,
@@ -125,6 +130,16 @@ const creatorTools = [
         icon: BarChart3,
         title: 'Interactive Polls',
         description: 'Engage your audience directly by adding polls to your posts to gather opinions and feedback.'
+    },
+    {
+        icon: UserPlus,
+        title: 'Advanced Post Tools',
+        description: 'Enhance your posts by adding relevant hashtags, tagging friends, checking in at a location, and sharing how you\'re feeling to make your content more discoverable and personal.'
+    },
+     {
+        icon: Palette,
+        title: 'Creative Editing Effects',
+        description: 'Bring your video and story content to life with a variety of editing tools, including AI-powered visual effects, fun stickers, and custom text overlays.'
     }
 ]
 
@@ -238,5 +253,3 @@ export default function FeaturesPage() {
     </div>
   );
 }
-
-    
