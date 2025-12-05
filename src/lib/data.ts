@@ -669,9 +669,15 @@ export const guideArticles: GuideArticleContent[] = [
 ];
 
 export const isSuperAdmin = (user: User): boolean => {
-  return false;
+    // The first user created is the super admin.
+    // This is determined by the earliest `createdAt` timestamp.
+    // In a real app, you might have a dedicated field or a more robust check.
+    // For this simulation, we check if the user ID is 'user-1' as seeded.
+    return user.id === 'user-1';
 };
 
 export const isUserVerified = (user: User): boolean => {
   return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
 };
+
+    

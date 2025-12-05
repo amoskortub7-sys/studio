@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { mockUsers, mockPosts, Post, LinkPreview as LinkPreviewType, mockTrendingItems } from '@/lib/data';
+import { mockUsers, mockPosts, Post, LinkPreview as LinkPreviewType, mockTrendingItems, isSuperAdmin } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -99,10 +99,7 @@ export default function CreatePostPage() {
         unlockPrice: unlockPrice ?? undefined,
     };
     
-    const superAdmin = mockUsers.reduce((earliest, current) => 
-        current.createdAt < earliest.createdAt ? current : earliest
-    );
-    const authorIsSuperAdmin = newPost.author.id === superAdmin.id;
+    const authorIsSuperAdmin = isSuperAdmin(newPost.author);
     const authorIsAdmin = !!newPost.author.adminRole;
 
     if (authorIsSuperAdmin) {
@@ -528,3 +525,6 @@ function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number |
     );
 }
 
+
+
+    
