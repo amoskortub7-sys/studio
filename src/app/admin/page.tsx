@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -33,6 +32,7 @@ import {
   Megaphone,
   Coins,
   Settings,
+  Diamond,
 } from 'lucide-react';
 import {
   LineChart,
@@ -1540,3 +1540,5 @@ function EditPackageDialog({ children, pkg, onSave }: { children: React.ReactNod
         </Dialog>
     )
 }
+
+    
