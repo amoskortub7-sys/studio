@@ -56,6 +56,7 @@ import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Label } from './ui/label';
 import { AppContext } from './app-shell';
+import { createPost } from '@/services/postService';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -136,39 +137,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     setImagePreviews(previews => previews.filter((_, i) => i !== index));
   }
 
-  const handleNext = () => {
-    if (!content.trim() && imagePreviews.length === 0 && !poll) {
-        toast({
-            variant: "destructive",
-            title: "Nothing to post",
-            description: "Write something or add media to create a post."
-        });
-        return;
-    }
-    
-    const newPost: Post = {
-        id: `post-${Date.now()}`,
-        author: user,
-        content: content,
-        images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
-        poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(o => ({text: o, votes: 0})) } : undefined,
-        reactions: [],
-        comments: [],
-        shares: 0,
-        createdAt: 'Just now',
-    };
-
-    mockPosts.unshift(newPost);
-    toast({
-        title: "Post Published!",
-        description: "Your post is now live.",
-    });
-
-    if (onPostCreated) {
-        onPostCreated();
-    }
-  }
-
   const handleSetPoll = (newPoll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] } | null) => {
     setPoll(newPoll);
     if (newPoll) {
@@ -178,7 +146,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
   const formRef = React.useRef<HTMLFormElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim() && imagePreviews.length === 0 && !poll) {
       toast({
@@ -189,27 +157,37 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       return;
     }
 
-    const newPost: Post = {
-      id: `post-${Date.now()}`,
+    // In a real app, you would upload images and get URLs first.
+    // For now, we'll use the base64 previews which is not ideal for production.
+    const newPostData = {
       author: user,
       content,
       images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
       poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
       background: hasBackground ? background : undefined,
       unlockPrice: unlockPrice ?? undefined,
-      reactions: [],
-      comments: [],
-      shares: 0,
-      createdAt: 'Just now',
     };
 
-    mockPosts.unshift(newPost);
-    if (onPostCreated) onPostCreated();
+    try {
+      await createPost(newPostData);
+      
+      if (onPostCreated) onPostCreated();
 
-    toast({
-      title: "Post Published!",
-      description: "Your post is now live.",
-    });
+      toast({
+        title: "Post Published!",
+        description: "Your post is now live.",
+      });
+      // Force a page reload to see the new post from the database
+      router.refresh();
+
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: "destructive",
+        title: "Failed to create post",
+        description: "There was an error saving your post. Please try again."
+      });
+    }
   }
 
   const formContent = (

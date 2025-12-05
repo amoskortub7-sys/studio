@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Stories } from '@/components/stories';
@@ -12,6 +13,7 @@ import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/components/app-shell';
+import { getPosts } from '@/services/postService';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
@@ -22,9 +24,6 @@ export default function HomePage() {
 
   React.useEffect(() => {
     if (!currentUser) {
-      // In a real app with auth, you'd probably redirect here.
-      // For now, we'll just load the default feed if no user is found.
-      setPosts(mockPosts);
       setIsLoading(false);
       return;
     }
@@ -32,7 +31,9 @@ export default function HomePage() {
     const getRankedFeed = async () => {
       setIsLoading(true);
       try {
-        const postInputs = mockPosts.map(p => ({ 
+        const initialPosts = await getPosts();
+
+        const postInputs = initialPosts.map(p => ({ 
             id: p.id, 
             content: p.content, 
             authorId: p.author.id 
@@ -44,12 +45,10 @@ export default function HomePage() {
           userInterests: currentUser.bio || 'general topics',
         });
 
-        // Create a map for quick lookups
-        const postMap = new Map(mockPosts.map(p => [p.id, p]));
+        const postMap = new Map(initialPosts.map(p => [p.id, p]));
         const rankedPosts = result.rankedPostIds.map(id => postMap.get(id)).filter((p): p is Post => !!p);
         
-        // Add any posts that weren't ranked to the end of the list
-        const unrankedPosts = mockPosts.filter(p => !result.rankedPostIds.includes(p.id));
+        const unrankedPosts = initialPosts.filter(p => !result.rankedPostIds.includes(p.id));
         
         setPosts([...rankedPosts, ...unrankedPosts]);
 
@@ -61,7 +60,8 @@ export default function HomePage() {
             description: "Showing a default feed instead.",
         });
         // Fallback to default chronological feed on error
-        setPosts(mockPosts);
+        const initialPosts = await getPosts();
+        setPosts(initialPosts);
       } finally {
         setIsLoading(false);
       }
