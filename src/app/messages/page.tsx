@@ -42,6 +42,7 @@ import {
     Smile,
     ThumbsUp,
     FileVideo,
+    MapPin,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
@@ -71,16 +72,20 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AppContext } from '@/components/app-shell';
 
 
 export default function MessagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
+  const appContext = React.useContext(AppContext);
   const selectedConversationId = searchParams.get('conversationId');
 
   const [conversations, setConversations] = React.useState(mockConversations);
-  const currentUser = mockUsers[0];
+  
+  if (!appContext) return null;
+  const { currentUser, isFreeMode } = appContext;
 
   const selectedConvo = React.useMemo(() => {
     return conversations.find(c => c.id === selectedConversationId);
@@ -180,7 +185,7 @@ export default function MessagesPage() {
   if (isMobile && selectedConvo) {
     return (
       <div className="h-screen">
-        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant}/>
+        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
       </div>
     );
   }
@@ -191,8 +196,8 @@ export default function MessagesPage() {
         <ConversationList 
           conversations={conversations}
           onSelectConvo={handleSelectConvo}
-          onUpdateConversation={handleUpdateConversation}
           selectedConvoId={selectedConvo?.id}
+          onUpdateConversation={handleUpdateConversation}
           currentUser={currentUser}
           getParticipant={getParticipant}
           onCreateConversation={handleCreateConversation}
@@ -201,7 +206,7 @@ export default function MessagesPage() {
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} />
+          <ChatView conversation={selectedConvo} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -408,7 +413,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
   );
 }
 
-function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined;}) {
+function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean;}) {
     const [messages, setMessages] = React.useState(conversation.messages);
     const [newMessage, setNewMessage] = React.useState('');
     const [isTyping, setIsTyping] = React.useState(false);
@@ -720,7 +725,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 </div>
                             ) : msg.voiceMemo ? (
                                 <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
-                            ) : msg.image ? (
+                            ) : msg.image && !isFreeMode ? (
                                 <Image 
                                     src={msg.image.imageUrl} 
                                     alt="Sent image" 
@@ -728,6 +733,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                     height={300}
                                     className="rounded-lg object-cover w-full max-w-[300px]"
                                 />
+                            ) : msg.image && isFreeMode ? (
+                                <div className="p-4 flex items-center gap-2 text-muted-foreground"><ImageIcon className="h-4 w-4"/> Image hidden</div>
                             ) : (
                                 <p className="break-words">{renderContent(msg.content)}</p>
                             )}

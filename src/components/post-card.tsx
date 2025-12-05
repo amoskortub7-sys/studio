@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark, Image as ImageIcon } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User, PostReaction } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -33,6 +33,7 @@ import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
 import { VerifiedBadge } from './verified-badge';
+import { AppContext } from './app-shell';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -74,7 +75,9 @@ const reactionOptions: { type: PostReaction['type']; emoji: string }[] = [
 export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions || []);
-  const [currentUser, setCurrentUser] = React.useState(mockUsers.find(u => u.id === 'user-1'));
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
+  
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
     if (!currentUser) return null;
     const reaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
@@ -95,9 +98,10 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const { toast } = useToast();
   
-  if (!currentUser) {
+  if (!currentUser || !appContext) {
     return null; // Or a loading/error state
   }
+  const { isFreeMode } = appContext;
 
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
@@ -146,7 +150,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
     if (currentUser.gold >= post.unlockPrice) {
       const newBalance = currentUser.gold - post.unlockPrice;
       // In a real app, this would be a backend call
-      setCurrentUser({ ...currentUser, gold: newBalance });
+      appContext.setCurrentUser({ ...currentUser, gold: newBalance });
       post.author.creatorBalance = {
         ...post.author.creatorBalance,
         gold: (post.author.creatorBalance?.gold || 0) + (post.unlockPrice * 0.8),
@@ -252,14 +256,20 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     </p>
                 </div>
                  <div className="flex justify-center py-4">
-                    <Image
-                        src={post.images[0].imageUrl}
-                        alt="New profile picture"
-                        width={128}
-                        height={128}
-                        className="rounded-full aspect-square object-cover border-4 border-background"
-                        data-ai-hint={post.images[0].imageHint}
-                    />
+                    {!isFreeMode ? (
+                        <Image
+                            src={post.images[0].imageUrl}
+                            alt="New profile picture"
+                            width={128}
+                            height={128}
+                            className="rounded-full aspect-square object-cover border-4 border-background"
+                            data-ai-hint={post.images[0].imageHint}
+                        />
+                    ) : (
+                        <div className="w-32 h-32 rounded-full bg-muted border-4 border-background flex items-center justify-center">
+                            <ImageIcon className="w-16 h-16 text-muted-foreground"/>
+                        </div>
+                    )}
                 </div>
                  <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
@@ -276,13 +286,19 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     </p>
                 </div>
                 <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
-                    <Image
-                        src={post.images[0].imageUrl}
-                        alt="New cover photo"
-                        fill
-                        className="object-cover"
-                        data-ai-hint={post.images[0].imageHint}
-                    />
+                    {!isFreeMode ? (
+                        <Image
+                            src={post.images[0].imageUrl}
+                            alt="New cover photo"
+                            fill
+                            className="object-cover"
+                            data-ai-hint={post.images[0].imageHint}
+                        />
+                    ) : (
+                         <div className="w-full h-full bg-muted flex items-center justify-center">
+                            <ImageIcon className="w-16 h-16 text-muted-foreground"/>
+                        </div>
+                    )}
                 </div>
                  <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
@@ -290,32 +306,33 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
             <div
               className={cn(
                   'relative w-full flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden min-h-[350px]',
-                  post.background?.startsWith('bg-gradient') ? post.background : ''
+                  !isFreeMode && post.background?.startsWith('bg-gradient') ? post.background : '',
+                  isFreeMode && 'bg-secondary'
               )}
-              style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+              style={{ backgroundImage: !isFreeMode && post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
             >
-              <div className="absolute inset-0 bg-black/20" />
+              {!isFreeMode && <div className="absolute inset-0 bg-black/20" />}
               <header className="relative flex-row items-center gap-3 flex z-10">
                   <Link href={`/profile/${post.author.username}`}>
                       <UserAvatar user={post.author} className="h-10 w-10" />
                   </Link>
                   <div className="flex-1">
                     <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                      <p className="font-semibold text-white/90 inline-flex items-center">
+                      <p className={cn("font-semibold inline-flex items-center", isFreeMode ? 'text-foreground' : 'text-white/90')}>
                           {post.author.name}
                           <VerifiedBadge user={post.author} />
                           {post.coAuthors && post.coAuthors.length > 0 && (
-                              <span className="ml-1 font-normal text-white/70">
+                              <span className={cn("ml-1 font-normal", isFreeMode ? 'text-muted-foreground' : 'text-white/70')}>
                                   with {post.coAuthors.map(author => author.name).join(', ')}
                               </span>
                           )}
                       </p>
                     </Link>
-                    <p className="text-xs text-white/70">{post.createdAt}</p>
+                    <p className={cn("text-xs", isFreeMode ? 'text-muted-foreground' : 'text-white/70')}>{post.createdAt}</p>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white">
+                      <Button variant="ghost" size="icon" className={cn("h-9 w-9", isFreeMode ? '' : 'text-white/90 hover:bg-white/20 hover:text-white')}>
                           <MoreHorizontal className="h-5 w-5" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -337,7 +354,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   </DropdownMenu>
               </header>
               <div className="relative flex-1 flex items-center justify-center">
-                <p className="text-center text-2xl font-bold text-white drop-shadow-md p-6">{post.content}</p>
+                <p className={cn("text-center text-2xl font-bold p-6", isFreeMode ? 'text-foreground' : 'text-white drop-shadow-md')}>{post.content}</p>
               </div>
                <div className="relative z-10">
                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
@@ -405,13 +422,13 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 )}
               </p>
 
-              {post.video && (
+              {!isFreeMode && post.video && (
                   <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
                       <video src={post.video} className="w-full" controls playsInline />
                   </div>
               )}
 
-              {post.images && post.images.length > 0 && (
+              {!isFreeMode && post.images && post.images.length > 0 && (
                 <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
                   <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
                 </div>
@@ -421,7 +438,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   <PollDisplay poll={post.poll} postId={post.id} />
               )}
               
-              {post.linkPreview && (
+              {!isFreeMode && post.linkPreview && (
                 <LinkPreviewCard preview={post.linkPreview} />
               )}
             </CardContent>
@@ -429,7 +446,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
             <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
           </>
         )}
-        {isLocked && (
+        {isLocked && !isFreeMode && (
             <div className="absolute inset-0 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center text-center p-8">
                 <Lock className="h-16 w-16 text-muted-foreground mb-4"/>
                 <h3 className="text-xl font-bold">This post is locked</h3>
@@ -446,7 +463,10 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
 }
 
 function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, onPointerDown, onPointerUp, postUrl, isOwnPost, isBackgroundPost, onBoost, onSave, isSaved, isPopoverOpen, setIsPopoverOpen }: { post: Post, reactions: PostReaction[], onReaction: (type: PostReaction['type']) => void; userReaction: PostReaction['type'] | null, onLikeClick: (e: React.MouseEvent) => void; onPointerDown: () => void; onPointerUp: () => void; postUrl: string, isOwnPost: boolean, isBackgroundPost?: boolean, onBoost: () => void; onSave: () => void, isSaved: boolean; isPopoverOpen: boolean; setIsPopoverOpen: (open: boolean) => void; }) {
-    const currentUser = mockUsers[0];
+    const appContext = React.useContext(AppContext);
+    if (!appContext) return null;
+    const { currentUser } = appContext;
+    
     const canGift = post.author.followers > 1000 && !isOwnPost;
     const reactionCount = reactions.length;
     
@@ -706,6 +726,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
-  
-

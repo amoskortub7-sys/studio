@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from 'next/link';
@@ -10,10 +11,12 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import { AppContext } from './app-shell';
 
 export function Stories() {
   const currentUser = mockUsers[0];
   const [stories, setStories] = React.useState(mockStories);
+  const appContext = React.useContext(AppContext);
 
   // This is a bit of a hack to force a re-render when the mock data changes
   // In a real app, this would be handled by a state management library
@@ -26,6 +29,9 @@ export function Stories() {
     return () => clearInterval(interval);
   }, [stories]);
 
+  if (appContext?.isFreeMode) {
+    return null;
+  }
 
   return (
     <section>

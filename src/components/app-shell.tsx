@@ -23,6 +23,7 @@ import {
   Shield,
   Download,
   FileText,
+  Type,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,8 @@ import { MiniPlayer } from './music/mini-player';
 import { Separator } from './ui/separator';
 import { AdBanner } from './ad-banner';
 import { VIMoreLogo } from './icons/logo';
+import { Switch } from './ui/switch';
+import { Label } from './ui/label';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -82,6 +85,8 @@ export const AppContext = React.createContext<{
     updateConversation: (updatedConvo: Conversation) => void;
     createConversation: (newConvo: Conversation) => void;
     setCurrentUser: (user: UserType) => void;
+    isFreeMode: boolean;
+    toggleFreeMode: () => void;
 } | null>(null);
 
 
@@ -94,6 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   
   const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
   const [conversations, setConversations] = React.useState(mockConversations);
+  const [isFreeMode, setIsFreeMode] = React.useState(false);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -178,6 +184,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push(`/messages?conversationId=${newConvo.id}`);
   }
 
+  const toggleFreeMode = () => setIsFreeMode(prev => !prev);
+
 
   const CreatePostButton = (
     <Button variant="ghost" size="icon" className="rounded-full">
@@ -196,6 +204,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       updateConversation: handleUpdateConversation,
       createConversation: handleCreateConversation,
       setCurrentUser: setCurrentUser,
+      isFreeMode,
+      toggleFreeMode,
   };
 
   if (isMobile) {
@@ -245,6 +255,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 <p className="text-sm text-muted-foreground">@{currentUser.username}</p>
                             </Link>
                         </header>
+                        <Separator />
+                        <div className="p-4">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="free-mode-mobile" className="flex items-center gap-3 text-base">
+                                    <Type /> Free Mode
+                                </Label>
+                                <Switch id="free-mode-mobile" checked={isFreeMode} onCheckedChange={toggleFreeMode} />
+                            </div>
+                        </div>
                         <Separator />
                         <nav className="flex-1 p-2">
                             {installPromptEvent && (
@@ -416,6 +435,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
+                <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                    <div className="flex items-center justify-between w-full">
+                        <Label htmlFor="free-mode-desktop" className="flex items-center gap-2 cursor-pointer">
+                            <Type className="h-4 w-4" /> Free Mode
+                        </Label>
+                        <Switch id="free-mode-desktop" checked={isFreeMode} onCheckedChange={toggleFreeMode} />
+                    </div>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 {installPromptEvent && (
                     <DropdownMenuItem onClick={handleInstallClick}>
                         <Download className="mr-2 h-4 w-4" />

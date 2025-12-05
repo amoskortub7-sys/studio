@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -35,6 +35,7 @@ import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 import { isUserVerified } from '@/lib/data';
+import { AppContext } from '@/components/app-shell';
 
 
 export default function ProfilePage() {
@@ -48,7 +49,11 @@ export default function ProfilePage() {
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
   
   const [user, setUser] = React.useState(() => mockUsers.find((u) => u.username === username));
-  const [currentUser, setCurrentUser] = React.useState(() => mockUsers.find(u => u.id === 'user-1')); // Assuming user-1 is current
+  
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
+  const isFreeMode = appContext?.isFreeMode;
+
   const isCurrentUserProfile = user?.id === currentUser?.id;
 
   const [isFollowing, setIsFollowing] = React.useState(() => mockFriends.some(f => f.id === user?.id));
@@ -66,8 +71,8 @@ export default function ProfilePage() {
   }, [username, currentUser]);
 
 
-  if (!user || !currentUser) {
-    notFound();
+  if (!user || !currentUser || !appContext) {
+    return null; // Or a loading state
   }
   
   const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, user.followers);
@@ -109,16 +114,16 @@ export default function ProfilePage() {
     if (isSubscribed) {
         // Cancel subscription logic
         setIsSubscribed(false);
-        setCurrentUser(prev => ({...prev!, subscriptions: prev?.subscriptions?.filter(id => id !== user.id)}));
+        appContext.setCurrentUser({...currentUser!, subscriptions: currentUser?.subscriptions?.filter(id => id !== user.id)});
         toast({ title: `Subscription to ${user.name} cancelled.` });
     } else {
         // Subscribe logic
         if (currentUser.diamonds >= 10) {
-            setCurrentUser(prev => ({
-                ...prev!, 
-                diamonds: prev!.diamonds - 10,
-                subscriptions: [...(prev?.subscriptions || []), user.id]
-            }));
+            appContext.setCurrentUser({
+                ...currentUser!, 
+                diamonds: currentUser!.diamonds - 10,
+                subscriptions: [...(currentUser?.subscriptions || []), user.id]
+            });
             // In a real app, this would be a backend transaction
             user.creatorBalance.diamonds += 8;
             setIsSubscribed(true);
@@ -237,14 +242,18 @@ export default function ProfilePage() {
           <Card className="overflow-hidden rounded-lg border shadow-sm">
             <CardContent className="p-0">
               <div className="relative group h-48 w-full sm:h-60 block">
-                <Image 
-                  src={user.coverPhoto.imageUrl}
-                  alt={`${user.name}'s cover photo`}
-                  fill
-                  className="object-cover"
-                  data-ai-hint={user.coverPhoto.imageHint}
-                  priority
-                />
+                {!isFreeMode ? (
+                  <Image 
+                    src={user.coverPhoto.imageUrl}
+                    alt={`${user.name}'s cover photo`}
+                    fill
+                    className="object-cover"
+                    data-ai-hint={user.coverPhoto.imageHint}
+                    priority
+                  />
+                ) : (
+                  <div className="h-full w-full bg-muted" />
+                )}
                  {isCurrentUserProfile && (
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
@@ -259,7 +268,7 @@ export default function ProfilePage() {
               
               <div className="relative flex flex-col items-center p-4 pt-0">
                 <div className="absolute -top-16 group">
-                   <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
+                   <UserAvatar user={user} className="h-32 w-32 border-4 border-background" isFreeMode={isFreeMode}/>
                    {isCurrentUserProfile && (
                      <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
                         <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
@@ -280,7 +289,7 @@ export default function ProfilePage() {
                     <div className="mt-2 flex justify-center gap-4 text-sm">
                         <UserListDialog title="Followers" users={userFollowers}>
                             <button className="hover:underline">
-                                <strong>{formatNumber(followersCount)}</strong> followers
+                                strong>{formatNumber(followersCount)}</strong> followers
                             </button>
                         </UserListDialog>
                         <UserListDialog title="Following" users={userFollowing}>
@@ -355,7 +364,7 @@ export default function ProfilePage() {
                   </DropdownMenu>
                 </div>
                 
-                {user.highlights && user.highlights.length > 0 && (
+                {!isFreeMode && user.highlights && user.highlights.length > 0 && (
                   <div className="w-full">
                     <Separator className="mt-6 mb-4" />
                     <StoryHighlights highlights={user.highlights} onHighlightClick={handleHighlightClick}/>
@@ -369,11 +378,11 @@ export default function ProfilePage() {
             <TabsList className="flex w-full justify-around rounded-none border-b bg-transparent p-0">
               <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Posts</TabsTrigger>
               <TabsTrigger value="about" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">About</TabsTrigger>
-              <TabsTrigger value="reels" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Reels</TabsTrigger>
+              {!isFreeMode && <TabsTrigger value="reels" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Reels</TabsTrigger>}
               {isCurrentUserProfile && (
                 <TabsTrigger value="saved" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Saved</TabsTrigger>
               )}
-              <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Media</TabsTrigger>
+              {!isFreeMode && <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none">Media</TabsTrigger>}
             </TabsList>
             <TabsContent value="posts" className="mt-6 space-y-6">
                 {pinnedPost && (
