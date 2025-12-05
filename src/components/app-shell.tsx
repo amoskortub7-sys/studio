@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   Shield,
   Download,
+  FileText,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -264,6 +265,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                              <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <Shield /> Admin
+                                </Button>
+                            </Link>
+                             <Link href="/features" onClick={() => setIsMobileMenuOpen(false)}>
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                    <FileText /> How It Works
                                 </Button>
                             </Link>
                              <Link href="/reels" onClick={() => setIsMobileMenuOpen(false)}>
