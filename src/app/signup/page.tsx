@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -15,17 +15,110 @@ import { useToast } from '@/hooks/use-toast';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { Loader2 } from 'lucide-react';
 import { getImage } from '@/lib/data';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+
+declare global {
+    interface Window {
+        recaptchaVerifier?: RecaptchaVerifier;
+        confirmationResult?: ConfirmationResult;
+    }
+}
+
 
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  // Email form state
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [name, setName] = React.useState('');
   const [username, setUsername] = React.useState('');
-  const [isLoading, setIsLoading] = React.useState(false);
 
-  const handleSignUp = async (e: React.FormEvent) => {
+  // Phone form state
+  const [phoneNumber, setPhoneNumber] = React.useState('');
+  const [otp, setOtp] = React.useState('');
+  const [step, setStep] = React.useState<'enterPhone' | 'enterOtp'>('enterPhone');
+
+  const setupRecaptcha = () => {
+    if (!window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+        }
+      });
+    }
+    return window.recaptchaVerifier;
+  }
+
+  const handlePhoneSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    if (step === 'enterPhone') {
+      try {
+        const appVerifier = setupRecaptcha();
+        const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+        window.confirmationResult = confirmationResult;
+        setStep('enterOtp');
+        toast({ title: 'Verification code sent!', description: 'Please check your phone for the OTP.' });
+      } catch (error: any) {
+        console.error('SMS not sent:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Failed to Send Code',
+          description: error.message || 'Please check the phone number and try again.',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    } else { // step === 'enterOtp'
+        if (!window.confirmationResult) {
+             toast({ variant: 'destructive', title: 'Verification failed. Please try again.' });
+             setIsLoading(false);
+             return;
+        }
+        try {
+            const result = await window.confirmationResult.confirm(otp);
+            const user = result.user;
+
+             // Create user document in Firestore
+            await setDoc(doc(db, "users", user.uid), {
+                name: name,
+                username: username.toLowerCase(),
+                phoneNumber: user.phoneNumber,
+                createdAt: new Date(),
+                bio: '',
+                role: 'user',
+                followers: 0,
+                following: 0,
+                gold: 0,
+                diamonds: 0,
+                avatar: getImage('profile1'),
+                coverPhoto: getImage('cover1'),
+            });
+            
+            toast({ title: 'Account Created!', description: 'Welcome to VIMore.' });
+            router.push('/');
+
+        } catch (error: any) {
+            console.error('OTP verification failed:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Verification Failed',
+                description: 'The code you entered is invalid. Please try again.',
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }
+  };
+
+
+  const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
       toast({
@@ -56,8 +149,8 @@ export default function SignupPage() {
         following: 0,
         gold: 0,
         diamonds: 0,
-        avatar: getImage('profile1'), // default avatar
-        coverPhoto: getImage('cover1'), // default cover
+        avatar: getImage('profile1'),
+        coverPhoto: getImage('cover1'),
       });
 
       toast({ title: 'Account Created!', description: 'Welcome to VIMore.' });
@@ -83,49 +176,105 @@ export default function SignupPage() {
           <CardDescription>Enter your information to get started</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSignUp} className="space-y-4">
-             <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="name">Name</Label>
-                    <Input id="name" placeholder="Max" required value={name} onChange={(e) => setName(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="username">Username</Label>
-                    <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
-                </div>
+            <Tabs defaultValue="email">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="email">Email</TabsTrigger>
+                    <TabsTrigger value="phone">Phone</TabsTrigger>
+                </TabsList>
+                <TabsContent value="email" className="pt-4">
+                    <form onSubmit={handleEmailSignUp} className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="name">Name</Label>
+                                <Input id="name" placeholder="Max" required value={name} onChange={(e) => setName(e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="username">Username</Label>
+                                <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                            id="email"
+                            type="email"
+                            placeholder="m@example.com"
+                            required
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                        />
+                        </div>
+                        <div className="space-y-2">
+                        <Label htmlFor="password">Password</Label>
+                        <Input
+                            id="password"
+                            type="password"
+                            required
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                        />
+                        </div>
+                        <Button type="submit" className="w-full" disabled={isLoading}>
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Create account
+                        </Button>
+                    </form>
+                </TabsContent>
+                <TabsContent value="phone" className="pt-4">
+                     <form onSubmit={handlePhoneSignUp} className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="phone-name">Name</Label>
+                                <Input id="phone-name" placeholder="Max" required value={name} onChange={(e) => setName(e.target.value)} disabled={step === 'enterOtp'}/>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="phone-username">Username</Label>
+                                <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} disabled={step === 'enterOtp'}/>
+                            </div>
+                        </div>
+                         {step === 'enterPhone' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="phone">Phone Number</Label>
+                                <Input
+                                    id="phone"
+                                    type="tel"
+                                    placeholder="+1 201-555-0123"
+                                    required
+                                    value={phoneNumber}
+                                    onChange={(e) => setPhoneNumber(e.target.value)}
+                                />
+                            </div>
+                         )}
+                         {step === 'enterOtp' && (
+                             <div className="space-y-2 text-center">
+                                <Label htmlFor="otp">Enter Verification Code</Label>
+                                <InputOTP maxLength={6} value={otp} onChange={setOtp}>
+                                    <InputOTPGroup className="mx-auto">
+                                        <InputOTPSlot index={0} />
+                                        <InputOTPSlot index={1} />
+                                        <InputOTPSlot index={2} />
+                                        <InputOTPSlot index={3} />
+                                        <InputOTPSlot index={4} />
+                                        <InputOTPSlot index={5} />
+                                    </InputOTPGroup>
+                                </InputOTP>
+                                <p className="text-xs text-muted-foreground">A 6-digit code was sent to {phoneNumber}</p>
+                            </div>
+                         )}
+                        <Button type="submit" className="w-full" disabled={isLoading}>
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {step === 'enterPhone' ? 'Send Code' : 'Verify & Sign Up'}
+                        </Button>
+                    </form>
+                </TabsContent>
+            </Tabs>
+            <div id="recaptcha-container"></div>
+            <div className="mt-4 text-center text-sm">
+                Already have an account?{' '}
+                <Link href="/login" className="underline">
+                Log in
+                </Link>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create account
-            </Button>
-          </form>
-          <div className="mt-4 text-center text-sm">
-            Already have an account?{' '}
-            <Link href="/login" className="underline">
-              Log in
-            </Link>
-          </div>
         </CardContent>
       </Card>
     </div>
