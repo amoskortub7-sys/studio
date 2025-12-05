@@ -23,6 +23,7 @@ import {
   Search,
   Pencil,
   Wallet,
+  Unlock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -42,6 +43,7 @@ import { getImage } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { manageBoost } from '@/ai/flows/manage-boost-flow';
+import { Badge } from '@/components/ui/badge';
 
 
 const audienceOptions = [
@@ -68,6 +70,9 @@ export default function CreatePostPage() {
   const [linkPreview, setLinkPreview] = React.useState<LinkPreviewType | null>(null);
   const [allowComments, setAllowComments] = React.useState(true);
   const [saveToDevice, setSaveToDevice] = React.useState(false);
+  const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
+  
+  const isEligibleForLock = currentUser.followers > 10000;
 
 
   React.useEffect(() => {
@@ -91,6 +96,7 @@ export default function CreatePostPage() {
         comments: [],
         shares: 0,
         createdAt: 'Just now',
+        unlockPrice: unlockPrice ?? undefined,
     };
     
     const superAdmin = mockUsers.reduce((earliest, current) => 
@@ -276,6 +282,19 @@ export default function CreatePostPage() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {isEligibleForLock && (
+                <LockPostButton onSetPrice={setUnlockPrice}>
+                    <button className="w-full">
+                        <SettingsRow 
+                            icon={unlockPrice ? Unlock : Lock} 
+                            title="Lock Post"
+                            subtitle={unlockPrice ? `Unlock for ${unlockPrice} 🪙` : 'Set an unlock price'}
+                            hasChevron 
+                        />
+                    </button>
+                </LockPostButton>
+            )}
 
             {isMobile ? (
                 <Sheet>
@@ -464,3 +483,48 @@ function AddHashtagsDialog({ children, onHashtagSelect }: { children: React.Reac
     </Dialog>
   )
 }
+
+function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number | null) => void; children: React.ReactNode }) {
+    const [price, setPrice] = React.useState('');
+    
+    const handleSave = () => {
+        const priceNum = parseInt(price, 10);
+        if (!isNaN(priceNum) && priceNum > 0) {
+            onSetPrice(Math.min(priceNum, 200)); // Cap at 200
+        }
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Lock Post</DialogTitle>
+                    <p className="text-sm text-muted-foreground pt-2">Set an unlock price in Gold 🪙. Viewers will have to pay this amount to see your post. Max 200 🪙.</p>
+                </DialogHeader>
+                <div className="flex items-center gap-2">
+                    <Input
+                        type="number"
+                        placeholder="Unlock price (1-200)"
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        min="1"
+                        max="200"
+                    />
+                    <span className="text-xl">🪙</span>
+                </div>
+                <DialogFooter className="gap-2 sm:gap-0">
+                     <DialogClose asChild>
+                        <Button variant="outline" onClick={() => onSetPrice(null)}>
+                            <Unlock className="mr-2 h-4 w-4"/> Remove Lock
+                        </Button>
+                    </DialogClose>
+                    <DialogClose asChild>
+                        <Button onClick={handleSave} disabled={!price}>Set Price</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+

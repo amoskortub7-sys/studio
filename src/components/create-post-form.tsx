@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -190,6 +191,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
       poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
       background: hasBackground ? background : undefined,
+      unlockPrice: unlockPrice ?? undefined,
       reactions: [],
       comments: [],
       shares: 0,
@@ -229,6 +231,14 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 ))}
                 </DropdownMenuContent>
             </DropdownMenu>
+            {isEligibleForLock && (
+                <LockPostButton onSetPrice={setUnlockPrice} isLocked={!!unlockPrice}>
+                    <Button variant="outline" size="sm" className="h-7 rounded-full text-xs">
+                        {unlockPrice ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
+                        {unlockPrice ? `${unlockPrice} 🪙` : 'Lock'}
+                    </Button>
+                </LockPostButton>
+            )}
           </div>
         </div>
       </div>
@@ -661,7 +671,7 @@ export function CreatePollButton({ children, setPoll }: { children: React.ReactN
   )
 }
 
-export function PostPoll({ poll, onRemove }: { poll: { question: string; options: string[] }; onRemove: () => void; }) {
+export function PostPoll({ poll, onRemove }: { poll: { question: string; options: string[] }; onRemove?: () => void; }) {
   return (
     <div className="relative mt-4 rounded-lg border p-4">
       <h3 className="font-semibold">{poll.question}</h3>
@@ -670,14 +680,16 @@ export function PostPoll({ poll, onRemove }: { poll: { question: string; options
           <div key={index} className="rounded-md border p-2 text-sm">{option}</div>
         ))}
       </div>
-      <Button
-        variant="destructive"
-        size="icon"
-        className="absolute top-2 right-2 h-6 w-6 rounded-full"
-        onClick={onRemove}
-      >
-        <X className="h-4 w-4" />
-      </Button>
+      {onRemove && (
+        <Button
+            variant="destructive"
+            size="icon"
+            className="absolute top-2 right-2 h-6 w-6 rounded-full"
+            onClick={onRemove}
+        >
+            <X className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   )
 }
@@ -700,7 +712,7 @@ function BackgroundSelectorButton({ children, onSelect, current, isOpen, onOpenC
   )
 }
 
-function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number | null) => void; children: React.ReactNode }) {
+function LockPostButton({ onSetPrice, children, isLocked }: { onSetPrice: (price: number | null) => void; children: React.ReactNode, isLocked: boolean }) {
     const [price, setPrice] = React.useState('');
     
     const handleSave = () => {
@@ -730,9 +742,13 @@ function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number |
                     <span className="text-xl">🪙</span>
                 </div>
                 <DialogFooter className="gap-2 sm:gap-0">
-                    <Button variant="outline" onClick={() => onSetPrice(null)}>
-                       <Unlock className="mr-2 h-4 w-4"/> Remove Lock
-                    </Button>
+                    {isLocked && (
+                        <DialogClose asChild>
+                            <Button variant="outline" onClick={() => onSetPrice(null)}>
+                               <Unlock className="mr-2 h-4 w-4"/> Remove Lock
+                            </Button>
+                        </DialogClose>
+                    )}
                     <DialogClose asChild>
                         <Button onClick={handleSave} disabled={!price}>Set Price</Button>
                     </DialogClose>
@@ -749,3 +765,4 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
+
