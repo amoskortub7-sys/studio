@@ -163,12 +163,17 @@ const manageBoostFlow = ai.defineFlow(
     }
     
     const finalPerformance = campaignData[input.postId];
+    
+    const summaryText = history
+      .map(r => r.output?.content?.[0]?.text)
+      .filter(Boolean)
+      .join('\n');
 
     return {
         finalReach: finalPerformance.currentReach,
         budgetSpent: finalPerformance.budgetSpent,
         status: finalPerformance.currentReach >= input.targetReach ? 'COMPLETED' : 'FAILED',
-        summary: history.map(r => r.output?.content).filter(Boolean).map(c => c[0].text).join('\n'),
+        summary: summaryText,
     };
   }
 );
