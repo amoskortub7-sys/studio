@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut, Send } from 'lucide-react';
+import { ArrowLeft, User, Wallet, Shield, Bell, Lock, Eye, Download, Info, HelpCircle, ChevronRight, Camera, Pencil, Check, Loader2, QrCode, Smartphone, Users2, UserX, Globe, CreditCard, Trash2, PlusCircle, Monitor, Sun, Moon, LogOut, Send, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -246,6 +246,9 @@ export default function SettingsPage() {
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="help" title="Help & Support" icon={HelpCircle}>
+                 <Link href="/features">
+                   <SettingsLink>How It Works</SettingsLink>
+                 </Link>
                  <Link href="/help">
                    <SettingsLink>Help Center</SettingsLink>
                  </Link>
