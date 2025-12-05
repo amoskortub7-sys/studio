@@ -1,5 +1,4 @@
 
-      
 'use client';
 
 import * as React from 'react';
@@ -36,6 +35,7 @@ import {
   Smile,
   Sticker,
   Type as TypeIcon,
+  Unlock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -60,7 +60,7 @@ const features = [
   {
     icon: Send,
     title: "Real-Time Messaging",
-    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, voice memos, image sharing, and in-chat polls. Personalize your chats with custom themes, including unique AI-generated backgrounds.",
+    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, voice memos, image sharing, in-chat polls, and unique AI-generated chat backgrounds.",
   },
   {
     icon: Music,
@@ -207,6 +207,25 @@ export default function FeaturesPage() {
                                         <p className="text-xs text-muted-foreground mt-1">{currency.description}</p>
                                     </div>
                                 ))}
+                             </CardContent>
+                        </Card>
+                        
+                        <Card>
+                            <CardHeader><CardTitle>Conversion & Payouts</CardTitle></CardHeader>
+                             <CardContent className="space-y-4">
+                                <p className="text-sm text-muted-foreground">When cashing out, your virtual currencies are converted to real money. Note: a 10% platform fee applies to all payouts.</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                    <div className="space-y-2 rounded-lg bg-secondary p-4">
+                                        <h3 className="font-bold">💎 Diamond Value</h3>
+                                        <p>1 Diamond = <span className="font-semibold">$0.50 USD</span></p>
+                                        <p>1 Diamond = <span className="font-semibold">100 LD</span></p>
+                                    </div>
+                                    <div className="space-y-2 rounded-lg bg-secondary p-4">
+                                        <h3 className="font-bold">🪙 Gold Value</h3>
+                                        <p>1 Gold = <span className="font-semibold">$0.01 USD</span></p>
+                                        <p>1 Gold = <span className="font-semibold">1.9 LD</span></p>
+                                    </div>
+                                </div>
                              </CardContent>
                         </Card>
 
