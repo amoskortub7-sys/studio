@@ -256,20 +256,14 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                     </p>
                 </div>
                  <div className="flex justify-center py-4">
-                    {!isFreeMode ? (
-                        <Image
-                            src={post.images[0].imageUrl}
-                            alt="New profile picture"
-                            width={128}
-                            height={128}
-                            className="rounded-full aspect-square object-cover border-4 border-background"
-                            data-ai-hint={post.images[0].imageHint}
-                        />
-                    ) : (
-                        <div className="w-32 h-32 rounded-full bg-muted border-4 border-background flex items-center justify-center">
-                            <ImageIcon className="w-16 h-16 text-muted-foreground"/>
-                        </div>
-                    )}
+                    <Image
+                        src={post.images[0].imageUrl}
+                        alt="New profile picture"
+                        width={128}
+                        height={128}
+                        className="rounded-full aspect-square object-cover border-4 border-background"
+                        data-ai-hint={post.images[0].imageHint}
+                    />
                 </div>
                  <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
@@ -306,33 +300,32 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
             <div
               className={cn(
                   'relative w-full flex flex-col justify-between p-4 sm:rounded-lg overflow-hidden min-h-[350px]',
-                  !isFreeMode && post.background?.startsWith('bg-gradient') ? post.background : '',
-                  isFreeMode && 'bg-secondary'
+                  post.background?.startsWith('bg-gradient') ? post.background : '',
               )}
-              style={{ backgroundImage: !isFreeMode && post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
+              style={{ backgroundImage: post.background?.startsWith('https') ? `url(${post.background})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}
             >
-              {!isFreeMode && <div className="absolute inset-0 bg-black/20" />}
+              <div className="absolute inset-0 bg-black/20" />
               <header className="relative flex-row items-center gap-3 flex z-10">
                   <Link href={`/profile/${post.author.username}`}>
                       <UserAvatar user={post.author} className="h-10 w-10" />
                   </Link>
                   <div className="flex-1">
                     <Link href={`/profile/${post.author.username}`} className="hover:underline">
-                      <p className={cn("font-semibold inline-flex items-center", isFreeMode ? 'text-foreground' : 'text-white/90')}>
+                      <p className={cn("font-semibold inline-flex items-center text-white/90")}>
                           {post.author.name}
                           <VerifiedBadge user={post.author} />
                           {post.coAuthors && post.coAuthors.length > 0 && (
-                              <span className={cn("ml-1 font-normal", isFreeMode ? 'text-muted-foreground' : 'text-white/70')}>
+                              <span className={cn("ml-1 font-normal text-white/70")}>
                                   with {post.coAuthors.map(author => author.name).join(', ')}
                               </span>
                           )}
                       </p>
                     </Link>
-                    <p className={cn("text-xs", isFreeMode ? 'text-muted-foreground' : 'text-white/70')}>{post.createdAt}</p>
+                    <p className={cn("text-xs text-white/70")}>{post.createdAt}</p>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className={cn("h-9 w-9", isFreeMode ? '' : 'text-white/90 hover:bg-white/20 hover:text-white')}>
+                      <Button variant="ghost" size="icon" className={cn("h-9 w-9 text-white/90 hover:bg-white/20 hover:text-white")}>
                           <MoreHorizontal className="h-5 w-5" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -354,7 +347,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   </DropdownMenu>
               </header>
               <div className="relative flex-1 flex items-center justify-center">
-                <p className={cn("text-center text-2xl font-bold p-6", isFreeMode ? 'text-foreground' : 'text-white drop-shadow-md')}>{post.content}</p>
+                <p className={cn("text-center text-2xl font-bold p-6 text-white drop-shadow-md")}>{post.content}</p>
               </div>
                <div className="relative z-10">
                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
