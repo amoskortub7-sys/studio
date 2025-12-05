@@ -27,7 +27,7 @@ import { ShareDialog } from './share-dialog';
 import { ReactionsDialog } from './reactions-dialog';
 import { CommentsSheet } from './comments-sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
-import { mockUsers, isSuperAdmin } from '@/lib/data';
+import { mockUsers, isSuperAdmin, isUserVerified } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
@@ -66,9 +66,10 @@ const renderContent = (content: string, isExpanded: boolean) => {
 export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions || []);
-  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const [currentUser, setCurrentUser] = React.useState(mockUsers.find(u => u.id === 'user-1'));
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
-    const reaction = reactions.find(r => r.user.id === currentUser.id);
+    if (!currentUser) return null;
+    const reaction = post.reactions.find(r => r.user.id === currentUser.id);
     return reaction ? reaction.type : null;
   });
 
@@ -81,8 +82,13 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [showUnlockDialog, setShowUnlockDialog] = React.useState(false);
   
   const longPressTimer = React.useRef<NodeJS.Timeout>();
+  const isLongPress = React.useRef(false);
   
   const { toast } = useToast();
+  
+  if (!currentUser) {
+    return null; // Or a loading/error state
+  }
 
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
@@ -108,16 +114,22 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
     });
   };
   
-  const handleLike = () => handleReaction('like');
-  
-  const handleAngryUnlike = React.useCallback(() => {
-    if (userReaction !== 'angry') {
-      handleReaction('angry');
+  const handleLike = () => {
+    if (isLongPress.current) {
+        isLongPress.current = false;
+        return;
     }
-  }, [userReaction]);
+    handleReaction('like');
+  };
+  
+  const handleAngryReaction = React.useCallback(() => {
+    isLongPress.current = true;
+    handleReaction('angry');
+  }, []);
 
   const handleLikePress = () => {
-    longPressTimer.current = setTimeout(handleAngryUnlike, 1000);
+    isLongPress.current = false;
+    longPressTimer.current = setTimeout(handleAngryReaction, 1000);
   };
 
   const handleLikeRelease = () => {
