@@ -33,8 +33,8 @@
     --chart-5: 27 87% 67%;
     --radius: 0.75rem;
 
-    --chat-outgoing: hsl(var(--primary));
-    --chat-outgoing-foreground: hsl(var(--primary-foreground));
+    --chat-outgoing: 221 83% 53%;
+    --chat-outgoing-foreground: 0 0% 100%;
   }
   .dark {
     --background: 240 10% 3.9%;
@@ -62,8 +62,8 @@
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --chat-outgoing: hsl(var(--primary));
-    --chat-outgoing-foreground: hsl(var(--primary-foreground));
+    --chat-outgoing: 217 91% 60%;
+    --chat-outgoing-foreground: 0 0% 100%;
   }
 
   .theme-blue { --chat-outgoing: 221 83% 53%; --chat-outgoing-foreground: 0 0% 100%; }

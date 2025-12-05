@@ -586,8 +586,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const messageDate = group[0].timestamp;
         let dateLabel;
         
-        // This is a placeholder for unread messages logic
-        const unreadMessageIndex = 5; 
+        const unreadMessageIndex = messages.findIndex(m => m.status !== 'read');
         
         if (isToday(messageDate)) {
             dateLabel = "Today";
@@ -597,7 +596,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             dateLabel = format(messageDate, 'MMMM d, yyyy');
         }
         
-        const firstMessageWithContent = group.find(m => m.content);
         let showDate = true;
         if (groupIndex > 0) {
            const prevGroup = messageGroups[groupIndex - 1];
@@ -618,10 +616,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 )}
                  {group.map((msg, index) => (
                     <React.Fragment key={msg.id}>
-                        {index === unreadMessageIndex && (
+                        {(groupIndex === unreadMessageIndex || (groupIndex > 0 && messageGroups[groupIndex-1].some(m=>m.status!=='read') && msg.status === 'read')) && (
                            <div className="relative my-4 flex items-center justify-center">
-                                <Separator className="absolute top-1/2 -z-10 w-full" />
-                                <span className="bg-background px-2 text-xs text-muted-foreground rounded-full">Unread messages</span>
+                                <Separator className="absolute top-1/2 -z-10 w-full text-primary" />
+                                <span className="bg-background px-2 text-xs text-primary font-semibold rounded-full">Unread messages</span>
                             </div>
                         )}
                         {renderMessageBubble(msg, group, index)}
@@ -668,7 +666,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const bubbleClasses = cn(
             'max-w-xs rounded-2xl text-sm sm:max-w-md relative group',
              !msg.image && !msg.voiceMemo && !msg.poll && 'px-4 py-2',
-            isOwn ? 'bg-primary text-primary-foreground' : 'bg-secondary',
+            isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-secondary',
             isOwn ? 'ml-auto' : ''
         );
         
@@ -786,7 +784,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   }, [isSearching]);
 
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className={cn("flex h-full flex-col bg-background", conversation.theme?.name || 'theme-default')}>
         <header className="relative flex shrink-0 items-center gap-3 border-b p-4">
             {onBack && (
                 <Button variant="ghost" size="icon" onClick={onBack}>
