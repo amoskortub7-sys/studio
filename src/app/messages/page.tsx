@@ -137,11 +137,7 @@ export default function MessagesPage() {
 
 
   const handleSelectConvo = (convoId: string) => {
-    if (isMobile) {
-      router.push(`/messages?conversationId=${convoId}`);
-    } else {
-      router.replace(`/messages?conversationId=${convoId}`);
-    }
+    router.push(`/messages?conversationId=${convoId}`);
   };
   
   const handleBack = () => {
@@ -179,13 +175,19 @@ export default function MessagesPage() {
     handleSelectConvo(newConvo.id);
   }
 
+  // On mobile, if a conversation is selected, we render ONLY the ChatView.
+  // We wrap it in a div that ensures it takes full screen height.
   if (isMobile && selectedConvo) {
-    return <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant}/>;
+    return (
+      <div className="h-screen">
+        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant}/>
+      </div>
+    );
   }
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
-      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConvo && isMobile && "hidden")}>
+      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConvoId && isMobile && "hidden")}>
         <ConversationList 
           conversations={conversations}
           onSelectConvo={handleSelectConvo}
@@ -867,14 +869,35 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 </PopoverContent>
             </Popover>
             <form onSubmit={handleSendText} className="flex items-center gap-2">
-                <Input 
-                placeholder="Message..." 
-                className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
-                value={newMessage}
-                onChange={handleInputChange}
-                />
-                <Button type="submit" variant="ghost" size="icon" className="rounded-full">
-                    <Send className="h-6 w-6 text-primary" />
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Plus /></Button>
+                    </PopoverTrigger>
+                    <PopoverContent side="top" className="w-auto p-2">
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="icon"><BarChart3 /></Button>
+                            <Button variant="outline" size="icon"><UserPlus /></Button>
+                            <Button variant="outline" size="icon"><MapPin /></Button>
+                        </div>
+                    </PopoverContent>
+                </Popover>
+
+                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Camera/></Button>
+                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><ImageIcon/></Button>
+                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Mic/></Button>
+
+                <div className="relative flex-1">
+                    <Input 
+                    placeholder="Message..." 
+                    className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1 pr-10"
+                    value={newMessage}
+                    onChange={handleInputChange}
+                    />
+                     <Button variant="ghost" size="icon" className="rounded-full absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Smile /></Button>
+                </div>
+
+                <Button type="submit" variant="ghost" size="icon" className="rounded-full shrink-0">
+                    {newMessage ? <Send className="h-6 w-6 text-primary" /> : <ThumbsUp className="h-6 w-6 text-primary" />}
                 </Button>
             </form>
         </footer>
