@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -14,21 +15,23 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from './ui/separator';
+import { AppContext } from './app-shell';
 
 interface GiftingDialogProps {
-  currentUser: User;
   creator: User;
   children: React.ReactNode;
 }
 
-export function GiftingDialog({ currentUser, creator, children }: GiftingDialogProps) {
+export function GiftingDialog({ creator, children }: GiftingDialogProps) {
   const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = React.useState(false);
   const [selectedGift, setSelectedGift] = React.useState<GiftType | null>(null);
   const [showConfirm, setShowConfirm] = React.useState(false);
   
-  // A local state for balance updates to provide immediate feedback to the user
-  const [localUser, setLocalUser] = React.useState(currentUser);
+  const appContext = React.useContext(AppContext);
+  if (!appContext) return null;
+  const { currentUser, setCurrentUser } = appContext;
+  
 
   const { toast } = useToast();
 
@@ -41,18 +44,18 @@ export function GiftingDialog({ currentUser, creator, children }: GiftingDialogP
     if (!selectedGift) return;
 
     const hasEnoughCurrency = selectedGift.currency === 'gold' 
-      ? localUser.gold >= selectedGift.price
-      : localUser.diamonds >= selectedGift.price;
+      ? currentUser.gold >= selectedGift.price
+      : currentUser.diamonds >= selectedGift.price;
       
     if (hasEnoughCurrency) {
       // Simulate transaction
-      const updatedUser = { ...localUser };
+      const updatedUser = { ...currentUser };
       if (selectedGift.currency === 'gold') {
         updatedUser.gold -= selectedGift.price;
       } else {
         updatedUser.diamonds -= selectedGift.price;
       }
-      setLocalUser(updatedUser);
+      setCurrentUser(updatedUser);
 
       // In a real app, you would update this on the backend
       creator.creatorBalance = {
@@ -88,11 +91,11 @@ export function GiftingDialog({ currentUser, creator, children }: GiftingDialogP
           <div className="p-3 rounded-lg bg-secondary flex items-center justify-between">
               <div className="flex gap-4">
                   <div className="text-center">
-                    <p className="font-bold text-lg">{formatNumber(localUser.gold)}</p>
+                    <p className="font-bold text-lg">{formatNumber(currentUser.gold)}</p>
                     <p className="text-xs">🪙 Gold</p>
                   </div>
                    <div className="text-center">
-                    <p className="font-bold text-lg">{formatNumber(localUser.diamonds)}</p>
+                    <p className="font-bold text-lg">{formatNumber(currentUser.diamonds)}</p>
                     <p className="text-xs">💎 Diamonds</p>
                   </div>
               </div>

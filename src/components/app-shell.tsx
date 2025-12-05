@@ -27,7 +27,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockUsers, mockConversations, mockNotifications } from '@/lib/data';
+import { mockUsers, mockConversations, mockNotifications, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
@@ -75,6 +75,14 @@ function NotificationBadge({ count }: { count: number }) {
   );
 }
 
+export const AppContext = React.createContext<{
+    currentUser: UserType;
+    conversations: Conversation[];
+    updateConversation: (updatedConvo: Conversation) => void;
+    createConversation: (newConvo: Conversation) => void;
+    setCurrentUser: (user: UserType) => void;
+} | null>(null);
+
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -82,6 +90,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentSong } = useMusicPlayer();
+  
+  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const [conversations, setConversations] = React.useState(mockConversations);
+
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
   const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin'];
@@ -92,7 +104,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [isCreatePostOpen, setIsCreatePostOpen] = React.useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
-  const currentUser = mockUsers[0];
   
   const [installPromptEvent, setInstallPromptEvent] = React.useState<Event | null>(null);
 
@@ -127,15 +138,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     // Calculate message notifications dynamically
-    const unreadMessages = mockConversations.reduce((sum, convo) => sum + convo.unreadCount, 0);
+    const unreadMessages = conversations.reduce((sum, convo) => sum + convo.unreadCount, 0);
     const unreadNotifications = mockNotifications.filter(n => !n.read).length;
     setNotifications(prev => ({ ...prev, messages: unreadMessages, notifications: unreadNotifications }));
-  }, []);
+  }, [conversations]);
 
   const clearNotification = (section: keyof typeof notifications) => {
     setNotifications(prev => ({ ...prev, [section]: 0 }));
   };
   // --- End Notification State ---
+
+  const handleUpdateConversation = (updatedConvo: Conversation) => {
+    setConversations(prev => {
+      const newConversations = prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c));
+      const mockIndex = mockConversations.findIndex(c => c.id === updatedConvo.id);
+      if (mockIndex > -1) {
+        mockConversations[mockIndex] = updatedConvo;
+      }
+      return newConversations;
+    });
+  };
+  
+  const handleCreateConversation = (newConvo: Conversation) => {
+     if (newConvo.type === 'direct') {
+        const existingConvo = conversations.find(c => 
+            c.type === 'direct' &&
+            c.participants.length === 2 &&
+            c.participants.every(p => newConvo.participants.some(np => np.id === p.id))
+        );
+        if (existingConvo) {
+            router.push(`/messages?conversationId=${existingConvo.id}`);
+            return;
+        }
+    }
+
+    setConversations(prev => [newConvo, ...prev]);
+    mockConversations.unshift(newConvo); // Persist for mock
+    router.push(`/messages?conversationId=${newConvo.id}`);
+  }
 
 
   const CreatePostButton = (
@@ -148,12 +188,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isMusicPage) {
     return <main>{children}</main>;
   }
+  
+  const appContextValue = {
+      currentUser,
+      conversations,
+      updateConversation: handleUpdateConversation,
+      createConversation: handleCreateConversation,
+      setCurrentUser: setCurrentUser,
+  };
 
   if (isMobile) {
     if (!showNav) {
-      return <main>{children}</main>;
+      return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
     }
     return (
+      <AppContext.Provider value={appContextValue}>
       <div>
         <header className="fixed top-0 left-0 right-0 z-10 border-b bg-background/95 backdrop-blur-sm">
           <div className="flex h-14 items-center justify-between p-2">
@@ -302,14 +351,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className={cn("pt-14 pb-20", currentSong && "pt-32")}>{children}</main>
       </div>
+      </AppContext.Provider>
     );
   }
 
   if (!showNav) {
-    return <main>{children}</main>;
+    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
   }
 
   return (
+    <AppContext.Provider value={appContextValue}>
     <div className="flex min-h-screen w-full">
       <aside className="sticky top-0 flex h-screen w-64 flex-col border-r bg-background">
         <div className="flex h-full flex-col p-4">
@@ -353,9 +404,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
                <button className="mt-auto group w-full text-left">
-                <UserAvatar user={mockUsers[0]} />
-                <p className="mt-2 text-sm font-semibold group-hover:underline">{mockUsers[0].name}</p>
-                <p className="text-xs text-muted-foreground">@{mockUsers[0].username}</p>
+                <UserAvatar user={currentUser} />
+                <p className="mt-2 text-sm font-semibold group-hover:underline">{currentUser.name}</p>
+                <p className="text-xs text-muted-foreground">@{currentUser.username}</p>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
@@ -398,6 +449,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </main>
     </div>
+    </AppContext.Provider>
   );
 }
 
