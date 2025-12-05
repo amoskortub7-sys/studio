@@ -1216,11 +1216,13 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
                         {nonMemberFriends.map(user => (
                             <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent cursor-pointer" onClick={() => handleToggleUser(user)}>
                                 <Checkbox checked={selectedUsers.some(su => su.id === user.id)} />
-                                <UserAvatar user={user} />
-                                <div>
-                                    <p className="font-semibold">{user.name}</p>
-                                    <p className="text-sm text-muted-foreground">@{user.username}</p>
-                                </div>
+                                <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                    <UserAvatar user={user} />
+                                    <div>
+                                        <p className="font-semibold">{user.name}</p>
+                                        <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                    </div>
+                                </label>
                             </div>
                         ))}
                     </div>
@@ -1490,3 +1492,4 @@ function ThemeSelector({ children, onThemeChange, conversation }: { children: Re
 }
 
     
+
