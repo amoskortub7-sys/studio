@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark, Image as ImageIcon } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark, Image as ImageIcon, Video } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User, PostReaction } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -218,7 +218,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         likeCount={likeCount}
         commentCount={post.comments.length}
         isLiked={userReaction === 'like'}
-        onLike={handleLikeClick}
+        onLike={() => handleReaction('like')}
         post={post}
         postUrl={postUrl}
       />
@@ -415,15 +415,31 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 )}
               </p>
 
-              {!isFreeMode && post.video && (
+              {post.video && (
                   <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                      <video src={post.video} className="w-full" controls playsInline />
+                      {isFreeMode ? (
+                          <div className="aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4">
+                              <Video className="w-12 h-12 text-muted-foreground mb-2"/>
+                              <p className="font-semibold">Free mode is on</p>
+                              <p className="text-sm text-muted-foreground">Turn off Free mode to see video</p>
+                          </div>
+                      ) : (
+                          <video src={post.video} className="w-full" controls playsInline />
+                      )}
                   </div>
               )}
 
-              {!isFreeMode && post.images && post.images.length > 0 && (
+              {post.images && post.images.length > 0 && (
                 <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                  <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
+                  {isFreeMode ? (
+                      <div className="aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4">
+                          <ImageIcon className="w-12 h-12 text-muted-foreground mb-2"/>
+                          <p className="font-semibold">Free mode is on</p>
+                          <p className="text-sm text-muted-foreground">Turn off Free mode to see photo</p>
+                      </div>
+                  ) : (
+                    <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
+                  )}
                 </div>
               )}
 
@@ -431,8 +447,15 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   <PollDisplay poll={post.poll} postId={post.id} />
               )}
               
-              {!isFreeMode && post.linkPreview && (
-                <LinkPreviewCard preview={post.linkPreview} />
+              {post.linkPreview && (
+                  isFreeMode ? (
+                      <a href={post.linkPreview.url} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg border p-4 hover:bg-accent">
+                          <p className="font-semibold">{post.linkPreview.title}</p>
+                          <p className="text-sm text-primary hover:underline">{post.linkPreview.url}</p>
+                      </a>
+                  ) : (
+                    <LinkPreviewCard preview={post.linkPreview} />
+                  )
               )}
             </CardContent>
 
