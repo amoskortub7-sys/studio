@@ -181,7 +181,7 @@ export default function CallPage() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Call Failed</AlertTitle>
             <AlertDescription>
-                Could not establish a connection. Please check your permissions and network.
+                Could not establish a connection. Please check your permissions and network. If you haven't already, make sure to add your Agora App ID to the .env.local file.
             </AlertDescription>
         </Alert>
         <Button onClick={() => router.push('/messages')}>Back to Messages</Button>
