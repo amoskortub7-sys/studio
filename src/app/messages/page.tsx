@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -858,9 +859,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 <button onClick={() => handlePinMessage(null)} className="shrink-0"><X className="h-4 w-4 text-muted-foreground"/></button>
             </div>
        )}
-       <div className="relative flex-1 overflow-hidden">
+       <div className="relative flex-1 flex flex-col overflow-hidden">
           <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
-          <ScrollArea ref={scrollAreaRef} className="h-full">
+          <ScrollArea ref={scrollAreaRef} className="flex-1">
             <div className="p-4 sm:p-6 flex flex-col gap-1">
               {messageGroups.map((group, index) => renderMessageGroup(group, index))}
                {messages.length === 0 && (
