@@ -31,6 +31,8 @@ import {
   UserCog,
   Trash2,
   Megaphone,
+  Coins,
+  Settings,
 } from 'lucide-react';
 import {
   LineChart,
@@ -86,11 +88,7 @@ import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-
-const conversionRates = {
-  diamondToUsd: 0.50,
-  goldToUsd: 0.01,
-};
+import { conversionRates as initialConversionRates, goldPackages as initialGoldPackages, diamondPackages as initialDiamondPackages, type CurrencyPackage } from '@/lib/monetization-config';
 
 // SIMULATE LOGGED-IN ADMIN
 // Change this to 'user-2' for financial, 'user-3' for moderator, or any other for super admin
@@ -186,13 +184,14 @@ export default function AdminDashboardPage() {
     const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
     const periodLabel = `vs previous ${days} day${days > 1 ? 's' : ''}`;
     
+    const [conversionRates, setConversionRates] = React.useState(initialConversionRates);
     const platformLiability = React.useMemo(() => {
         const totalGold = users.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
         const totalDiamonds = users.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
-        const goldValue = totalGold * conversionRates.goldToUsd;
-        const diamondValue = totalDiamonds * conversionRates.diamondToUsd;
+        const goldValue = totalGold * conversionRates.gold.USD;
+        const diamondValue = totalDiamonds * conversionRates.diamond.USD;
         return goldValue + diamondValue;
-    }, [users]);
+    }, [users, conversionRates]);
     
     const tabs = [
         { value: 'overview', label: 'Overview', role: undefined },
@@ -255,6 +254,7 @@ export default function AdminDashboardPage() {
                           <PaymentDetailsCard />
                         </div>
                      )}
+                     {isAdminSuper && <MonetizationSettingsCard conversionRates={conversionRates} setConversionRates={setConversionRates}/>}
                 </TabsContent>
             )}
 
@@ -1363,3 +1363,180 @@ function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, 
     );
 }
 
+// --- Monetization Settings ---
+
+function MonetizationSettingsCard({ conversionRates, setConversionRates }: { conversionRates: typeof initialConversionRates, setConversionRates: React.Dispatch<React.SetStateAction<typeof initialConversionRates>> }) {
+  const [goldPackages, setGoldPackages] = React.useState(initialGoldPackages);
+  const [diamondPackages, setDiamondPackages] = React.useState(initialDiamondPackages);
+  
+  const handleConversionSave = (newRates: typeof conversionRates) => {
+    setConversionRates(newRates);
+    // In a real app, update the mock source
+    initialConversionRates.gold = newRates.gold;
+    initialConversionRates.diamond = newRates.diamond;
+  }
+  
+  const handlePackageSave = (updatedPackage: CurrencyPackage) => {
+     if (updatedPackage.id.startsWith('gold')) {
+        const newPackages = goldPackages.map(p => p.id === updatedPackage.id ? updatedPackage : p);
+        setGoldPackages(newPackages);
+        initialGoldPackages.length = 0;
+        Array.prototype.push.apply(initialGoldPackages, newPackages);
+    } else {
+        const newPackages = diamondPackages.map(p => p.id === updatedPackage.id ? updatedPackage : p);
+        setDiamondPackages(newPackages);
+        initialDiamondPackages.length = 0;
+        Array.prototype.push.apply(initialDiamondPackages, newPackages);
+    }
+  }
+
+  return (
+    <Card className="col-span-full">
+        <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Settings/> Monetization Settings</CardTitle>
+            <CardDescription>Manage platform-wide currency conversion rates and package pricing.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+           <Card>
+                <CardHeader className="flex-row items-center justify-between">
+                    <CardTitle className="text-base">Conversion Rates</CardTitle>
+                     <EditConversionRatesDialog onSave={handleConversionSave} rates={conversionRates}>
+                         <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4"/>Edit</Button>
+                    </EditConversionRatesDialog>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                    <p>1 💎 = <strong>${conversionRates.diamond.USD.toFixed(2)} USD</strong> / <strong>{conversionRates.diamond.LD} LD</strong></p>
+                    <p>1 🪙 = <strong>${conversionRates.gold.USD.toFixed(2)} USD</strong> / <strong>{conversionRates.gold.LD} LD</strong></p>
+                </CardContent>
+           </Card>
+           <Card>
+                <CardHeader>
+                    <CardTitle className="text-base">Currency Packages</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                   {goldPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={handlePackageSave} />)}
+                   {diamondPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={handlePackageSave} />)}
+                </CardContent>
+           </Card>
+        </CardContent>
+    </Card>
+  )
+}
+
+function PackagePriceItem({ pkg, onSave }: { pkg: CurrencyPackage, onSave: (p: CurrencyPackage) => void }) {
+    return (
+        <div className="flex items-center justify-between p-2 rounded-md bg-secondary">
+          <div className="flex items-center gap-2">
+            {pkg.id.startsWith('gold') ? <Coins/> : <Diamond/>}
+            <p className="font-semibold">{pkg.name} ({pkg.amount})</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <p className="text-sm text-muted-foreground">{pkg.prices.map(p => p.display).join(' / ')}</p>
+            <EditPackageDialog pkg={pkg} onSave={onSave}>
+                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
+            </EditPackageDialog>
+          </div>
+        </div>
+    )
+}
+
+function EditConversionRatesDialog({ children, rates, onSave }: { children: React.ReactNode, rates: typeof initialConversionRates, onSave: (r: typeof initialConversionRates) => void }) {
+    const [diamondUsd, setDiamondUsd] = React.useState(rates.diamond.USD);
+    const [diamondLd, setDiamondLd] = React.useState(rates.diamond.LD);
+    const [goldUsd, setGoldUsd] = React.useState(rates.gold.USD);
+    const [goldLd, setGoldLd] = React.useState(rates.gold.LD);
+    const [isOpen, setIsOpen] = React.useState(false);
+
+    const handleSave = () => {
+        const newRates = {
+            diamond: { USD: diamondUsd, LD: diamondLd },
+            gold: { USD: goldUsd, LD: goldLd },
+        };
+        onSave(newRates);
+        setIsOpen(false);
+    }
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader><DialogTitle>Edit Conversion Rates</DialogTitle></DialogHeader>
+                <div className="py-4 space-y-4">
+                    <fieldset className="border p-4 rounded-lg">
+                        <legend className="px-2 font-semibold">Diamond (💎)</legend>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="diamondUsd">USD Value</Label>
+                                <Input id="diamondUsd" type="number" value={diamondUsd} onChange={e => setDiamondUsd(parseFloat(e.target.value))} step="0.01"/>
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="diamondLd">LD Value</Label>
+                                <Input id="diamondLd" type="number" value={diamondLd} onChange={e => setDiamondLd(parseFloat(e.target.value))} step="1"/>
+                            </div>
+                        </div>
+                    </fieldset>
+                    <fieldset className="border p-4 rounded-lg">
+                        <legend className="px-2 font-semibold">Gold (🪙)</legend>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="goldUsd">USD Value</Label>
+                                <Input id="goldUsd" type="number" value={goldUsd} onChange={e => setGoldUsd(parseFloat(e.target.value))} step="0.01"/>
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="goldLd">LD Value</Label>
+                                <Input id="goldLd" type="number" value={goldLd} onChange={e => setGoldLd(parseFloat(e.target.value))} step="0.1"/>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+                 <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave}>Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function EditPackageDialog({ children, pkg, onSave }: { children: React.ReactNode, pkg: CurrencyPackage, onSave: (p: CurrencyPackage) => void }) {
+    const [prices, setPrices] = React.useState(pkg.prices);
+    const [isOpen, setIsOpen] = React.useState(false);
+    
+    const handlePriceChange = (currency: 'USD' | 'LD', value: string) => {
+        const newPrices = [...prices];
+        const priceIndex = newPrices.findIndex(p => p.currency === currency);
+        if (priceIndex > -1) {
+            newPrices[priceIndex].value = parseFloat(value);
+            newPrices[priceIndex].display = `${currency === 'USD' ? '$' : ''}${parseFloat(value).toLocaleString()}${currency === 'USD' ? ' USD' : ' LD'}`;
+        }
+        setPrices(newPrices);
+    }
+    
+    const handleSave = () => {
+        onSave({ ...pkg, prices });
+        setIsOpen(false);
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                 <DialogHeader>
+                    <DialogTitle>Edit {pkg.name} Package</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    {prices.map(price => (
+                         <div key={price.currency} className="space-y-2">
+                            <Label htmlFor={`price-${price.currency}`}>Price in {price.currency}</Label>
+                            <Input id={`price-${price.currency}`} type="number" value={price.value} onChange={e => handlePriceChange(price.currency, e.target.value)} />
+                        </div>
+                    ))}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+                    <Button onClick={handleSave}>Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}

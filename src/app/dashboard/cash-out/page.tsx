@@ -18,20 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from "@/lib/utils";
+import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 
-
-const conversionRates = {
-  diamond: {
-    USD: 0.50,
-    LD: 100,
-  },
-  gold: {
-    USD: 0.01,
-    LD: 1.9,
-  },
-};
-
-const PLATFORM_FEE = 0.10; // 10%
 
 const minWithdrawal = {
     gold: 500,

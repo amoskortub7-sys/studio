@@ -30,70 +30,12 @@ import { Separator } from '@/components/ui/separator';
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 import { paymentDetails } from '@/lib/payment-details';
 import { ContactSupportDialog } from '@/app/settings/page';
+import type { CurrencyPackage } from '@/lib/monetization-config';
+import { goldPackages, diamondPackages } from '@/lib/monetization-config';
 
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
-
-interface Package {
-  id: string;
-  name: string;
-  amount: number;
-  prices: { currency: PaymentMethod; value: number; display: string }[];
-  isVIP?: boolean;
-  bonus?: string;
-}
-
-const goldPackages: Package[] = [
-  {
-    id: 'gold-1',
-    name: 'Regular',
-    amount: 200,
-    prices: [
-      { currency: 'USD', value: 2.5, display: '$2.50 USD' },
-      { currency: 'LD', value: 500, display: '500 LD' },
-    ],
-    bonus: 'First Purchase Bonus! +10% Gold'
-  },
-  {
-    id: 'gold-2',
-    name: 'Hot',
-    amount: 500,
-    prices: [
-      { currency: 'USD', value: 6, display: '$6.00 USD' },
-      { currency: 'LD', value: 1200, display: '1,200 LD' },
-    ],
-  },
-  {
-    id: 'gold-3',
-    name: 'VIP',
-    amount: 2000,
-    prices: [{ currency: 'USD', value: 24, display: '$24.00 USD' }],
-    isVIP: true,
-  },
-];
-
-const diamondPackages: Package[] = [
-  {
-    id: 'diamond-1',
-    name: 'Regular',
-    amount: 25,
-    prices: [{ currency: 'USD', value: 15, display: '$15.00 USD' }],
-  },
-  {
-    id: 'diamond-2',
-    name: 'Hot',
-    amount: 50,
-    prices: [{ currency: 'USD', value: 30, display: '$30.00 USD' }],
-  },
-  {
-    id: 'diamond-3',
-    name: 'V.VIP',
-    amount: 100,
-    prices: [{ currency: 'USD', value: 60, display: '$60.00 USD' }],
-    isVIP: true,
-  },
-];
 
 const testimonials = [
     { user: mockUsers[1], text: "The VIP package is great value!" },
@@ -174,7 +116,7 @@ function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
 }
 
 
-function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Currency }) {
+function PackageCard({ pkg, currencyType }: { pkg: CurrencyPackage; currencyType: Currency }) {
   const [selectedPrice, setSelectedPrice] = React.useState(pkg.prices[0]);
 
   return (
@@ -220,7 +162,7 @@ function PackageCard({ pkg, currencyType }: { pkg: Package; currencyType: Curren
 }
 
 
-function PaymentDialog({ pkg, price, children }: { pkg: Package, price: { currency: PaymentMethod; value: number; display: string; }, children: React.ReactNode }) {
+function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, children: React.ReactNode }) {
     const { toast } = useToast();
     const [step, setStep] = React.useState(1);
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
