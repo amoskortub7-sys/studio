@@ -167,7 +167,7 @@ export type Post = {
   poll?: Poll;
   background?: string;
   linkPreview?: LinkPreview;
-  reactions: PostReaction[];
+  reactions?: PostReaction[];
   comments: Comment[];
   shares: number;
   createdAt: string;
@@ -1189,3 +1189,5 @@ export const isSuperAdmin = (user: User): boolean => {
 export const isUserVerified = (user: User): boolean => {
   return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
 };
+
+  

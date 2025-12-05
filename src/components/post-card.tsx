@@ -77,7 +77,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   const [currentUser, setCurrentUser] = React.useState(mockUsers.find(u => u.id === 'user-1'));
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
     if (!currentUser) return null;
-    const reaction = post.reactions.find(r => r.user.id === currentUser.id);
+    const reaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
     return reaction ? reaction.type : null;
   });
 
@@ -183,9 +183,9 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const postType = post.postType || 'standard';
   
-  const likeCount = reactions.filter(r => r.type === 'like').length + (userReaction === 'like' ? 1 : (reactions.some(r => r.user.id === currentUser.id && r.type === 'like') ? -1 : 0));
+  const likeCount = (reactions || []).filter(r => r.type === 'like').length + (userReaction === 'like' ? 1 : ((reactions || []).some(r => r.user.id === currentUser.id && r.type === 'like') ? -1 : 0));
 
-  const allReactions = [...reactions];
+  const allReactions = [...(reactions || [])];
   const currentUserReactionIndex = allReactions.findIndex(r => r.user.id === currentUser.id);
 
   if (userReaction) {
@@ -714,3 +714,5 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
+
+  
