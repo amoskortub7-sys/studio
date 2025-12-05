@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -40,6 +40,8 @@ import { AppContext } from '@/components/app-shell';
 import { getUser, updateUser, getFollowers, getFollowing } from '@/services/userService';
 import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 
 export default function ProfilePage() {
@@ -209,10 +211,31 @@ export default function ProfilePage() {
     router.push(`/stories/${user.username}?storyId=${storyId}`);
   };
 
-  const handleProfileUpdate = async (updatedData: Partial<User>) => {
-    const updatedUser = { ...user, ...updatedData };
+  const handleProfileUpdate = async (updatedData: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => {
+    
+    let avatarUrl = user.avatar.imageUrl;
+    let coverUrl = user.coverPhoto.imageUrl;
+
+    if (avatarFile) {
+        const storageRef = ref(storage, `avatars/${user.id}-${avatarFile.name}`);
+        await uploadBytes(storageRef, avatarFile);
+        avatarUrl = await getDownloadURL(storageRef);
+    }
+    if (coverFile) {
+        const storageRef = ref(storage, `covers/${user.id}-${coverFile.name}`);
+        await uploadBytes(storageRef, coverFile);
+        coverUrl = await getDownloadURL(storageRef);
+    }
+
+    const finalData = { 
+        ...updatedData, 
+        avatar: { ...user.avatar, imageUrl: avatarUrl },
+        coverPhoto: { ...user.coverPhoto, imageUrl: coverUrl },
+    };
+
+    const updatedUser = { ...user, ...finalData };
     setUser(updatedUser);
-    await updateUser(user.id, updatedData);
+    await updateUser(user.id, finalData);
     toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
@@ -556,12 +579,12 @@ function SubscriptionButton({ isSubscribed, onSubscribe, creatorName, currentUse
 }
 
 
-export function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>) => void, children: React.ReactNode }) {
+export function EditProfileWrapper({ user, onProfileUpdate, children }: { user: User, onProfileUpdate: (data: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => void, children: React.ReactNode }) {
     const isMobile = useIsMobile();
     const [isOpen, setIsOpen] = React.useState(false);
     
-    const handleSaveAndClose = (data: Partial<User>) => {
-        onProfileUpdate(data);
+    const handleSaveAndClose = (data: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => {
+        onProfileUpdate(data, avatarFile, coverFile);
         setIsOpen(false);
     }
     
@@ -593,8 +616,7 @@ export function EditProfileWrapper({ user, onProfileUpdate, children }: { user: 
     );
 }
 
-function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdate: (data: Partial<User>) => void }) {
-  const { toast } = useToast();
+function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdate: (data: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => void }) {
   const [formData, setFormData] = React.useState({
     name: user.name,
     username: user.username,
@@ -609,6 +631,7 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
   const [coverPreview, setCoverPreview] = React.useState(user.coverPhoto.imageUrl);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
+  const [isSaving, setIsSaving] = React.useState(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -633,18 +656,11 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const updatedData: Partial<User> = { ...formData };
-    if (avatarFile) {
-        updatedData.avatar = { ...user.avatar, imageUrl: avatarPreview };
-    }
-     if (coverFile) {
-        updatedData.coverPhoto = { ...user.coverPhoto, imageUrl: coverPreview };
-    }
-
-    onProfileUpdate(updatedData);
+    setIsSaving(true);
+    await onProfileUpdate(formData, avatarFile, coverFile);
+    setIsSaving(false);
   };
   
   return (
@@ -699,7 +715,10 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
             <Label htmlFor="website">Website</Label>
             <Input id="website" name="website" value={formData.website} onChange={handleInputChange} />
           </div>
-          <Button type="submit" className="w-full">Save Changes</Button>
+          <Button type="submit" className="w-full" disabled={isSaving}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+            Save Changes
+          </Button>
         </form>
     </ScrollArea>
   )

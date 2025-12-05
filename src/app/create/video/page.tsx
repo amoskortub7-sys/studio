@@ -38,6 +38,8 @@ import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
@@ -74,7 +76,7 @@ export default function CreateVideoPage() {
   const [isFlashOn, setIsFlashOn] = React.useState(false);
   const [recordedBlob, setRecordedBlob] = React.useState<Blob | null>(null);
   const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
-  const [isProcessingAi, setIsProcessingAi] = React.useState(false);
+  const [isProcessing, setIsProcessing] = React.useState(false);
   const [selectedSong, setSelectedSong] = React.useState<Song | null>(null);
   
   const appContext = React.useContext(AppContext);
@@ -222,7 +224,7 @@ export default function CreateVideoPage() {
     }
   }
   
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!recordedBlob) {
         toast({
             variant: "destructive",
@@ -232,8 +234,23 @@ export default function CreateVideoPage() {
         return;
     }
     
-    const url = URL.createObjectURL(recordedBlob);
-    router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
+    setIsProcessing(true);
+    try {
+        const storageRef = ref(storage, `videos/${Date.now()}.webm`);
+        await uploadBytes(storageRef, recordedBlob);
+        const url = await getDownloadURL(storageRef);
+
+        router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
+    } catch (error) {
+        console.error("Error uploading video:", error);
+        toast({
+            variant: "destructive",
+            title: "Upload Failed",
+            description: "Could not upload your video. Please try again."
+        });
+    } finally {
+        setIsProcessing(false);
+    }
   }
 
   const handleUploadClick = () => {
@@ -298,7 +315,7 @@ export default function CreateVideoPage() {
       return;
     }
 
-    setIsProcessingAi(true);
+    setIsProcessing(true);
 
     const video = videoRef.current;
     const canvas = document.createElement('canvas');
@@ -306,7 +323,7 @@ export default function CreateVideoPage() {
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      setIsProcessingAi(false);
+      setIsProcessing(false);
       toast({ variant: 'destructive', title: 'Could not process image' });
       return;
     }
@@ -330,7 +347,7 @@ export default function CreateVideoPage() {
         description: 'The AI effect could not be applied. Please try again.',
       });
     } finally {
-      setIsProcessingAi(false);
+      setIsProcessing(false);
     }
   };
 
@@ -351,7 +368,7 @@ export default function CreateVideoPage() {
   }
 
   if (recordingStatus === 'recorded') {
-    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={() => handleNext()} />;
+    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={handleNext} isProcessing={isProcessing}/>;
   }
 
   return (
@@ -408,7 +425,7 @@ export default function CreateVideoPage() {
                 {formatTime(elapsedTime)}
             </div>
         )}
-        {isProcessingAi && (
+        {isProcessing && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
                 <p className="mt-4 text-lg">Applying AI effect...</p>
@@ -451,7 +468,7 @@ export default function CreateVideoPage() {
             </div>
 
             { isAiEffectActive ? (
-                 <button onClick={handleAiEffectCapture} disabled={!hasCameraPermission || isProcessingAi} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                 <button onClick={handleAiEffectCapture} disabled={!hasCameraPermission || isProcessing} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
                     <div className="h-full w-full rounded-full bg-primary/50 flex items-center justify-center">
                         <Camera className="h-8 w-8 text-white"/>
                     </div>
@@ -477,7 +494,7 @@ export default function CreateVideoPage() {
 }
 
 
-function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => void; onNext: () => void }) {
+function VideoEditor({ blob, onRetake, onNext, isProcessing }: { blob: Blob; onRetake: () => void; onNext: () => void, isProcessing: boolean }) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const [duration, setDuration] = React.useState(0);
@@ -591,8 +608,8 @@ function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => v
           <X />
         </Button>
         <p className="font-semibold">Trim Video</p>
-        <Button variant="ghost" size="icon" className="rounded-full bg-primary/80" onClick={handleNext}>
-          <Check />
+        <Button variant="ghost" size="icon" className="rounded-full bg-primary/80" onClick={handleNext} disabled={isProcessing}>
+          {isProcessing ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check />}
         </Button>
       </header>
 

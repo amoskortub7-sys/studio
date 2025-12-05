@@ -7,11 +7,14 @@ import {
     X,
     UploadCloud,
     Plus,
+    Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 export default function CreatePhotoPage() {
   const router = useRouter();
@@ -21,6 +24,8 @@ export default function CreatePhotoPage() {
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   const [isDragOver, setIsDragOver] = React.useState(false);
+  const [isUploading, setIsUploading] = React.useState(false);
+
 
   const handleFileSelect = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -54,7 +59,7 @@ export default function CreatePhotoPage() {
       setImagePreviews(prev => prev.filter((_, i) => i !== index));
   }
   
-  const handleNext = () => {
+  const handleNext = async () => {
     if (imageFiles.length === 0) {
         toast({
             variant: "destructive",
@@ -64,12 +69,32 @@ export default function CreatePhotoPage() {
         return;
     }
     
-    const urls = imageFiles.map(file => URL.createObjectURL(file));
-    const params = new URLSearchParams();
-    urls.forEach(url => params.append('mediaUrl', url));
-    params.set('mediaType', 'image');
+    setIsUploading(true);
+    try {
+        const uploadPromises = imageFiles.map(async (file) => {
+            const storageRef = ref(storage, `images/${Date.now()}-${file.name}`);
+            await uploadBytes(storageRef, file);
+            return await getDownloadURL(storageRef);
+        });
 
-    router.push(`/create/post?${params.toString()}`);
+        const urls = await Promise.all(uploadPromises);
+        
+        const params = new URLSearchParams();
+        urls.forEach(url => params.append('mediaUrl', url));
+        params.set('mediaType', 'image');
+
+        router.push(`/create/post?${params.toString()}`);
+
+    } catch (error) {
+        console.error("Error uploading images:", error);
+        toast({
+            variant: "destructive",
+            title: "Upload failed",
+            description: "Could not upload images. Please try again."
+        });
+    } finally {
+        setIsUploading(false);
+    }
   }
 
   const handleDragEvents = (e: React.DragEvent<HTMLDivElement>, isOver: boolean) => {
@@ -102,7 +127,10 @@ export default function CreatePhotoPage() {
           <X />
         </Button>
         <h1 className="font-semibold">Upload Photos</h1>
-        <Button disabled={imageFiles.length === 0} onClick={handleNext}>Next</Button>
+        <Button disabled={imageFiles.length === 0 || isUploading} onClick={handleNext}>
+            {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isUploading ? 'Uploading...' : 'Next'}
+        </Button>
       </header>
       
       <main className="flex-1 flex items-center justify-center p-4">
