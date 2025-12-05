@@ -4,21 +4,31 @@
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { mockPosts, mockUsers, Post } from '@/lib/data';
+import { mockPosts, Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
+import { AppContext } from '@/components/app-shell';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const { toast } = useToast();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
   React.useEffect(() => {
+    if (!currentUser) {
+      // In a real app with auth, you'd probably redirect here.
+      // For now, we'll just load the default feed if no user is found.
+      setPosts(mockPosts);
+      setIsLoading(false);
+      return;
+    }
+
     const getRankedFeed = async () => {
       setIsLoading(true);
       try {
@@ -31,6 +41,7 @@ export default function HomePage() {
         const result = await rankFeedContent({
           userId: currentUser.id,
           posts: postInputs,
+          userInterests: currentUser.bio || 'general topics',
         });
 
         // Create a map for quick lookups
@@ -57,7 +68,7 @@ export default function HomePage() {
     }
 
     getRankedFeed();
-  }, [currentUser.id, toast]);
+  }, [currentUser, toast]);
 
 
   const handleBoostPost = (postId: string) => {

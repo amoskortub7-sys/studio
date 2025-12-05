@@ -10,7 +10,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { mockUsers } from '@/lib/data';
 
 const RankFeedContentInputSchema = z.object({
   userId: z.string().describe('The ID of the user for whom to rank the feed.'),
@@ -19,6 +18,7 @@ const RankFeedContentInputSchema = z.object({
     content: z.string(),
     authorId: z.string(),
   })).describe('An array of posts to be ranked.'),
+  userInterests: z.string().describe("A summary of the user's interests."),
 });
 export type RankFeedContentInput = z.infer<typeof RankFeedContentInputSchema>;
 
@@ -63,12 +63,7 @@ const rankFeedContentFlow = ai.defineFlow(
     inputSchema: RankFeedContentInputSchema,
     outputSchema: RankFeedContentOutputSchema,
   },
-  async ({ userId, posts }) => {
-    // In a real app, you'd fetch a detailed user interest profile.
-    // For now, we'll use the user's bio as a proxy for their interests.
-    const user = mockUsers.find(u => u.id === userId);
-    const userInterests = user?.bio || 'general topics';
-    
+  async ({ userId, posts, userInterests }) => {
     // The model might not be able to handle a huge list of posts at once.
     // In a production system, you'd implement pagination or a more complex pre-filtering step.
     const postsToRank = posts.slice(0, 50);

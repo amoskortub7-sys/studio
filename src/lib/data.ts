@@ -40,6 +40,8 @@ export type User = {
   totalDownloads?: number;
 };
 
+export const mockUsers: User[] = [];
+
 export type Transaction = {
     id: string;
     date: Date;
@@ -337,139 +339,6 @@ export type AppNotification =
 // --- End Notification Types ---
 
 
-export let mockUsers: User[] = [
-  {
-    id: 'user-1',
-    name: 'Alex Doe',
-    username: 'alexdoe',
-    avatar: getImage('profile1'),
-    coverPhoto: getImage('cover1'),
-    bio: 'Photographer & wanderer. Capturing moments from around the world.',
-    role: 'artist',
-    isVerified: true,
-    isOnline: true,
-    pronouns: 'he/him',
-    work: 'Freelance Photographer',
-    education: 'University of Arts',
-    homeTown: 'San Francisco, CA',
-    website: 'https://unsplash.com',
-    relationshipStatus: 'In a relationship',
-    followers: 55000,
-    following: 340,
-    highlights: [
-        { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
-        { id: 'h2', title: 'Portraits', cover: getImage('profile2'), pages: [] },
-    ],
-    gold: 5250,
-    diamonds: 120,
-    subscriptions: ['user-4'],
-    savedPostIds: ['post-2', 'post-3'],
-    creatorBalance: { gold: 12500, diamonds: 88 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 900)),
-    totalPlays: 1500000,
-    totalDownloads: 1200
-  },
-  {
-    id: 'user-2',
-    name: 'Jane Smith',
-    username: 'janesmith',
-    adminRole: 'financial',
-    avatar: getImage('profile2'),
-    coverPhoto: getImage('cover2'),
-    bio: 'Tech enthusiast and developer. Building the future, one line of code at a time.',
-    role: 'artist',
-    isOnline: true,
-    pronouns: 'she/her',
-    work: 'Software Engineer at Genkit',
-    education: 'MIT',
-    homeTown: 'Boston, MA',
-    website: 'https://github.com',
-    relationshipStatus: 'Single',
-    followers: 12000,
-    following: 120,
-    gold: 200,
-    diamonds: 5,
-    creatorBalance: { gold: 100, diamonds: 2 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 200)),
-    totalPlays: 3200000,
-    totalDownloads: 800
-  },
-  {
-    id: 'user-3',
-    name: 'Chris Lee',
-    username: 'chrislee',
-    adminRole: 'moderator',
-    avatar: getImage('profile3'),
-    coverPhoto: getImage('cover3'),
-    bio: 'Chef and food blogger. Exploring flavors and sharing recipes.',
-    role: 'artist',
-    isVerified: true,
-    isOnline: false,
-    pronouns: 'he/him',
-    work: 'Owner at "The Foodie\'s Corner"',
-    education: 'The Culinary Institute of America',
-    homeTown: 'New York, NY',
-    relationshipStatus: 'Married',
-    followers: 8500,
-    following: 6100,
-    highlights: [
-        { id: 'h3', title: 'Food', cover: getImage('post2'), pages: [] },
-        { id: 'h4', title: 'Recipes', cover: getImage('story3-1'), pages: [] },
-    ],
-    gold: 15000,
-    diamonds: 300,
-    creatorBalance: { gold: 1200, diamonds: 8 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 50)),
-     totalPlays: 850000,
-    totalDownloads: 300
-  },
-  {
-    id: 'user-4',
-    name: 'Mia Wong',
-    username: 'miawong',
-    avatar: getImage('profile4'),
-    coverPhoto: getImage('cover4'),
-    bio: 'Artist and designer. Creating visual stories.',
-    role: 'artist',
-    isOnline: true,
-    pronouns: 'they/them',
-    work: 'Graphic Designer at Studio Ghibli',
-    education: 'Rhode Island School of Design',
-    homeTown: 'Kyoto, Japan',
-    relationshipStatus: 'Single',
-    followers: 52000,
-    following: 50,
-    gold: 800,
-    diamonds: 50,
-    creatorBalance: { gold: 2000, diamonds: 0 },
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 800)),
-    totalPlays: 5200000,
-    totalDownloads: 5000
-  },
-  {
-    id: 'user-5',
-    name: 'Leo Garcia',
-    username: 'leogarcia',
-    avatar: getImage('profile5'),
-    coverPhoto: getImage('cover5'),
-    bio: 'Musician and sound engineer. Living life in stereo.',
-    role: 'artist',
-    isOnline: false,
-    pronouns: 'he/him',
-    work: 'Audio Engineer at Abbey Road Studios',
-    education: 'Berklee College of Music',
-    homeTown: 'London, UK',
-    relationshipStatus: 'In a relationship',
-    followers: 800,
-    following: 750,
-    gold: 1200,
-    diamonds: 25,
-    createdAt: new Date(new Date().setDate(new Date().getDate() - 25)),
-    totalPlays: 78000,
-    totalDownloads: 50,
-  },
-];
-
 export let allMockThemes: ConversationTheme[] = [
   { name: 'default', displayName: 'Default', color: { primary: 'hsl(var(--primary))', primaryForeground: 'hsl(var(--primary-foreground))' }, previewImage: 'https://picsum.photos/seed/default-theme/400/400' },
   { name: 'love', displayName: 'Love ❤️', color: { primary: '#e91e63', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/love-theme/400/400' },
@@ -481,7 +350,6 @@ export let allMockThemes: ConversationTheme[] = [
   { name: 'basketball', displayName: 'Basketball 🏀', color: { primary: '#ff5722', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/basketball-theme/400/400' },
 ];
 
-
 export const mockTransactions: Transaction[] = [
     { id: 'txn-1', date: new Date(new Date().setDate(new Date().getDate() - 2)), package: 'Hot', currency: 'gold', amount: 500, price: '$6.00 USD', transactionCode: 'VIM-A4C8', status: 'Completed' },
     { id: 'txn-2', date: new Date(new Date().setDate(new Date().getDate() - 5)), package: 'Regular', currency: 'diamond', amount: 25, price: '$15.00 USD', transactionCode: 'VIM-B9D1', status: 'Completed' },
@@ -489,7 +357,7 @@ export const mockTransactions: Transaction[] = [
     { id: 'txn-4', date: new Date(), package: 'Regular', currency: 'gold', amount: 200, price: '500 LD', transactionCode: 'VIM-F8G3', status: 'Pending' },
 ];
 
-export const mockArtists: User[] = mockUsers.filter(u => u.role === 'artist');
+export const mockArtists: User[] = []; // Will be populated from users collection
 
 const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
 
@@ -515,288 +383,21 @@ const createAlbum = (id: string, title: string, artist: User, cover: ImagePlaceh
     return { ...album, songs, streams: totalAlbumStreams };
 };
 
-export const mockAlbums: Album[] = [
-  createAlbum('album-1', 'Galactic Tides', mockArtists[0], getImage('album-art-1')),
-  createAlbum('album-2', 'Electric Petals', mockArtists[1], getImage('album-art-2')),
-  createAlbum('album-3', 'Helios', mockArtists[2], getImage('album-art-3')),
-  createAlbum('album-4', 'Nocturnes', mockArtists[3], getImage('album-art-4')),
-  createAlbum('album-5', 'Future Memories', mockArtists[1], getImage('album-art-5')),
-  createAlbum('album-6', 'Chromatic Dreams', mockArtists[0], getImage('album-art-6')),
-];
+export const mockAlbums: Album[] = [];
 
-export let allMockSongs: Song[] = mockAlbums.flatMap(album => album.songs);
+export let allMockSongs: Song[] = [];
 
-export const mockPlaylists: Playlist[] = [
-    { 
-        id: 'playlist-1', 
-        title: 'Chill Vibes', 
-        description: 'Your favorite tracks to relax and unwind.', 
-        cover: getImage('playlist-1'), 
-        createdBy: 'user-2', // Jane Smith
-        songs: allMockSongs.slice(0, 15) // Deterministic songs
-    },
-    { 
-        id: 'playlist-2', 
-        title: 'Workout Bangers', 
-        description: 'High-energy tracks to power your workout.', 
-        cover: getImage('playlist-2'), 
-        createdBy: 'user-1', // Alex Doe
-        songs: allMockSongs.slice(15, 30)
-    },
-    { 
-        id: 'playlist-3', 
-        title: 'Lofi Beats', 
-        description: 'Instrumental beats for study, work, or focus.', 
-        cover: getImage('playlist-3'), 
-        createdBy: 'user-4', // Mia Wong
-        songs: allMockSongs.slice(30, 45)
-    },
-];
+export const mockPlaylists: Playlist[] = [];
 
-export const mockMusicFeed: MusicFeedItem[] = [
-  {
-    id: 'feed-1',
-    type: 'new-album',
-    user: mockUsers[0],
-    album: mockAlbums[0],
-    timestamp: '2 hours ago',
-  },
-  {
-    id: 'feed-2',
-    type: 'new-playlist',
-    user: mockUsers[2],
-    playlist: mockPlaylists[1],
-    timestamp: '8 hours ago',
-  },
-  {
-    id: 'feed-3',
-    type: 'new-album',
-    user: mockUsers[1],
-    album: mockAlbums[1],
-    timestamp: '1 day ago',
-  },
-  {
-    id: 'feed-4',
-    type: 'new-playlist',
-    user: mockUsers[3],
-    playlist: mockPlaylists[2],
-    timestamp: '2 days ago',
-  },
-    {
-    id: 'feed-5',
-    type: 'new-album',
-    user: mockUsers[3],
-    album: mockAlbums[3],
-    timestamp: '3 days ago',
-  },
-];
+export const mockMusicFeed: MusicFeedItem[] = [];
 
+export const mockRecentlyPlayed: (Album | Playlist)[] = [];
 
-export const mockRecentlyPlayed: (Album | Playlist)[] = [
-    mockAlbums[0],
-    mockPlaylists[0],
-    mockAlbums[2],
-    mockPlaylists[1],
-    mockAlbums[3],
-    mockPlaylists[2],
-];
+export const mockMadeForYou: Playlist[] = [];
 
+export const mockStories: Story[] = [];
 
-export const mockMadeForYou: Playlist[] = mockPlaylists;
-
-
-export const mockStories: Story[] = [
-  {
-    id: 'story-2',
-    user: mockUsers[1],
-    createdAt: '2h ago',
-    pages: [
-      { id: 'page-2-1', image: getImage('story2-1'), duration: 10 },
-      { id: 'page-2-2', image: getImage('story2-2'), duration: 8 },
-    ],
-  },
-  {
-    id: 'story-3',
-    user: mockUsers[2],
-    createdAt: '5h ago',
-    pages: [
-      { id: 'page-3-1', image: getImage('story3-1'), duration: 12 },
-    ],
-  },
-    {
-    id: 'story-4',
-    user: mockUsers[3],
-    createdAt: '8h ago',
-    pages: [
-      { id: 'page-4-1', image: getImage('story4-1'), duration: 10 },
-      { id: 'page-4-2', image: getImage('story4-2'), duration: 10 },
-      { id: 'page-4-3', image: getImage('story4-3'), duration: 10 },
-    ],
-  },
-];
-
-export let mockPosts: Post[] = [
-    {
-    id: 'post-intro',
-    author: mockUsers[4],
-    content: 'This is a potentially harmful post with bullying language. I hate this product, it is the worst thing ever made.',
-    background: 'bg-gradient-to-br from-purple-400 to-pink-600',
-    reactions: [
-        { user: mockUsers[0], type: 'like' },
-        { user: mockUsers[1], type: 'like' },
-        { user: mockUsers[2], type: 'angry' },
-    ],
-    comments: [],
-    shares: 4,
-    createdAt: '1h ago',
-    postType: 'standard',
-  },
-  {
-    id: 'post-locked-1',
-    author: mockUsers[0],
-    content: 'Here is my secret recipe for the best pizza dough. It took me years to perfect! Only for my true supporters.',
-    images: [getImage('story3-1')],
-    unlockPrice: 50,
-    reactions: [],
-    comments: [],
-    shares: 2,
-    createdAt: '1h ago',
-    postType: 'standard',
-  },
-  {
-    id: 'post-1',
-    author: mockUsers[1],
-    content: 'Just shipped a new feature for our app! It feels great to see hard work pay off. #coding #developerlife',
-    reactions: [
-        { user: mockUsers[0], type: 'like' },
-        { user: mockUsers[2], type: 'like' },
-        { user: mockUsers[3], type: 'like' },
-        { user: mockUsers[4], type: 'like' },
-    ],
-    comments: [
-        { id: 'comment-1', author: mockUsers[0], content: 'Congrats Jane! That\'s awesome news.', createdAt: '1h ago' },
-        { id: 'comment-2', author: mockUsers[2], content: 'Woot woot! Way to go!', createdAt: '45m ago' },
-    ],
-    shares: 8,
-    createdAt: '2h ago',
-    isPinned: true,
-    postType: 'standard',
-    poll: {
-      question: 'Which VS Code theme is the best?',
-      options: [
-        { text: 'Dark+ (default)', votes: 78 },
-        { text: 'One Dark Pro', votes: 123 },
-        { text: 'Synthwave \'84', votes: 95 },
-        { text: 'Other (comment below)', votes: 31 },
-      ],
-      totalVotes: 327
-    }
-  },
-  {
-    id: 'post-2',
-    author: mockUsers[0],
-    coAuthors: [mockUsers[3]],
-    content: 'Chasing sunsets in Santorini. This place is magical! ✨',
-    images: [getImage('post1'), getImage('post4'), getImage('post5'), getImage('story2-1'), getImage('story2-2')],
-    reactions: [
-        { user: mockUsers[1], type: 'like' },
-        { user: mockUsers[2], type: 'like' },
-        { user: mockUsers[4], type: 'like' },
-    ],
-    comments: [
-        { id: 'comment-3', author: mockUsers[1], content: 'Stunning shots, Alex!', createdAt: '1d ago' },
-    ],
-    shares: 23,
-    createdAt: '1d ago',
-    isPinned: true,
-    postType: 'standard',
-  },
-   {
-    id: 'post-link',
-    author: mockUsers[1],
-    content: 'Check out this article on the new Next.js features. Some really interesting updates for developers!',
-    linkPreview: {
-      url: 'https://nextjs.org',
-      title: 'Next.js by Vercel - The React Framework for Production',
-      description: 'Production grade React applications that scale. The world’s leading companies use Next.js by Vercel to build static and dynamic websites and web applications.',
-      image: getImage('link-nextjs'),
-    },
-    reactions: [
-        { user: mockUsers[3], type: 'like' },
-        { user: mockUsers[4], type: 'like' },
-    ],
-    comments: [],
-    shares: 9,
-    createdAt: '2d ago',
-    postType: 'standard',
-  },
-  {
-    id: 'post-3',
-    author: mockUsers[2],
-    content: 'Perfected my sourdough recipe this weekend. The crust, the crumb... *chef\'s kiss* 🤌',
-    images: [getImage('post2')],
-    reactions: [
-        { user: mockUsers[0], type: 'like' },
-        { user: mockUsers[1], type: 'like' },
-        { user: mockUsers[3], type: 'like' },
-    ],
-    comments: [],
-    shares: 15,
-    createdAt: '3d ago',
-    postType: 'standard',
-  },
-    {
-    id: 'post-4',
-    author: mockUsers[3],
-    content: 'Found some amazing brutalist architecture on my walk today. So much inspiration.',
-    images: [getImage('post3')],
-    reactions: [
-        { user: mockUsers[0], type: 'like' },
-        { user: mockUsers[2], type: 'like' },
-    ],
-    comments: [],
-    shares: 11,
-    createdAt: '4d ago',
-    postType: 'standard',
-  },
-    {
-    id: 'post-5',
-    author: mockUsers[4],
-    content: 'My first attempt at pottery! It\'s harder than it looks, but so rewarding.',
-    video: 'https://storage.googleapis.com/static.a-studio.dev/videos/pottery.mp4',
-    song: allMockSongs[5],
-    reactions: [
-        { user: mockUsers[1], type: 'like' },
-        { user: mockUsers[3], type: 'like' },
-    ],
-    comments: [],
-    shares: 20,
-    createdAt: '5d ago',
-    postType: 'standard',
-  },
-    {
-    id: 'post-avatar-change',
-    postType: 'profile_update',
-    author: mockUsers[0],
-    content: `${mockUsers[0].name} updated their profile picture.`,
-    images: [mockUsers[0].avatar],
-    reactions: [],
-    comments: [],
-    shares: 0,
-    createdAt: 'Just now',
-  },
-  {
-    id: 'post-cover-change',
-    postType: 'cover_update',
-    author: mockUsers[0],
-    content: `${mockUsers[0].name} updated their cover photo.`,
-    images: [mockUsers[0].coverPhoto],
-    reactions: [],
-    comments: [],
-    shares: 0,
-    createdAt: 'Just now',
-  }
-];
+export let mockPosts: Post[] = [];
 
 const now = new Date();
 const yesterday = new Date(now);
@@ -804,63 +405,27 @@ yesterday.setDate(yesterday.getDate() - 1);
 const twoDaysAgo = new Date(now);
 twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
-const currentUser = mockUsers[0];
+const currentUser: User | undefined = undefined;
 
-const messagesUser2: Message[] = [
-    { id: 'msg-1-1', sender: mockUsers[1], content: 'Hey Alex! Loved your photos from Santorini.', timestamp: new Date(new Date(yesterday).setHours(10, 0)), status: 'read', reactions: [{userId: 'user-1', emoji: '❤️'}] },
-    { id: 'msg-1-2', sender: currentUser, content: 'Thanks, Jane! It was an amazing trip.', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
-    { id: 'msg-1-3', sender: mockUsers[1], content: 'We should catch up soon!', timestamp: new Date(new Date(yesterday).setHours(10, 1)), status: 'read', reactions: [] },
-    { id: 'msg-1-4', sender: mockUsers[1], content: 'I was thinking we could grab coffee sometime next week?', timestamp: new Date(new Date(yesterday).setHours(10, 2)), status: 'delivered', reactions: [] },
-    { id: 'msg-1-5', sender: currentUser, content: '', voiceMemo: { src: mockAudioSrc, duration: 8 }, timestamp: new Date(new Date(yesterday).setHours(10, 3)), status: 'read', reactions: [] },
-];
+const messagesUser2: Message[] = [];
 
-const messagesUser3: Message[] = [
-    { id: 'msg-2-1', sender: currentUser, content: 'Hey Chris, your sourdough looks incredible!', timestamp: new Date(new Date(twoDaysAgo).setHours(14, 30)), status: 'read', reactions: [] },
-    { id: 'msg-2-2', sender: mockUsers[2], content: 'Thanks! Happy to share the recipe if you want.', timestamp: new Date(new Date(twoDaysAgo).setHours(15, 0)), status: 'read', reactions: [] },
-];
+const messagesUser3: Message[] = [];
 
-const messagesUser4: Message[] = [
-    { id: 'msg-3-1', sender: mockUsers[3], content: 'Long time no see!', timestamp: new Date(new Date(twoDaysAgo).setHours(9, 0)), status: 'read', reactions: [] },
-];
+const messagesUser4: Message[] = [];
 
-const groupMessages: Message[] = [
-  { id: 'group-msg-1', sender: mockUsers[1], content: 'Hey everyone! Project meeting tomorrow at 10am?', timestamp: new Date(new Date(now).setHours(9, 30)), status: 'read', reactions: [] },
-  { id: 'group-msg-2', sender: mockUsers[2], content: 'Sounds good to me!', timestamp: new Date(new Date(now).setHours(9, 32)), status: 'read', reactions: [{ userId: 'user-1', emoji: '👍' }] },
-  { id: 'group-msg-3', sender: currentUser, content: 'I can make it. See you all then.', timestamp: new Date(new Date(now).setHours(9, 35)), status: 'delivered', reactions: [] },
-];
+const groupMessages: Message[] = [];
 
-
-export let mockConversations: Conversation[] = [
-    { id: 'convo-group-1', type: 'group', name: 'Project Team', adminIds: ['user-1', 'user-2'], avatar: getImage('album-art-3'), participants: [currentUser, mockUsers[1], mockUsers[2]], messages: groupMessages, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'default'), nicknames: { 'user-2': 'Frontend Lead'} },
-    { id: 'convo-1', type: 'direct', participants: [currentUser, mockUsers[1]], messages: messagesUser2, unreadCount: 1, isPinned: true, isMuted: false, theme: allMockThemes.find(t => t.name === 'default') },
-    { id: 'convo-2', type: 'direct', participants: [currentUser, mockUsers[2]], messages: messagesUser3, unreadCount: 0, isPinned: false, isMuted: true },
-    { id: 'convo-3', type: 'direct', participants: [currentUser, mockUsers[3]], messages: messagesUser4, unreadCount: 0, isPinned: false, isMuted: false, theme: allMockThemes.find(t => t.name === 'royal') },
-    { id: 'convo-4', type: 'direct', participants: [currentUser, mockUsers[4]], messages: [], unreadCount: 0, isPinned: false, isMuted: false },
-];
-
-// --- My Library Mock Data ---
-// This simulates data that would be stored per user in a real database.
-// We are simulating for the current user, Alex Doe (user-1).
+export let mockConversations: Conversation[] = [];
 
 export const mockSavedPlaylists: string[] = ['playlist-1', 'playlist-3'];
 export const mockSavedAlbums: string[] = ['album-2', 'album-4'];
-export const mockDownloadedSongIds: string[] = [allMockSongs[5].id, allMockSongs[10].id, allMockSongs[15].id];
+export const mockDownloadedSongIds: string[] = [];
 
+export const mockSuggestions: User[] = [];
 
-// --- Friends Page Mock Data ---
-// For the current user (user-1, Alex Doe)
+export const mockFollowers: User[] = [];
 
-// People Alex may know (not following, not followers)
-export const mockSuggestions: User[] = [mockUsers[4]]; // Leo Garcia
-
-// People who follow Alex
-export const mockFollowers: User[] = [mockUsers[2]]; // Chris Lee
-
-// People Alex is friends with (mutuals)
-export let mockFriends: User[] = [mockUsers[1], mockUsers[3]]; // Jane Smith, Mia Wong
-
-
-// --- Creator Analytics Mock Data ---
+export let mockFriends: User[] = [];
 
 function generateAnalyticsData(days: number): CreatorAnalyticsData[] {
   const data: CreatorAnalyticsData[] = [];
@@ -869,7 +434,6 @@ function generateAnalyticsData(days: number): CreatorAnalyticsData[] {
     const date = new Date(today);
     date.setDate(today.getDate() - i);
     
-    // Simulate some trend and randomness
     const trend = Math.cos(i / 10) * 50 + (days - i);
     
     data.push({
@@ -885,15 +449,8 @@ function generateAnalyticsData(days: number): CreatorAnalyticsData[] {
 
 export const mockCreatorAnalytics: CreatorAnalyticsData[] = generateAnalyticsData(56);
 
-export const mockTrendingItems: TrendingItem[] = [
-    { id: 'trend-1', type: 'sound', title: 'Galactic Tides - Track 3', postsCount: 183000, url: `/sounds/${mockAlbums[0].songs[2].id}` },
-    { id: 'trend-2', type: 'hashtag', title: '#SummerVibes', postsCount: 2500000, url: '/search?q=SummerVibes' },
-    { id: 'trend-3', type: 'sound', title: 'Electric Petals - Track 1', postsCount: 98000, url: `/sounds/${mockAlbums[1].songs[0].id}` },
-    { id: 'trend-4', type: 'hashtag', title: '#DIYProjects', postsCount: 1200000, url: '/search?q=DIYProjects' },
-];
+export const mockTrendingItems: TrendingItem[] = [];
     
-// --- New Dashboard Mock Data ---
-
 export const mockAudienceData = {
   locations: [
     { name: 'USA', value: 45 },
@@ -942,13 +499,7 @@ export const mockBadges: Badge[] = [
     { id: 'b10', title: 'Loyal', description: 'Maintain a daily login streak for 7 days', icon: Heart, progress: 100 },
 ];
 
-export const mockEarnings: Earning[] = [
-    { id: 'earn-1', type: 'gift', from: mockUsers[1], amount: 200, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 1)) },
-    { id: 'earn-2', type: 'subscription', from: mockUsers[2], amount: 8, currency: 'diamond', timestamp: new Date(new Date().setDate(new Date().getDate() - 2)) },
-    { id: 'earn-3', type: 'unlock', from: mockUsers[3], post: mockPosts[1], amount: 40, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 3)) },
-    { id: 'earn-4', type: 'gift', from: mockUsers[4], amount: 50, currency: 'gold', timestamp: new Date(new Date().setDate(new Date().getDate() - 4)) },
-];
-
+export const mockEarnings: Earning[] = [];
 
 export const mockGoldGifts: Gift[] = [
     { id: 'g1', name: 'Rose', icon: '🌹', price: 2, currency: 'gold' },
@@ -1106,88 +657,20 @@ export const mockDiamondGifts: Gift[] = [
     { id: 'd50', name: 'Diamond Heart', icon: '💎', price: 50, currency: 'diamond' },
 ];
 
-// --- Mock Notifications ---
-export let mockNotifications: AppNotification[] = [
-  {
-    id: 'notif-1',
-    type: 'like',
-    user: mockUsers[1],
-    post: mockPosts[1],
-    timestamp: new Date(now.setHours(now.getHours() - 1)),
-    read: false,
-  },
-  {
-    id: 'notif-2',
-    type: 'follow',
-    user: mockUsers[2],
-    timestamp: new Date(now.setHours(now.getHours() - 3)),
-    read: false,
-  },
-  {
-    id: 'notif-3',
-    type: 'comment',
-    user: mockUsers[3],
-    post: mockPosts[1],
-    comment: 'This is amazing! 🔥',
-    timestamp: new Date(now.setHours(now.getHours() - 5)),
-    read: true,
-  },
-    {
-    id: 'notif-4',
-    type: 'new_release',
-    artist: mockUsers[0],
-    album: mockAlbums[0],
-    timestamp: new Date(yesterday.setDate(yesterday.getDate() - 1)),
-    read: true,
-  },
-  {
-    id: 'notif-5',
-    type: 'mention',
-    user: mockUsers[4],
-    post: mockPosts[0],
-    timestamp: new Date(twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)),
-    read: true,
-  },
-];
+export let mockNotifications: AppNotification[] = [];
 
-export let mockSupportTickets: SupportTicket[] = [
-    {
-        id: 'ticket-1',
-        user: mockUsers[2],
-        subject: 'Problem with my payout',
-        message: 'Hello, I tried to cash out my earnings last week but it was rejected. Can you please help me understand why? My account details should be correct.',
-        timestamp: new Date(new Date().setDate(new Date().getDate() - 3)),
-        status: 'open',
-    },
-    {
-        id: 'ticket-2',
-        user: mockUsers[4],
-        subject: 'Question about verification',
-        message: 'How do I get the verified badge on my profile? I can\'t find the option.',
-        timestamp: new Date(new Date().setDate(new Date().getDate() - 1)),
-        status: 'open',
-    },
-];
+export let mockSupportTickets: SupportTicket[] = [];
 
-
-// --- Dashboard/page.tsx specific imports ---
 export const guideArticles: GuideArticleContent[] = [
     {id: 'g1', icon: ReceiptText, title: 'How to Write Engaging Captions', content: '...'},
     {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
     {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
 ];
 
-
 export const isSuperAdmin = (user: User): boolean => {
-  if (!mockUsers || mockUsers.length === 0) return false;
-  const superAdmin = mockUsers.reduce((earliest, current) => 
-    current.createdAt < earliest.createdAt ? current : earliest
-  );
-  return user.id === superAdmin.id;
+  return false;
 };
 
 export const isUserVerified = (user: User): boolean => {
   return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
 };
-
-  

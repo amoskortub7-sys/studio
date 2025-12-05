@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockUsers, mockConversations, mockNotifications, type Conversation, type User as UserType } from '@/lib/data';
+import { mockConversations, mockNotifications, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
@@ -47,6 +47,31 @@ import { AdBanner } from './ad-banner';
 import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
+import { getImage } from '@/lib/data';
+
+const tempUser: UserType = {
+  id: 'user-1',
+  name: 'Alex Doe',
+  username: 'alexdoe',
+  avatar: getImage('profile1'),
+  coverPhoto: getImage('cover1'),
+  bio: 'Digital creator exploring the world one pixel at a time. 🎨\nTravel | Tech | Photography',
+  role: 'user',
+  followers: 1834,
+  following: 256,
+  gold: 500,
+  diamonds: 120,
+  isVerified: true,
+  createdAt: new Date(new Date().setDate(new Date().getDate() - 45)),
+  highlights: [
+    { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
+    { id: 'h2', title: 'Projects', cover: getImage('post3'), pages: [] },
+    { id: 'h3', title: 'Eats', cover: getImage('post2'), pages: [] },
+    { id: 'h4', title: 'Life', cover: getImage('story2-1'), pages: [] },
+  ],
+  subscriptions: ['user-2'],
+};
+
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -97,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const { currentSong } = useMusicPlayer();
   
-  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const [currentUser, setCurrentUser] = React.useState(tempUser);
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
