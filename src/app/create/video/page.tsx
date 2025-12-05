@@ -37,6 +37,7 @@ import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
 import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
+import { AppContext } from '@/components/app-shell';
 
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
@@ -75,6 +76,21 @@ export default function CreateVideoPage() {
   const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
   const [isProcessingAi, setIsProcessingAi] = React.useState(false);
   const [selectedSong, setSelectedSong] = React.useState<Song | null>(null);
+  
+  const appContext = React.useContext(AppContext);
+  if (!appContext) return null;
+  const { isFreeMode } = appContext;
+  
+  React.useEffect(() => {
+    if (isFreeMode) {
+      toast({
+        variant: 'destructive',
+        title: 'Video Disabled',
+        description: 'Video uploads are disabled in Free Mode to save data.',
+      });
+      router.push('/');
+    }
+  }, [isFreeMode, router, toast]);
 
 
   // Cleanup stream on component unmount
@@ -88,6 +104,8 @@ export default function CreateVideoPage() {
 
   // Get and set up camera stream
   React.useEffect(() => {
+    if (isFreeMode) return;
+    
     const getCameraStream = async () => {
       // Stop previous stream
       if (streamRef.current) {
@@ -135,7 +153,7 @@ export default function CreateVideoPage() {
 
     getCameraStream();
     
-  }, [facingMode, toast]);
+  }, [facingMode, toast, isFreeMode]);
   
    React.useEffect(() => {
     let timer: NodeJS.Timeout | undefined;
@@ -317,6 +335,20 @@ export default function CreateVideoPage() {
   };
 
   const isAiEffectActive = !!activeEffect?.isAi;
+  
+  if (isFreeMode) {
+    return (
+      <div className="h-screen w-screen bg-black text-white flex flex-col items-center justify-center p-4">
+        <Alert variant="destructive" className="max-w-sm">
+            <AlertTitle>Free Mode Active</AlertTitle>
+            <AlertDescription>
+                Video features are disabled in Free Mode to save data.
+            </AlertDescription>
+        </Alert>
+         <Button className="mt-4" onClick={() => router.back()}>Go Back</Button>
+      </div>
+    );
+  }
 
   if (recordingStatus === 'recorded') {
     return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={() => handleNext()} />;

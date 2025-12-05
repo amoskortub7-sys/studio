@@ -806,11 +806,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 <Phone className="h-6 w-6 text-muted-foreground" />
                             </Button>
                         </Link>
-                        <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                        {!isFreeMode && <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                             <Button variant="ghost" size="icon">
                                 <Video className="h-6 w-6 text-muted-foreground" />
                             </Button>
-                        </Link>
+                        </Link>}
                     </>
                 )}
                  <DropdownMenu>
@@ -897,7 +897,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 </PopoverContent>
             </Popover>
             <form onSubmit={handleSendTextOrLike} className="flex items-center gap-2">
-                <AttachmentMenu onSendImage={handleSendImage}>
+                <AttachmentMenu onSendImage={handleSendImage} isFreeMode={isFreeMode}>
                     <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0"><Paperclip /></Button>
                 </AttachmentMenu>
                 
@@ -924,14 +924,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-function AttachmentMenu({ children, onSendImage }: { children: React.ReactNode; onSendImage: () => void; }) {
+function AttachmentMenu({ children, onSendImage, isFreeMode }: { children: React.ReactNode; onSendImage: () => void; isFreeMode: boolean; }) {
   return (
     <Popover>
         <PopoverTrigger asChild>{children}</PopoverTrigger>
         <PopoverContent side="top" className="w-auto p-2">
             <div className="flex gap-2">
                 <Button variant="outline" size="icon" onClick={onSendImage}><ImageIcon/></Button>
-                <Button variant="outline" size="icon"><FileVideo /></Button>
+                <Button variant="outline" size="icon" disabled={isFreeMode}><FileVideo /></Button>
                 <Button variant="outline" size="icon"><BarChart3 /></Button>
             </div>
         </PopoverContent>

@@ -55,6 +55,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Label } from './ui/label';
+import { AppContext } from './app-shell';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -99,6 +100,10 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
   const [background, setBackground] = React.useState<string>('bg-white');
   const [isBackgroundSelectorOpen, setIsBackgroundSelectorOpen] = React.useState(false);
   const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
+  
+  const appContext = React.useContext(AppContext);
+  if (!appContext) return null;
+  const { isFreeMode } = appContext;
   
   React.useEffect(() => {
     setContent(initialContent);
@@ -305,7 +310,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
                     <Link href="/create/photo" passHref onClick={onAction}><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
-                    <Link href="/create/video" passHref onClick={onAction}><IconButton icon={Video} tooltip="Video" /></Link>
+                    {!isFreeMode && <Link href="/create/video" passHref onClick={onAction}><IconButton icon={Video} tooltip="Video" /></Link>}
                      {isTextOnlyPost && (
                         <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
                             <IconButton icon={Palette} tooltip="Background"/>
@@ -765,4 +770,3 @@ function IconButton({icon: Icon, tooltip, ...props}: {icon: React.ElementType, t
     </Button>
   )
 }
-
