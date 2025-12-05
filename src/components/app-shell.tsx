@@ -48,30 +48,8 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { getImage } from '@/lib/data';
-
-const tempUser: UserType = {
-  id: 'user-1',
-  name: 'Alex Doe',
-  username: 'alexdoe',
-  avatar: getImage('profile1'),
-  coverPhoto: getImage('cover1'),
-  bio: 'Digital creator exploring the world one pixel at a time. 🎨\nTravel | Tech | Photography',
-  role: 'user',
-  followers: 1834,
-  following: 256,
-  gold: 500,
-  diamonds: 120,
-  isVerified: true,
-  createdAt: new Date(new Date().setDate(new Date().getDate() - 45)),
-  highlights: [
-    { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
-    { id: 'h2', title: 'Projects', cover: getImage('post3'), pages: [] },
-    { id: 'h3', title: 'Eats', cover: getImage('post2'), pages: [] },
-    { id: 'h4', title: 'Life', cover: getImage('story2-1'), pages: [] },
-  ],
-  subscriptions: ['user-2'],
-};
-
+import { getUser } from '@/services/userService';
+import { Skeleton } from './ui/skeleton';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -105,11 +83,11 @@ function NotificationBadge({ count }: { count: number }) {
 }
 
 export const AppContext = React.createContext<{
-    currentUser: UserType;
+    currentUser: UserType | null;
     conversations: Conversation[];
     updateConversation: (updatedConvo: Conversation) => void;
     createConversation: (newConvo: Conversation) => void;
-    setCurrentUser: (user: UserType) => void;
+    setCurrentUser: (user: UserType | null) => void;
     isFreeMode: boolean;
     toggleFreeMode: () => void;
 } | null>(null);
@@ -122,9 +100,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const { currentSong } = useMusicPlayer();
   
-  const [currentUser, setCurrentUser] = React.useState(tempUser);
+  const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
+  const [isLoadingUser, setIsLoadingUser] = React.useState(true);
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
+
+  React.useEffect(() => {
+    const fetchUser = async () => {
+        try {
+            // In a real app, you would get the logged-in user's ID from an auth session.
+            // For now, we'll continue to fetch the first user as the "current" user.
+            const user = await getUser("user-1");
+            setCurrentUser(user);
+        } catch (error) {
+            console.error("Failed to fetch current user:", error);
+        } finally {
+            setIsLoadingUser(false);
+        }
+    }
+    fetchUser();
+  }, []);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -218,7 +213,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </Button>
   );
   
-  // Don't wrap music pages in the main shell
   if (isMusicPage) {
     return <main>{children}</main>;
   }
@@ -232,6 +226,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       isFreeMode,
       toggleFreeMode,
   };
+  
+  if (isLoadingUser && showNav) {
+      return (
+         <div className="flex min-h-screen w-full">
+            <aside className="sticky top-0 hidden h-screen w-64 flex-col border-r bg-background p-4 md:flex">
+                {/* Desktop Sidebar Skeleton */}
+                <Skeleton className="h-8 w-32 mb-8" />
+                <div className="flex-1 space-y-2">
+                    {Array.from({length: 8}).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                </div>
+                 <Skeleton className="h-16 w-full mt-4" />
+            </aside>
+            <main className="flex-1">
+                {children}
+            </main>
+         </div>
+      )
+  }
+
+  if (!currentUser) {
+      return <div className="h-screen flex items-center justify-center">Error loading user data.</div>;
+  }
 
   if (isMobile) {
     if (!showNav) {

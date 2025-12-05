@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -6,22 +7,40 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockFollowers, mockSuggestions, mockFriends, type User, mockUsers } from '@/lib/data';
+import { type User } from '@/lib/data';
 import Image from 'next/image';
 import { X, UserPlus, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { getUsers } from '@/services/userService';
+import { AppContext } from './app-shell';
 
 export function FollowSuggestionsCard() {
   const { toast } = useToast();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
-  const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
-  const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions);
+  const [followers, setFollowers] = React.useState<User[]>([]);
+  const [suggestions, setSuggestions] = React.useState<User[]>([]);
 
-  const followBackSuggestions = followers.filter(u => u.id !== currentUser.id).slice(0, 5); // Take top 5 followers to suggest
-  const newSuggestions = suggestions.filter(u => u.id !== currentUser.id).slice(0, 5); // Take top 5 new suggestions
+  React.useEffect(() => {
+    const fetchSuggestions = async () => {
+      if (!currentUser) return;
+      
+      const allUsers = await getUsers();
+      const nonFriends = allUsers.filter(u => u.id !== currentUser.id && !u.followers); // simplified logic
+      
+      // This is a placeholder for a real suggestion algorithm
+      setFollowers(nonFriends.slice(0, 5));
+      setSuggestions(nonFriends.slice(5, 10));
+    };
+    fetchSuggestions();
+  }, [currentUser]);
+
+
+  const followBackSuggestions = followers.slice(0, 5);
+  const newSuggestions = suggestions.slice(0, 5);
 
   const allSuggestions = [
     ...followBackSuggestions.map(user => ({ user, type: 'follow_back' as const })),
@@ -29,28 +48,15 @@ export function FollowSuggestionsCard() {
   ];
   
   const [activeSuggestions, setActiveSuggestions] = React.useState(allSuggestions);
+  
+  React.useEffect(() => {
+      setActiveSuggestions(allSuggestions);
+  }, [followers, suggestions])
 
   const handleFollow = (userToFollow: User, type: 'follow_back' | 'suggestion') => {
     // Optimistically update the UI
     handleDismiss(userToFollow.id);
     
-    // In a real app, this would be an API call. Here, we modify the mock data.
-    if (!mockFriends.some(f => f.id === userToFollow.id)) {
-      mockFriends.push(userToFollow);
-    }
-    
-    // If it was a follow back, remove from followers list
-    const followerIndex = mockFollowers.findIndex(f => f.id === userToFollow.id);
-    if(followerIndex > -1) {
-        mockFollowers.splice(followerIndex, 1);
-    }
-
-    // If it was a suggestion, remove from suggestions list
-    const suggestionIndex = mockSuggestions.findIndex(s => s.id === userToFollow.id);
-    if(suggestionIndex > -1) {
-        mockSuggestions.splice(suggestionIndex, 1);
-    }
-
     toast({
       title: type === 'follow_back' ? `Followed back ${userToFollow.name}` : `You are now following ${userToFollow.name}`,
     });

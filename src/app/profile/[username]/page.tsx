@@ -9,7 +9,7 @@ import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, Al
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockPosts, mockUsers, mockStories, mockFriends, mockFollowers, mockConversations, User, Story, StoryHighlight, ImagePlaceholder, Post } from '@/lib/data';
+import { mockStories, mockConversations, User, Story, StoryHighlight, ImagePlaceholder, Post } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from '@/components/image-lightbox';
+import { ShareDialog } from '@/components/share-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { Label } from '@/components/ui/label';
@@ -36,6 +37,9 @@ import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 import { isUserVerified } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
+import { getUser, updateUser, getFollowers, getFollowing } from '@/services/userService';
+import ProfileLoading from './loading';
+import { getPosts } from '@/services/postService';
 
 
 export default function ProfilePage() {
@@ -48,7 +52,11 @@ export default function ProfilePage() {
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
   const [lightboxStartIndex, setLightboxStartIndex] = React.useState(0);
   
-  const [user, setUser] = React.useState(() => mockUsers.find((u) => u.username === username));
+  const [user, setUser] = React.useState<User | null>(null);
+  const [userPosts, setUserPosts] = React.useState<Post[]>([]);
+  const [followers, setFollowers] = React.useState<User[]>([]);
+  const [following, setFollowing] = React.useState<User[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
@@ -56,39 +64,58 @@ export default function ProfilePage() {
 
   const isCurrentUserProfile = user?.id === currentUser?.id;
 
-  const [isFollowing, setIsFollowing] = React.useState(() => mockFriends.some(f => f.id === user?.id));
+  const [isFollowing, setIsFollowing] = React.useState(false);
   const [followersCount, setFollowersCount] = React.useState(user?.followers || 0);
-  const [isSubscribed, setIsSubscribed] = React.useState(() => currentUser?.subscriptions?.includes(user?.id ?? '') ?? false);
+  const [isSubscribed, setIsSubscribed] = React.useState(false);
 
   React.useEffect(() => {
-    const foundUser = mockUsers.find((u) => u.username === username);
-    setUser(foundUser);
-    if (foundUser && currentUser) {
-      setFollowersCount(foundUser.followers);
-      setIsFollowing(mockFriends.some(f => f.id === foundUser.id));
-      setIsSubscribed(currentUser.subscriptions?.includes(foundUser.id) ?? false);
-    }
+    const fetchData = async () => {
+      if (!username) return;
+      setIsLoading(true);
+      try {
+        const fetchedUser = await getUser(username as string, 'username');
+        if (fetchedUser) {
+          setUser(fetchedUser);
+          setFollowersCount(fetchedUser.followers);
+          
+          const [userPosts, userFollowers, userFollowing] = await Promise.all([
+            getPosts(fetchedUser.id),
+            getFollowers(fetchedUser.id),
+            getFollowing(fetchedUser.id)
+          ]);
+
+          setUserPosts(userPosts);
+          setFollowers(userFollowers);
+          setFollowing(userFollowing);
+
+          if (currentUser) {
+             setIsFollowing(userFollowers.some(f => f.id === currentUser.id));
+             setIsSubscribed(currentUser.subscriptions?.includes(fetchedUser.id) ?? false);
+          }
+        } else {
+          notFound();
+        }
+      } catch (error) {
+        console.error("Failed to fetch profile data:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
   }, [username, currentUser]);
 
 
-  if (!user || !currentUser || !appContext) {
-    return null; // Or a loading state
+  if (isLoading || !user || !currentUser || !appContext) {
+    return <ProfileLoading />;
   }
-  
-  const userFollowers = mockFollowers.filter(u => u.id !== user.id).slice(0, user.followers);
-  const userFollowing = mockFriends.filter(u => u.id !== user.id).slice(0, user.following);
-
 
   const handleFollowToggle = () => {
     if (isCurrentUserProfile) return;
     if (isFollowing) {
-        const friendIndex = mockFriends.findIndex(f => f.id === user.id);
-        if(friendIndex > -1) mockFriends.splice(friendIndex, 1);
         setIsFollowing(false);
         setFollowersCount(prev => prev - 1);
         toast({ title: `Unfollowed ${user.name}` });
     } else {
-        mockFriends.push(user);
         setIsFollowing(true);
         setFollowersCount(prev => prev + 1);
         toast({ title: `You are now following ${user.name}` });
@@ -139,12 +166,11 @@ export default function ProfilePage() {
     }
   };
   
-  const userPosts = mockPosts.filter((post) => post.author.id === user.id);
   const pinnedPost = userPosts.find(post => post.isPinned);
   const otherPosts = userPosts.filter(post => !post.isPinned);
   const videoPosts = userPosts.filter(post => post.video);
   const imagePosts = userPosts.filter(post => post.images && post.images.length > 0);
-  const savedPosts = mockPosts.filter(post => currentUser?.savedPostIds?.includes(post.id));
+  const savedPosts = userPosts.filter(post => currentUser?.savedPostIds?.includes(post.id));
 
 
   const handleBlock = () => {
@@ -183,48 +209,11 @@ export default function ProfilePage() {
     router.push(`/stories/${user.username}?storyId=${storyId}`);
   };
 
-  const handleProfileUpdate = (updatedData: Partial<User>) => {
-    const hasAvatarChanged = updatedData.avatar && updatedData.avatar.imageUrl !== user.avatar.imageUrl;
-    const hasCoverChanged = updatedData.coverPhoto && updatedData.coverPhoto.imageUrl !== user.coverPhoto.imageUrl;
+  const handleProfileUpdate = async (updatedData: Partial<User>) => {
     const updatedUser = { ...user, ...updatedData };
     setUser(updatedUser);
-    
-    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
-    if (userIndex !== -1) {
-        mockUsers[userIndex] = updatedUser;
-    }
-
-    if (hasAvatarChanged && updatedData.avatar) {
-      const newPost: Post = {
-        id: `post-avatar-${Date.now()}`,
-        postType: 'profile_update',
-        author: updatedUser,
-        content: `${updatedUser.name} updated their profile picture.`,
-        images: [updatedData.avatar],
-        likedBy: [],
-        comments: [],
-        shares: 0,
-        createdAt: 'Just now',
-        reactions: [],
-      };
-      mockPosts.unshift(newPost);
-    }
-
-    if (hasCoverChanged && updatedData.coverPhoto) {
-      const newPost: Post = {
-        id: `post-cover-${Date.now()}`,
-        postType: 'cover_update',
-        author: updatedUser,
-        content: `${updatedUser.name} updated their cover photo.`,
-        images: [updatedData.coverPhoto],
-        likedBy: [],
-        comments: [],
-        shares: 0,
-        createdAt: 'Just now',
-        reactions: [],
-      };
-      mockPosts.unshift(newPost);
-    }
+    await updateUser(user.id, updatedData);
+    toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
   const isEligibleForSubscription = user.followers > 50000;
@@ -287,12 +276,12 @@ export default function ProfilePage() {
                       <p className="text-sm text-muted-foreground">{user.pronouns}</p>
                     )}
                     <div className="mt-2 flex justify-center gap-4 text-sm">
-                        <UserListDialog title="Followers" users={userFollowers}>
+                        <UserListDialog title="Followers" users={followers}>
                             <button className="hover:underline">
                                 <strong>{formatNumber(followersCount)}</strong> followers
                             </button>
                         </UserListDialog>
-                        <UserListDialog title="Following" users={userFollowing}>
+                        <UserListDialog title="Following" users={following}>
                             <button className="hover:underline">
                                 <strong>{formatNumber(user.following)}</strong> following
                             </button>

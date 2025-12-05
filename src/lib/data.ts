@@ -40,6 +40,7 @@ export type User = {
   totalDownloads?: number;
 };
 
+// This will be empty now, as we fetch from Firestore
 export const mockUsers: User[] = [];
 
 export type Transaction = {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -21,10 +22,13 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction, mockUsers } from '@/lib/data';
+import { Post, User, mockConversations, PostReaction } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { getFollowers, getFollowing } from '@/services/userService';
+import { AppContext } from './app-shell';
+import { Skeleton } from './ui/skeleton';
 
 export function ReactionsDialog({ post, reactions, children }: { post: Post, reactions: PostReaction[], children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -66,11 +70,28 @@ export function ReactionsDialog({ post, reactions, children }: { post: Post, rea
 function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
     const router = useRouter();
     const { toast } = useToast();
-    const currentUser = mockUsers[0];
+    const appContext = React.useContext(AppContext);
+
+    if (!appContext || !appContext.currentUser) {
+        return <div className="h-96"><Skeleton className="h-full w-full" /></div>;
+    }
+    const { currentUser } = appContext;
     
     // Simulate relationship state management within the dialog
-    const [friends, setFriends] = React.useState<User[]>(mockFriends);
-    const [followers, setFollowers] = React.useState<User[]>(mockFollowers);
+    const [friends, setFriends] = React.useState<User[]>([]);
+    const [followers, setFollowers] = React.useState<User[]>([]);
+    
+    React.useEffect(() => {
+        const fetchRelations = async () => {
+            if (!currentUser) return;
+            const userFollowers = await getFollowers(currentUser.id);
+            const userFollowing = await getFollowing(currentUser.id);
+            setFollowers(userFollowers);
+            setFriends(userFollowing);
+        }
+        fetchRelations();
+    }, [currentUser]);
+
 
     const handleMessage = (user: User) => {
         const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));

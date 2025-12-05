@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -7,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { User, mockSuggestions, mockFollowers, mockFriends, mockUsers, mockConversations } from '@/lib/data';
+import { User, mockConversations } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Search, MessageCircle, ChevronDown } from 'lucide-react';
@@ -19,14 +20,34 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { getUsers, getFollowers, getFollowing } from '@/services/userService';
+import { AppContext } from '@/components/app-shell';
 
 export default function FriendsPage() {
   const { toast } = useToast();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
-  const [suggestions, setSuggestions] = React.useState<User[]>(mockSuggestions.filter(u => u.id !== currentUser.id));
-  const [followers, setFollowers] = React.useState<User[]>(mockFollowers.filter(u => u.id !== currentUser.id));
-  const [friends, setFriends] = React.useState<User[]>(mockFriends.filter(u => u.id !== currentUser.id));
+  const [suggestions, setSuggestions] = React.useState<User[]>([]);
+  const [followers, setFollowers] = React.useState<User[]>([]);
+  const [friends, setFriends] = React.useState<User[]>([]);
+
+  React.useEffect(() => {
+    const fetchFriendsData = async () => {
+      if (!currentUser) return;
+      const allUsers = await getUsers();
+      const userFollowers = await getFollowers(currentUser.id);
+      const userFollowing = await getFollowing(currentUser.id);
+
+      setFollowers(userFollowers);
+      setFriends(userFollowing);
+      
+      const nonFriends = allUsers.filter(u => u.id !== currentUser.id && !userFollowing.some(f => f.id === u.id));
+      setSuggestions(nonFriends);
+    }
+    fetchFriendsData();
+  }, [currentUser]);
+
 
   const handleFollow = (userToFollow: User) => {
     // Move from suggestions to friends (simulating following)
@@ -52,6 +73,8 @@ export default function FriendsPage() {
     }
     toast({ title: `You unfollowed ${userToUnfollow.name}` });
   };
+  
+  if (!currentUser) return null;
 
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
