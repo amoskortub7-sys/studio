@@ -231,9 +231,8 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
   const unpinned = filteredConversations.filter(c => !c.isPinned);
 
   return (
-    <div className="w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r">
-      <div className="flex h-full flex-col">
-        <header className="border-b p-4">
+    <div className="flex h-full flex-col">
+        <header className="border-b p-4 shrink-0">
             <div className="flex items-center justify-between mb-4">
                 <h2 className="font-headline text-2xl font-bold">Chats</h2>
                  <div className="flex items-center gap-2">
@@ -288,7 +287,6 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
             )}
           </div>
         </ScrollArea>
-      </div>
     </div>
   );
 }
@@ -573,7 +571,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
     React.useEffect(() => {
         if (scrollAreaRef.current) {
-            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight });
+            scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
         }
     }, [messages]);
     
@@ -784,7 +782,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   }, [isSearching]);
 
   return (
-    <div className={cn("flex h-full flex-col bg-background", conversation.theme?.name || 'theme-default')}>
+    <div className={cn("flex h-screen flex-col bg-background", conversation.theme?.name || 'theme-default')}>
         <header className="relative flex shrink-0 items-center gap-3 border-b p-4">
             {onBack && (
                 <Button variant="ghost" size="icon" onClick={onBack}>
@@ -1036,7 +1034,7 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
                                 </Avatar>
                                 {isAdmin && (
                                     <button onClick={() => avatarInputRef.current?.click()} className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <Camera className="w-8 h-8 text-white" />
+                                        <Camera className="w-8 w-8 text-white" />
                                     </button>
                                 )}
                                 <input type="file" accept="image/*" ref={avatarInputRef} onChange={handleAvatarChange} className="hidden" />
