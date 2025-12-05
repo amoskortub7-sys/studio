@@ -416,16 +416,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const [recordingDuration, setRecordingDuration] = React.useState(0);
     const { toast } = useToast();
     
-    // State for @mentions
     const [showMentionPopover, setShowMentionPopover] = React.useState(false);
     const [mentionQuery, setMentionQuery] = React.useState('');
     const mentionTriggerIndex = React.useRef<number | null>(null);
 
-    // In-chat search state
     const [chatSearchQuery, setChatSearchQuery] = React.useState('');
     const [isSearching, setIsSearching] = React.useState(false);
     const [searchIndex, setSearchIndex] = React.useState(0);
     const searchResultsRef = React.useRef<HTMLElement[]>([]);
+
+    const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+    const longPressTimer = React.useRef<NodeJS.Timeout | null>(null);
     
     const participant = getParticipant(conversation);
     const isGroup = conversation.type === 'group';
@@ -454,7 +455,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const newMessages = [...messages, message];
         onUpdateConversation({ ...conversation, messages: newMessages });
 
-        // Simulate typing and read receipts
         if (!isGroup) {
             setIsTyping(true);
         }
@@ -645,7 +645,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (msg.timestamp.getTime() - prevMessage.timestamp.getTime() > 60000);
         const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMessage.timestamp.getTime() - msg.timestamp.getTime() > 60000);
 
-        // System message for calls
         if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
             return (
                 <div key={msg.id} className="flex justify-center my-2">
@@ -656,9 +655,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             )
         }
         
-        const onMessageLongPress = (e: React.MouseEvent) => {
-            e.preventDefault();
-            // Implement dropdown logic here if needed
+        const handlePointerDown = (e: React.PointerEvent) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            longPressTimer.current = setTimeout(() => {
+                setIsPopoverOpen(true);
+            }, 500);
+        };
+
+        const handlePointerUp = () => {
+            if (longPressTimer.current) {
+                clearTimeout(longPressTimer.current);
+            }
         };
 
         const bubbleClasses = cn(
@@ -698,9 +705,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
                 {showAvatar ? <UserAvatar user={msg.sender} className="h-7 w-7"/> : <div className={cn("w-7", !isOwn && 'group-hover:w-7')} /> }
                 <div className="flex flex-col gap-1" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                         <div onContextMenu={onMessageLongPress} className={bubbleClasses}>
+                    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                      <PopoverTrigger asChild>
+                         <div onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} onContextMenu={(e) => e.preventDefault()} className={bubbleClasses}>
                             {msg.poll ? (
                                 <div className="p-3">
                                    <PostPoll poll={msg.poll} postId={msg.id} />
@@ -719,26 +726,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 <p className="break-words">{renderContent(msg.content)}</p>
                             )}
                          </div>
-                      </DropdownMenuTrigger>
-                       <DropdownMenuContent>
-                            <DropdownMenuItem onClick={() => handleReaction(msg.id, '❤️')}>React with ❤️</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleReaction(msg.id, '👍')}>React with 👍</DropdownMenuItem>
-                            {isAdmin && isGroup && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    {conversation.pinnedMessageId === msg.id ? (
-                                         <DropdownMenuItem onClick={() => handlePinMessage(null)}>
-                                            <PinOff className="mr-2 h-4 w-4" /> Unpin Message
-                                        </DropdownMenuItem>
-                                    ) : (
-                                        <DropdownMenuItem onClick={() => handlePinMessage(msg.id)}>
-                                            <Pin className="mr-2 h-4 w-4" /> Pin Message
-                                        </DropdownMenuItem>
-                                    )}
-                                </>
-                            )}
-                       </DropdownMenuContent>
-                    </DropdownMenu>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-1 rounded-full">
+                        <div className="flex gap-1">
+                            <button onClick={() => { handleReaction(msg.id, '❤️'); setIsPopoverOpen(false); }} className="p-2 rounded-full hover:bg-accent">❤️</button>
+                            <button onClick={() => { handleReaction(msg.id, '👍'); setIsPopoverOpen(false); }} className="p-2 rounded-full hover:bg-accent">👍</button>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                     {isLastInGroup && !isOwn && (
                         <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
                     )}
@@ -782,7 +777,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   }, [isSearching]);
 
   return (
-    <div className={cn("flex h-screen flex-col bg-background", conversation.theme?.name || 'theme-default')}>
+    <div className={cn("flex h-full flex-col bg-background", conversation.theme?.name || 'theme-default')}>
         <header className="relative flex shrink-0 items-center gap-3 border-b p-4">
             {onBack && (
                 <Button variant="ghost" size="icon" onClick={onBack}>
@@ -871,34 +866,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     />
                 </PopoverContent>
             </Popover>
-            <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                    <Plus className="h-6 w-6 text-primary" />
+            <form onSubmit={handleSendText} className="flex items-center gap-2">
+                <Input 
+                placeholder="Message..." 
+                className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
+                value={newMessage}
+                onChange={handleInputChange}
+                />
+                <Button type="submit" variant="ghost" size="icon" className="rounded-full">
+                    <Send className="h-6 w-6 text-primary" />
                 </Button>
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                    <Camera className="h-6 w-6 text-primary" />
-                </Button>
-                 <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                    <ImageIcon className="h-6 w-6 text-primary" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                    <Mic className="h-6 w-6 text-primary" />
-                </Button>
-                <form onSubmit={handleSendText} className="flex-1 flex items-center gap-2">
-                    <Input 
-                    placeholder="Message" 
-                    className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
-                    value={newMessage}
-                    onChange={handleInputChange}
-                    />
-                    <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                        <Smile className="h-6 w-6 text-primary" />
-                    </Button>
-                </form>
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0" onClick={handleSendText}>
-                    <ThumbsUp className="h-6 w-6 text-primary" />
-                </Button>
-            </div>
+            </form>
         </footer>
     </div>
   );
