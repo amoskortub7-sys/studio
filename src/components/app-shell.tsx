@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockConversations, mockNotifications, type Conversation, type User as UserType } from '@/lib/data';
+import { mockConversations, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
@@ -50,6 +50,8 @@ import { Label } from './ui/label';
 import { getImage } from '@/lib/data';
 import { getUser } from '@/services/userService';
 import { Skeleton } from './ui/skeleton';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -164,14 +166,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   React.useEffect(() => {
-    // Calculate message notifications dynamically
-    const unreadMessages = conversations.reduce((sum, convo) => sum + convo.unreadCount, 0);
-    const unreadNotifications = mockNotifications.filter(n => !n.read).length;
-    setNotifications(prev => ({ ...prev, messages: unreadMessages, notifications: unreadNotifications }));
-  }, [conversations]);
+    if (!currentUser) return;
+    
+    // Listen for unread messages
+    const convosQuery = query(collection(db, 'conversations'), where('participants', 'array-contains', currentUser.id));
+    const unsubscribeMessages = onSnapshot(convosQuery, (snapshot) => {
+        let unreadCount = 0;
+        snapshot.forEach(doc => {
+            // This is a simplified logic. A real app would have a more complex unread count mechanism per user.
+            unreadCount += (doc.data().unreadCount || 0);
+        });
+        setNotifications(prev => ({ ...prev, messages: unreadCount }));
+    });
+    
+    // Listen for unread notifications
+    const notifsQuery = query(collection(db, 'notifications'), where('recipientId', '==', currentUser.id), where('read', '==', false));
+    const unsubscribeNotifications = onSnapshot(notifsQuery, (snapshot) => {
+        setNotifications(prev => ({ ...prev, notifications: snapshot.size }));
+    });
+
+    return () => {
+        unsubscribeMessages();
+        unsubscribeNotifications();
+    };
+  }, [currentUser]);
+
 
   const clearNotification = (section: keyof typeof notifications) => {
-    setNotifications(prev => ({ ...prev, [section]: 0 }));
+    if (section === 'notifications') {
+      // In a real app, you'd trigger a cloud function to mark notifications as read.
+      setNotifications(prev => ({ ...prev, notifications: 0 }));
+    }
   };
   // --- End Notification State ---
 

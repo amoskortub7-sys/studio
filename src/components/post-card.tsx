@@ -28,12 +28,14 @@ import { ShareDialog } from './share-dialog';
 import { ReactionsDialog } from './reactions-dialog';
 import { CommentsSheet } from './comments-sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from '@/components/ui/dialog';
-import { mockUsers, isSuperAdmin, isUserVerified } from '@/lib/data';
+import { isSuperAdmin, isUserVerified } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
 import { VerifiedBadge } from './verified-badge';
 import { AppContext } from './app-shell';
+import { db } from '@/lib/firebase';
+import { doc, onSnapshot, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -72,12 +74,23 @@ const reactionOptions: { type: PostReaction['type']; emoji: string }[] = [
   { type: 'angry', emoji: '😠' },
 ];
 
-export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
+export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoostPost: () => void; }) {
+  const [post, setPost] = React.useState(initialPost);
   const [isExpanded, setIsExpanded] = React.useState(false);
-  const [reactions, setReactions] = React.useState<PostReaction[]>(post.reactions || []);
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
   
+  React.useEffect(() => {
+    const postRef = doc(db, 'posts', initialPost.id);
+    const unsubscribe = onSnapshot(postRef, (doc) => {
+      if (doc.exists()) {
+        const postData = { ...doc.data(), id: doc.id } as Post;
+        setPost(postData);
+      }
+    });
+    return () => unsubscribe();
+  }, [initialPost.id]);
+
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
     if (!currentUser) return null;
     const reaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
@@ -111,13 +124,23 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
-  const handleReaction = (type: PostReaction['type']) => {
-    setUserReaction(prevReaction => {
-      if (prevReaction === type) {
-        return null; // Toggling off
-      }
-      return type; // Setting or changing reaction
-    });
+  const handleReaction = async (type: PostReaction['type']) => {
+    const postRef = doc(db, 'posts', post.id);
+    const existingReaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
+
+    // If toggling off the current reaction
+    if (existingReaction && existingReaction.type === type) {
+        await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
+        setUserReaction(null);
+    } else {
+        const newReaction = { user, type };
+        // If changing reaction, first remove the old one
+        if (existingReaction) {
+            await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
+        }
+        await updateDoc(postRef, { reactions: arrayUnion(newReaction) });
+        setUserReaction(type);
+    }
     setIsPopoverOpen(false);
   };
   
@@ -151,11 +174,8 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
       const newBalance = currentUser.gold - post.unlockPrice;
       // In a real app, this would be a backend call
       appContext.setCurrentUser({ ...currentUser, gold: newBalance });
-      post.author.creatorBalance = {
-        ...post.author.creatorBalance,
-        gold: (post.author.creatorBalance?.gold || 0) + (post.unlockPrice * 0.8),
-      };
-
+      // In a real app, creator balance would be updated via a cloud function for security
+      
       setIsUnlocked(true);
       setShowUnlockDialog(false);
       toast({ title: 'Post Unlocked!', description: `${post.unlockPrice} 🪙 has been deducted from your balance.` });
@@ -179,20 +199,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
   
   const postType = post.postType || 'standard';
   
-  const likeCount = (reactions || []).filter(r => r.type === 'like').length + (userReaction === 'like' ? 1 : ((reactions || []).some(r => r.user.id === currentUser.id && r.type === 'like') ? -1 : 0));
-
-  const allReactions = [...(reactions || [])];
-  const currentUserReactionIndex = allReactions.findIndex(r => r.user.id === currentUser.id);
-
-  if (userReaction) {
-    if (currentUserReactionIndex > -1) {
-      allReactions[currentUserReactionIndex].type = userReaction;
-    } else {
-      allReactions.push({ user: currentUser, type: userReaction });
-    }
-  } else if (currentUserReactionIndex > -1) {
-    allReactions.splice(currentUserReactionIndex, 1);
-  }
+  const reactions = post.reactions || [];
   
   const handleSavePost = () => {
     const wasSaved = isSaved;
@@ -215,7 +222,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         images={lightboxImages}
         startIndex={lightboxStartIndex}
         onClose={closeLightbox}
-        likeCount={likeCount}
+        likeCount={reactions.filter(r => r.type === 'like').length}
         commentCount={post.comments.length}
         isLiked={userReaction === 'like'}
         onLike={() => handleReaction('like')}
@@ -271,7 +278,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         />
                     </div>
                 </div>
-                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
@@ -300,7 +307,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                         </div>
                     )}
                 </div>
-                 <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : hasBackground ? (
             <div
@@ -356,7 +363,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                 <p className={cn("text-center text-2xl font-bold p-6 text-white drop-shadow-md")}>{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
                </div>
             </div>
         ) : (
@@ -463,7 +470,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               )}
             </CardContent>
 
-            <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+            <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
           </>
         )}
         {isLocked && !isFreeMode && (
@@ -746,4 +753,3 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
-
