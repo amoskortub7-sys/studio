@@ -268,7 +268,7 @@ export default function ProfilePage() {
               
               <div className="relative flex flex-col items-center p-4 pt-0">
                 <div className="absolute -top-16 group">
-                   <UserAvatar user={user} className="h-32 w-32 border-4 border-background" isFreeMode={isFreeMode}/>
+                   <UserAvatar user={user} className="h-32 w-32 border-4 border-background" />
                    {isCurrentUserProfile && (
                      <EditProfileWrapper user={user} onProfileUpdate={handleProfileUpdate}>
                         <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">

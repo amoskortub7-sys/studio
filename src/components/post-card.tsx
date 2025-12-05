@@ -246,7 +246,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         {postType === 'profile_update' && post.images?.[0] ? (
             <div className="p-4">
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
-                    <UserAvatar user={post.author} className="h-8 w-8" />
+                    <UserAvatar user={post.author} />
                     <p>
                         <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
@@ -270,7 +270,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
-                    <UserAvatar user={post.author} className="h-8 w-8" />
+                    <UserAvatar user={post.author}/>
                     <p>
                         <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
@@ -307,7 +307,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
               <div className="absolute inset-0 bg-black/20" />
               <header className="relative flex-row items-center gap-3 flex z-10">
                   <Link href={`/profile/${post.author.username}`}>
-                      <UserAvatar user={post.author} className="h-10 w-10" />
+                      <UserAvatar user={post.author} />
                   </Link>
                   <div className="flex-1">
                     <Link href={`/profile/${post.author.username}`} className="hover:underline">
@@ -357,7 +357,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
           <>
             <CardHeader className="flex-row items-center gap-3 p-4">
               <Link href={`/profile/${post.author.username}`}>
-                  <UserAvatar user={post.author} className="h-10 w-10" />
+                  <UserAvatar user={post.author} />
               </Link>
               <div className="flex-1">
                 <Link href={`/profile/${post.author.username}`} className="hover:underline">
@@ -420,8 +420,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                       {isFreeMode ? (
                           <div className="aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4">
                               <Video className="w-12 h-12 text-muted-foreground mb-2"/>
-                              <p className="font-semibold">Free mode is on</p>
-                              <p className="text-sm text-muted-foreground">Turn off Free mode to see video</p>
+                              <p className="font-semibold">Turn off Free mode to see video</p>
                           </div>
                       ) : (
                           <video src={post.video} className="w-full" controls playsInline />
@@ -434,8 +433,7 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
                   {isFreeMode ? (
                       <div className="aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4">
                           <ImageIcon className="w-12 h-12 text-muted-foreground mb-2"/>
-                          <p className="font-semibold">Free mode is on</p>
-                          <p className="text-sm text-muted-foreground">Turn off Free mode to see photo</p>
+                           <p className="font-semibold">Turn off Free mode to see photo</p>
                       </div>
                   ) : (
                     <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
