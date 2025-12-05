@@ -66,15 +66,23 @@
     --chat-outgoing-foreground: 0 0% 100%;
   }
 
-  .theme-blue { --chat-outgoing: 221 83% 53%; --chat-outgoing-foreground: 0 0% 100%; }
-  .theme-green { --chat-outgoing: 142 76% 36%; --chat-outgoing-foreground: 0 0% 100%; }
-  .theme-purple { --chat-outgoing: 262 84% 59%; --chat-outgoing-foreground: 0 0% 100%; }
-  .theme-orange { --chat-outgoing: 25 95% 53%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-default { --chat-outgoing: 221 83% 53%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-love { --chat-outgoing: 336 82% 51%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-family { --chat-outgoing: 122 39% 49%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-best-friends { --chat-outgoing: 36 96% 54%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-football { --chat-outgoing: 175 100% 30%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-city { --chat-outgoing: 206 90% 52%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-royal { --chat-outgoing: 262 84% 59%; --chat-outgoing-foreground: 0 0% 100%; }
+  .theme-basketball { --chat-outgoing: 16 100% 50%; --chat-outgoing-foreground: 0 0% 100%; }
 
-  .dark .theme-blue { --chat-outgoing: 217 91% 60%; }
-  .dark .theme-green { --chat-outgoing: 142 71% 45%; }
-  .dark .theme-purple { --chat-outgoing: 263 70% 50%; }
-  .dark .theme-orange { --chat-outgoing: 25 90% 55%; }
+  .dark .theme-default { --chat-outgoing: 217 91% 60%; }
+  .dark .theme-love { --chat-outgoing: 336 78% 57%; }
+  .dark .theme-family { --chat-outgoing: 122 39% 54%; }
+  .dark .theme-best-friends { --chat-outgoing: 36 92% 58%; }
+  .dark .theme-football { --chat-outgoing: 175 100% 35%; }
+  .dark .theme-city { --chat-outgoing: 206 85% 56%; }
+  .dark .theme-royal { --chat-outgoing: 263 70% 60%; }
+  .dark .theme-basketball { --chat-outgoing: 16 95% 55%; }
 }
 
 @layer base {

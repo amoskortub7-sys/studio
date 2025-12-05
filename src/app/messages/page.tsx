@@ -39,10 +39,10 @@ import {
     BarChart3,
     Camera,
     Info,
-    Plus,
     Smile,
     ThumbsUp,
     MapPin,
+    FileVideo,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
@@ -52,7 +52,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatTime } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow, isSameDay } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -473,11 +473,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     };
 
 
-    const handleSendText = (e: React.FormEvent) => {
+    const handleSendTextOrLike = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newMessage.trim()) return;
-        sendMessage({ content: newMessage });
-        setNewMessage('');
+        if (newMessage.trim()) {
+            sendMessage({ content: newMessage });
+            setNewMessage('');
+        } else {
+            sendMessage({ content: '👍' });
+        }
     }
     
     const handleReaction = (messageId: string, emoji: string) => {
@@ -660,6 +663,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         
         const handlePointerDown = (e: React.PointerEvent) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+            isPopoverOpen && setIsPopoverOpen(false); // Close existing popover
             longPressTimer.current = setTimeout(() => {
                 setIsPopoverOpen(true);
             }, 500);
@@ -857,6 +861,23 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
       )}
 
         <footer className="relative border-t p-2 sm:p-4 bg-background shrink-0">
+            {isRecording && (
+                <div className="absolute bottom-full left-0 right-0 p-4 bg-background border-t flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                        <p className="font-mono text-lg">{formatTime(recordingDuration)}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button variant="destructive" onClick={() => handleStopRecording(false)}>
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                        </Button>
+                        <Button onClick={() => handleStopRecording(true)}>
+                            <Send className="mr-2 h-4 w-4" /> Send
+                        </Button>
+                    </div>
+                </div>
+            )}
+
             <Popover open={showMentionPopover} onOpenChange={setShowMentionPopover}>
                 <PopoverTrigger asChild>
                     <div />
@@ -869,23 +890,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     />
                 </PopoverContent>
             </Popover>
-            <form onSubmit={handleSendText} className="flex items-center gap-2">
-                <Popover>
-                    <PopoverTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Plus /></Button>
-                    </PopoverTrigger>
-                    <PopoverContent side="top" className="w-auto p-2">
-                        <div className="flex gap-2">
-                            <Button variant="outline" size="icon"><BarChart3 /></Button>
-                            <Button variant="outline" size="icon"><UserPlus /></Button>
-                            <Button variant="outline" size="icon"><MapPin /></Button>
-                        </div>
-                    </PopoverContent>
-                </Popover>
-
-                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Camera/></Button>
-                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><ImageIcon/></Button>
-                <Button variant="ghost" size="icon" className="rounded-full shrink-0"><Mic/></Button>
+            <form onSubmit={handleSendTextOrLike} className="flex items-center gap-2">
+                <AttachmentMenu onSendImage={handleSendImage}>
+                    <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0"><Paperclip /></Button>
+                </AttachmentMenu>
+                
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0" onPointerDown={handleStartRecording} onPointerUp={() => handleStopRecording(true)}>
+                    <Mic/>
+                </Button>
 
                 <div className="relative flex-1">
                     <Input 
@@ -894,7 +906,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     value={newMessage}
                     onChange={handleInputChange}
                     />
-                     <Button variant="ghost" size="icon" className="rounded-full absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Smile /></Button>
+                     <Button type="button" variant="ghost" size="icon" className="rounded-full absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"><Smile /></Button>
                 </div>
 
                 <Button type="submit" variant="ghost" size="icon" className="rounded-full shrink-0">
@@ -903,6 +915,21 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </form>
         </footer>
     </div>
+  );
+}
+
+function AttachmentMenu({ children, onSendImage }: { children: React.ReactNode; onSendImage: () => void; }) {
+  return (
+    <Popover>
+        <PopoverTrigger asChild>{children}</PopoverTrigger>
+        <PopoverContent side="top" className="w-auto p-2">
+            <div className="flex gap-2">
+                <Button variant="outline" size="icon" onClick={onSendImage}><ImageIcon/></Button>
+                <Button variant="outline" size="icon"><FileVideo /></Button>
+                <Button variant="outline" size="icon"><BarChart3 /></Button>
+            </div>
+        </PopoverContent>
+    </Popover>
   );
 }
 
