@@ -96,6 +96,16 @@ export default function FeaturesPage() {
       </header>
       <main className="container mx-auto max-w-3xl py-6 space-y-8">
         <section className="text-center">
+            <h2 className="font-headline text-3xl md:text-4xl font-bold">Our Story</h2>
+            <div className="prose dark:prose-invert mx-auto mt-4">
+                <p>VIMore was founded with a simple but powerful mission: to build a platform for creators, by creators. Our journey began with a shared vision between our founders, who understood firsthand the challenges and triumphs of bringing creative ideas to life.</p>
+                <p>
+                    Led by <strong>Amos B Kortu</strong> (Founder & CEO), alongside <strong>Aaron M Tulay</strong> (Co-founder & President) and <strong>Harrison D Kanneh</strong> (V. President), our team set out to design a space where artistry is celebrated, community is nurtured, and every creator has the tools they need to thrive. We believe in empowering voices, fostering genuine connections, and creating a sustainable ecosystem where creativity is not just a passion, but a profession. Welcome to VIMore—a platform built on the foundation of creator empowerment.
+                </p>
+            </div>
+        </section>
+
+        <section className="text-center">
             <h2 className="font-headline text-3xl md:text-4xl font-bold">Welcome to VIMore</h2>
             <p className="text-muted-foreground mt-2 text-lg">Your guide to all the features on our platform.</p>
         </section>
