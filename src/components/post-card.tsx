@@ -499,9 +499,16 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
             <div className={cn("grid w-full", gridCols)}>
                   <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                     <PopoverTrigger asChild>
-                        <ActionButton onPointerDown={onPointerDown} onPointerUp={onPointerUp} onClick={onLikeClick} onContextMenu={(e) => e.preventDefault()} className={cn(userReaction && `text-primary`)}>
-                           {mainReactionComponent}
-                        </ActionButton>
+                        <div 
+                          className="w-full"
+                          onPointerDown={onPointerDown} 
+                          onPointerUp={onPointerUp} 
+                          onContextMenu={(e) => e.preventDefault()}
+                        >
+                            <ActionButton onClick={onLikeClick} className={cn(userReaction && `text-primary`)}>
+                               {mainReactionComponent}
+                            </ActionButton>
+                        </div>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-1 rounded-full">
                         <div className="flex gap-1">
