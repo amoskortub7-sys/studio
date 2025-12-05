@@ -1,4 +1,5 @@
 
+      
 'use client';
 
 import * as React from 'react';
@@ -23,7 +24,13 @@ import {
   Sparkles,
   Award,
   Shield,
-  FileText
+  FileText,
+  Star,
+  BarChart3,
+  Mic,
+  ImageIcon,
+  Banknote,
+  CheckCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -33,22 +40,32 @@ const features = [
   {
     icon: FileText,
     title: "The Social Feed",
-    description: "Your central hub for connecting with others. Create posts with text, photos, and videos. Express yourself with reactions, join conversations in the comments, share content you love, and save posts to revisit later.",
+    description: "Your central hub for connecting with others. Create posts with text, photos, videos, and interactive polls. Express yourself with reactions, join conversations in the comments, share content you love, and save posts to revisit later.",
   },
   {
     icon: Video,
     title: "Reels",
     description: "Immerse yourself in a world of short-form video. Any video you post automatically becomes part of the Reels feed, where it can be discovered by a global audience through personalized 'For You' and 'Following' tabs.",
   },
+   {
+    icon: Star,
+    title: "Stories & Highlights",
+    description: "Share ephemeral moments from your day with Stories. For your most cherished memories, you can group them into Highlights that remain permanently on your profile for everyone to see.",
+  },
   {
     icon: Send,
     title: "Real-Time Messaging",
-    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, and fun personalization features like custom themes and emoji reactions to make your chats unique.",
+    description: "Stay in touch with friends and groups. Our chat system supports direct messages, group conversations, and fun features like custom themes, emoji reactions, voice memos, image sharing, and in-chat polls.",
   },
   {
     icon: Music,
     title: "Music Integration",
     description: "Discover, play, and share music. Explore trending charts, curated playlists, and new albums. Aspiring artists can even upload their own tracks and allow others to use their original sounds in video posts.",
+  },
+    {
+    icon: Shield,
+    title: "AI Content Moderation",
+    description: "Our platform uses advanced AI to automatically review content for potential community guideline violations, helping to keep VIMore a safe and positive space for everyone.",
   },
 ];
 
@@ -67,6 +84,11 @@ const monetizationFeatures = [
         icon: Diamond,
         title: "Subscriptions",
         description: "Become a true fan by subscribing to a creator for a monthly Diamond fee. Subscriptions often unlock exclusive badges, content, and other special perks."
+    },
+     {
+        icon: Banknote,
+        title: "Cash Out",
+        description: "Creators can convert their earned Gold and Diamonds into real currency. The Cash Out feature in the dashboard allows you to securely transfer your earnings to your mobile money account."
     }
 ]
 
@@ -80,6 +102,29 @@ const currencyInfo = [
         icon: '💎',
         title: "Diamonds",
         description: "Diamonds are the premium currency. Use them to purchase high-value gifts, subscribe to your favorite creators for exclusive perks, and get your account verified."
+    }
+]
+
+const creatorTools = [
+    {
+        icon: LayoutDashboard,
+        title: 'Creator Dashboard',
+        description: 'Track your growth, see detailed post analytics, and monitor your earnings all in one place.'
+    },
+    {
+        icon: Sparkles,
+        title: 'AI-Powered Suggestions',
+        description: 'Overcome creator\'s block with AI-generated post ideas and creative challenges tailored to you.'
+    },
+    {
+        icon: CheckCircle,
+        title: 'Profile Verification',
+        description: 'Purchase a verification badge with Diamonds to prove your authenticity and build trust with your audience.'
+    },
+    {
+        icon: BarChart3,
+        title: 'Interactive Polls',
+        description: 'Engage your audience directly by adding polls to your posts to gather opinions and feedback.'
     }
 ]
 
@@ -110,7 +155,7 @@ export default function FeaturesPage() {
             <p className="text-muted-foreground mt-2 text-lg">Your guide to all the features on our platform.</p>
         </section>
 
-        <Accordion type="multiple" defaultValue={['item-1', 'item-2']} className="w-full">
+        <Accordion type="multiple" defaultValue={['item-1', 'item-2', 'item-3']} className="w-full">
             <AccordionItem value="item-1">
                 <AccordionTrigger className="text-2xl font-bold">Core Features</AccordionTrigger>
                 <AccordionContent>
@@ -150,7 +195,7 @@ export default function FeaturesPage() {
                              </CardContent>
                         </Card>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {monetizationFeatures.map((feature, index) => (
                                 <Card key={index}>
                                     <CardHeader>
@@ -170,30 +215,21 @@ export default function FeaturesPage() {
             </AccordionItem>
              <AccordionItem value="item-3">
                 <AccordionTrigger className="text-2xl font-bold">Creator Tools</AccordionTrigger>
-                <AccordionContent>
+                 <AccordionContent>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                        <Card>
+                        {creatorTools.map((tool, index) => (
+                        <Card key={index}>
                             <CardHeader>
                             <CardTitle className="flex items-center gap-3">
-                                <LayoutDashboard className="h-6 w-6 text-primary" />
-                                Creator Dashboard
+                                <tool.icon className="h-6 w-6 text-primary" />
+                                {tool.title}
                             </CardTitle>
                             </CardHeader>
                             <CardContent>
-                            <p className="text-sm text-muted-foreground">Track your growth, see detailed post analytics, and monitor your earnings all in one place.</p>
+                            <p className="text-sm text-muted-foreground">{tool.description}</p>
                             </CardContent>
                         </Card>
-                         <Card>
-                            <CardHeader>
-                            <CardTitle className="flex items-center gap-3">
-                                <Sparkles className="h-6 w-6 text-primary" />
-                                AI-Powered Suggestions
-                            </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                            <p className="text-sm text-muted-foreground">Overcome creator's block with AI-generated post ideas and creative challenges tailored to you.</p>
-                            </CardContent>
-                        </Card>
+                        ))}
                      </div>
                 </AccordionContent>
             </AccordionItem>
@@ -202,3 +238,5 @@ export default function FeaturesPage() {
     </div>
   );
 }
+
+    
