@@ -187,7 +187,7 @@ export default function MessagesPage() {
 
   return (
     <div className="flex h-screen flex-col md:flex-row">
-      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConvoId && isMobile && "hidden")}>
+      <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConversationId && isMobile && "hidden")}>
         <ConversationList 
           conversations={conversations}
           onSelectConvo={handleSelectConvo}
