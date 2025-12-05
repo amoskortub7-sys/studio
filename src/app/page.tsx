@@ -4,21 +4,60 @@
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { mockPosts, mockUsers } from '@/lib/data';
+import { mockPosts, mockUsers, Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
+import { rankFeedContent } from '@/ai/flows/rank-feed-content';
+import { PostCardSkeleton } from '@/components/post-card-skeleton';
 
 export default function HomePage() {
-  const [posts, setPosts] = React.useState(mockPosts);
+  const [posts, setPosts] = React.useState<Post[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const { toast } = useToast();
+  const currentUser = mockUsers[0];
 
   React.useEffect(() => {
-    // This effect can be used to listen for updates to mockPosts if it's changed elsewhere,
-    // though a more robust solution would involve a state management library.
-    // For now, this component manages its own state, which will be updated by its children.
-  }, []);
+    const getRankedFeed = async () => {
+      setIsLoading(true);
+      try {
+        const postInputs = mockPosts.map(p => ({ 
+            id: p.id, 
+            content: p.content, 
+            authorId: p.author.id 
+        }));
+
+        const result = await rankFeedContent({
+          userId: currentUser.id,
+          posts: postInputs,
+        });
+
+        // Create a map for quick lookups
+        const postMap = new Map(mockPosts.map(p => [p.id, p]));
+        const rankedPosts = result.rankedPostIds.map(id => postMap.get(id)).filter((p): p is Post => !!p);
+        
+        // Add any posts that weren't ranked to the end of the list
+        const unrankedPosts = mockPosts.filter(p => !result.rankedPostIds.includes(p.id));
+        
+        setPosts([...rankedPosts, ...unrankedPosts]);
+
+      } catch (error) {
+        console.error("Failed to get ranked feed:", error);
+        toast({
+            variant: "destructive",
+            title: "Could not load personalized feed",
+            description: "Showing a default feed instead.",
+        });
+        // Fallback to default chronological feed on error
+        setPosts(mockPosts);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    getRankedFeed();
+  }, [currentUser.id, toast]);
 
 
   const handleBoostPost = (postId: string) => {
@@ -35,10 +74,18 @@ export default function HomePage() {
 
   const adFrequency = 4;
 
-  return (
-    <div className="container mx-auto max-w-2xl py-4 sm:py-6">
-      <div className="flex flex-col gap-4">
-        <Stories />
+  const renderFeed = () => {
+    if (isLoading) {
+        return (
+             <div className="flex flex-col">
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+                <PostCardSkeleton />
+            </div>
+        )
+    }
+    
+    return (
         <div className="flex flex-col gap-4">
            <FollowSuggestionsCard />
            {posts.map((post, index) => (
@@ -48,6 +95,14 @@ export default function HomePage() {
             </React.Fragment>
           ))}
         </div>
+    )
+  }
+
+  return (
+    <div className="container mx-auto max-w-2xl py-4 sm:py-6">
+      <div className="flex flex-col gap-4">
+        <Stories />
+        {renderFeed()}
       </div>
     </div>
   );
