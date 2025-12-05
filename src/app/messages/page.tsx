@@ -38,6 +38,10 @@ import {
     Edit,
     BarChart3,
     Camera,
+    Info,
+    Plus,
+    Smile,
+    ThumbsUp,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
@@ -581,6 +585,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const renderMessageGroup = (group: Message[], groupIndex: number) => {
         const messageDate = group[0].timestamp;
         let dateLabel;
+        
+        // This is a placeholder for unread messages logic
+        const unreadMessageIndex = 5; 
+        
         if (isToday(messageDate)) {
             dateLabel = "Today";
         } else if (isYesterday(messageDate)) {
@@ -605,10 +613,20 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 {showDate && (
                     <div className="relative my-4 flex justify-center">
                         <Separator className="absolute top-1/2 -z-10" />
-                        <span className="bg-background/50 backdrop-blur-sm px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
+                        <span className="bg-background px-2 text-xs text-muted-foreground rounded-full">{dateLabel}</span>
                     </div>
                 )}
-                 {group.map((msg, index) => renderMessageBubble(msg, group, index))}
+                 {group.map((msg, index) => (
+                    <React.Fragment key={msg.id}>
+                        {index === unreadMessageIndex && (
+                           <div className="relative my-4 flex items-center justify-center">
+                                <Separator className="absolute top-1/2 -z-10 w-full" />
+                                <span className="bg-background px-2 text-xs text-muted-foreground rounded-full">Unread messages</span>
+                            </div>
+                        )}
+                        {renderMessageBubble(msg, group, index)}
+                    </React.Fragment>
+                 ))}
             </div>
         )
     }
@@ -635,7 +653,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
             return (
                 <div key={msg.id} className="flex justify-center my-2">
-                    <div className="text-xs text-muted-foreground bg-background/50 rounded-full px-3 py-1 backdrop-blur-sm">
+                    <div className="text-xs text-muted-foreground bg-secondary rounded-full px-3 py-1">
                         {msg.content}
                     </div>
                 </div>
@@ -648,12 +666,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         };
 
         const bubbleClasses = cn(
-            'max-w-xs rounded-lg text-sm sm:max-w-md shadow-sm relative group',
-             !msg.image && !msg.voiceMemo && !msg.poll && 'px-3 py-2',
-            isOwn ? `bg-[--chat-outgoing] text-[--chat-outgoing-foreground]` : 'bg-background',
-            isOwn ? (isFirstInGroup ? 'rounded-tr-lg' : 'rounded-tr-sm') : (isFirstInGroup ? 'rounded-tl-lg' : 'rounded-tl-sm'),
-            isOwn ? (isLastInGroup ? 'rounded-br-lg' : 'rounded-br-sm') : (isLastInGroup ? 'rounded-bl-lg' : 'rounded-bl-sm'),
-            isOwn ? 'ml-auto rounded-bl-lg' : 'rounded-br-lg'
+            'max-w-xs rounded-2xl text-sm sm:max-w-md relative group',
+             !msg.image && !msg.voiceMemo && !msg.poll && 'px-4 py-2',
+            isOwn ? 'bg-primary text-primary-foreground' : 'bg-secondary',
+            isOwn ? 'ml-auto' : ''
         );
         
         const showAvatar = isLastInGroup && !isOwn;
@@ -684,11 +700,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         
         return (
             <div key={msg.id} className={cn('flex items-end gap-2', isOwn ? 'justify-end' : 'justify-start')}>
-                {showAvatar ? <UserAvatar user={msg.sender} className="h-8 w-8"/> : <div className={cn("w-8", !isOwn && 'group-hover:w-8')} /> }
+                {showAvatar ? <UserAvatar user={msg.sender} className="h-7 w-7"/> : <div className={cn("w-7", !isOwn && 'group-hover:w-7')} /> }
                 <div className="flex flex-col gap-1" style={{alignItems: isOwn ? 'flex-end' : 'flex-start'}}>
-                     {isGroup && isFirstInGroup && !isOwn && (
-                        <p className="text-xs text-muted-foreground ml-2">{getDisplayName(msg.sender)}</p>
-                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                          <div onContextMenu={onMessageLongPress} className={bubbleClasses}>
@@ -730,17 +743,13 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                             )}
                        </DropdownMenuContent>
                     </DropdownMenu>
-                    {msg.reactions && msg.reactions.length > 0 && (
-                        <div className="flex gap-1 bg-card border rounded-full px-2 py-0.5 -mt-2 z-10 shadow-sm">
-                            {msg.reactions.map((r, i) => (
-                                <span key={i} className="text-xs">{r.emoji}</span>
-                            ))}
-                        </div>
+                    {isLastInGroup && !isOwn && (
+                        <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
                     )}
-                    {isLastInGroup && (
-                        <div className="flex items-center gap-1 justify-end mt-1">
+                    {isOwn && (
+                        <div className="flex items-center gap-1 justify-end">
                             <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
-                            {isOwn && <ReadReceipt status={msg.status} />}
+                            <ReadReceipt status={msg.status} />
                         </div>
                     )}
                 </div>
@@ -776,18 +785,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
   }, [isSearching]);
 
-  const activeTheme = conversation.theme || allMockThemes[0];
-  const chatViewStyle = {
-    '--chat-outgoing': activeTheme.color.primary,
-    '--chat-outgoing-foreground': activeTheme.color.primaryForeground,
-    backgroundImage: activeTheme.backgroundImage ? `url(${activeTheme.backgroundImage})` : 'none',
-  } as React.CSSProperties;
-
   return (
-    <div className="flex h-full flex-col bg-cover bg-center" style={chatViewStyle}>
-        <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
-        
-        <header className="relative flex shrink-0 items-center gap-3 border-b bg-background/80 p-4 backdrop-blur-sm">
+    <div className="flex h-full flex-col bg-background">
+        <header className="relative flex shrink-0 items-center gap-3 border-b p-4">
             {onBack && (
                 <Button variant="ghost" size="icon" onClick={onBack}>
                     <ArrowLeft />
@@ -797,46 +797,25 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <div className="ml-auto flex items-center gap-2">
                 {!isGroup && participant && (
                     <>
-                        <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
-                            <Button variant="ghost" size="icon">
-                                <Video className="h-5 w-5 text-muted-foreground" />
-                            </Button>
-                        </Link>
                         <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                             <Button variant="ghost" size="icon">
-                                <Phone className="h-5 w-5 text-muted-foreground" />
+                                <Phone className="h-6 w-6 text-muted-foreground" />
+                            </Button>
+                        </Link>
+                        <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                            <Button variant="ghost" size="icon">
+                                <Video className="h-6 w-6 text-muted-foreground" />
                             </Button>
                         </Link>
                     </>
                 )}
-                <Dialog open={isSearching} onOpenChange={setIsSearching}>
-                    <DialogTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                            <Search className="h-5 w-5 text-muted-foreground" />
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader><DialogTitle>Search in Conversation</DialogTitle></DialogHeader>
-                        <form onSubmit={handleChatSearch} className="flex gap-2">
-                            <Input placeholder="Search messages..." value={chatSearchQuery} onChange={e => setChatSearchQuery(e.target.value)} autoFocus />
-                            <Button type="submit">Search</Button>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-                <DropdownMenu>
+                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon">
-                            <MoreVertical className="h-5 w-5 text-muted-foreground" />
+                            <Info className="h-6 w-6 text-muted-foreground" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <ThemeSelector onThemeChange={handleThemeChange} conversation={conversation}>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                            <Palette className="mr-2 h-4 w-4"/>
-                            <span>Change Theme</span>
-                            </DropdownMenuItem>
-                        </ThemeSelector>
-                        <DropdownMenuSeparator/>
                         {isGroup && (
                             <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Group Info</DropdownMenuItem>
@@ -854,7 +833,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         </header>
 
         {pinnedMessage && (
-            <div className="relative p-2 px-4 border-b bg-background/80 backdrop-blur-sm flex items-center gap-2 text-sm shrink-0">
+            <div className="relative p-2 px-4 border-b bg-secondary flex items-center gap-2 text-sm shrink-0">
                 <Pin className="h-4 w-4 shrink-0 text-muted-foreground"/>
                 <p className="flex-1 text-muted-foreground truncate">
                     <span className="font-semibold text-foreground">{getDisplayName(pinnedMessage.sender)}:</span> {pinnedMessage.content}
@@ -863,7 +842,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             </div>
         )}
        
-        <div className="relative flex-1 overflow-y-auto" ref={scrollAreaRef}>
+        <div className="flex-1 overflow-y-auto" ref={scrollAreaRef}>
           <div className="p-4 sm:p-6 flex flex-col gap-1">
             {messageGroups.map((group, index) => renderMessageGroup(group, index))}
             {messages.length === 0 && (
@@ -876,11 +855,6 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
           </div>
         </div>
 
-        {isTyping && (
-           <div className="relative px-4 py-2 text-sm text-muted-foreground shrink-0">
-               <p className="animate-pulse">Participant is typing...</p>
-           </div>
-       )}
        {isSearching && searchResultsRef.current.length > 0 && (
         <div className="relative border-t p-2 text-sm flex items-center justify-center gap-2 shrink-0">
             <p>{searchIndex + 1} of {searchResultsRef.current.length} results</p>
@@ -888,7 +862,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         </div>
       )}
 
-        <footer className="relative border-t p-2 sm:p-4 bg-background/80 backdrop-blur-sm shrink-0">
+        <footer className="relative border-t p-2 sm:p-4 bg-background shrink-0">
             <Popover open={showMentionPopover} onOpenChange={setShowMentionPopover}>
                 <PopoverTrigger asChild>
                     <div />
@@ -901,61 +875,34 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                     />
                 </PopoverContent>
             </Popover>
-            {isRecording ? (
             <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
-                    <Trash2 className="h-5 w-5" />
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                    <Plus className="h-6 w-6 text-primary" />
                 </Button>
-                <div className="flex-1 flex items-center justify-center gap-2 text-sm font-mono bg-secondary rounded-full h-10">
-                <div className="h-2.5 w-2.5 bg-destructive rounded-full animate-pulse"/>
-                {formatTime(recordingDuration)}
-                </div>
-                <Button type="button" size="icon" className="rounded-full shrink-0" onClick={() => handleStopRecording(true)}>
-                    <Send className="h-4 w-4" />
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                    <Camera className="h-6 w-6 text-primary" />
+                </Button>
+                 <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                    <ImageIcon className="h-6 w-6 text-primary" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                    <Mic className="h-6 w-6 text-primary" />
+                </Button>
+                <form onSubmit={handleSendText} className="flex-1 flex items-center gap-2">
+                    <Input 
+                    placeholder="Message" 
+                    className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
+                    value={newMessage}
+                    onChange={handleInputChange}
+                    />
+                    <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                        <Smile className="h-6 w-6 text-primary" />
+                    </Button>
+                </form>
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0" onClick={handleSendText}>
+                    <ThumbsUp className="h-6 w-6 text-primary" />
                 </Button>
             </div>
-            ) : (
-            <form onSubmit={handleSendText} className="flex items-center gap-2">
-                <Popover>
-                    <PopoverTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                            <Paperclip className="h-5 w-5 text-muted-foreground" />
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-1">
-                        <div className="flex flex-col">
-                            <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
-                                <ImageIcon className="h-4 w-4" /> Photo or Video
-                            </Button>
-                            {isGroup && (
-                                <CreatePollButton setPoll={handleSendPoll}>
-                                    <div role="button" className="w-full">
-                                        <Button variant="ghost" className="justify-start gap-2 w-full">
-                                        <BarChart3 className="h-4 w-4" /> Poll
-                                        </Button>
-                                    </div>
-                                </CreatePollButton>
-                            )}
-                        </div>
-                    </PopoverContent>
-                </Popover>
-                <Input 
-                placeholder="Type a message..." 
-                className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
-                value={newMessage}
-                onChange={handleInputChange}
-                />
-                {newMessage ? (
-                <Button type="submit" size="icon" className="rounded-full shrink-0">
-                    <Send className="h-4 w-4" />
-                </Button>
-                ) : (
-                <Button type="button" size="icon" className="rounded-full shrink-0" onMouseDown={handleStartRecording} onMouseUp={() => handleStopRecording(true)} onTouchStart={handleStartRecording} onTouchEnd={() => handleStopRecording(true)}>
-                    <Mic className="h-4 w-4" />
-                </Button>
-                )}
-            </form>
-            )}
         </footer>
     </div>
   );
@@ -988,7 +935,7 @@ function ChatHeader({ conversation, participant, currentUser, onUpdateConversati
                 <UserAvatar user={participant} isOnline={participant.isOnline} />
                 <div className="flex-1">
                     <p className="font-semibold">{getDisplayName(participant)}</p>
-                    <p className="text-xs text-muted-foreground">{participant.isOnline ? 'Online' : formatDistanceToNow(new Date().setHours(new Date().getHours() - 3), { addSuffix: true })}</p>
+                    <p className="text-xs text-muted-foreground">{participant.isOnline ? 'Online' : `Active ${formatDistanceToNow(new Date().setHours(new Date().getHours() - 5), { addSuffix: true })}`}</p>
                 </div>
             </Link>
         )
@@ -1493,10 +1440,3 @@ function ThemeSelector({ children, onThemeChange, conversation }: { children: Re
     </Dialog>
   );
 }
-
-    
-
-
-
-
-    
