@@ -41,7 +41,6 @@ import {
     Info,
     Smile,
     ThumbsUp,
-    MapPin,
     FileVideo,
 } from 'lucide-react';
 import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
@@ -52,7 +51,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatTime } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-is-mobile';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow, isSameDay } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription, DialogFooter } from '@/components/ui/dialog';
