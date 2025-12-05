@@ -785,175 +785,180 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
   return (
     <div className="flex h-full flex-col bg-cover bg-center" style={chatViewStyle}>
-      <header className="flex shrink-0 items-center gap-3 border-b bg-background/80 p-4 backdrop-blur-sm">
-        {onBack && (
-            <Button variant="ghost" size="icon" onClick={onBack}>
-                <ArrowLeft />
-            </Button>
-        )}
-        <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} onUpdateConversation={onUpdateConversation} getDisplayName={getDisplayName} />
-        <div className="ml-auto flex items-center gap-2">
-            {!isGroup && participant && (
-                <>
-                    <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
-                        <Button variant="ghost" size="icon">
-                            <Video className="h-5 w-5 text-muted-foreground" />
-                        </Button>
-                    </Link>
-                    <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
-                        <Button variant="ghost" size="icon">
-                            <Phone className="h-5 w-5 text-muted-foreground" />
-                        </Button>
-                    </Link>
-                </>
+        <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
+        
+        <header className="relative flex shrink-0 items-center gap-3 border-b bg-background/80 p-4 backdrop-blur-sm">
+            {onBack && (
+                <Button variant="ghost" size="icon" onClick={onBack}>
+                    <ArrowLeft />
+                </Button>
             )}
-            <Dialog open={isSearching} onOpenChange={setIsSearching}>
-                <DialogTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                        <Search className="h-5 w-5 text-muted-foreground" />
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>Search in Conversation</DialogTitle></DialogHeader>
-                    <form onSubmit={handleChatSearch} className="flex gap-2">
-                        <Input placeholder="Search messages..." value={chatSearchQuery} onChange={e => setChatSearchQuery(e.target.value)} autoFocus />
-                        <Button type="submit">Search</Button>
-                    </form>
-                </DialogContent>
-            </Dialog>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                        <MoreVertical className="h-5 w-5 text-muted-foreground" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <ThemeSelector onThemeChange={handleThemeChange} conversation={conversation}>
-                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                           <Palette className="mr-2 h-4 w-4"/>
-                           <span>Change Theme</span>
-                         </DropdownMenuItem>
-                    </ThemeSelector>
-                    <DropdownMenuSeparator/>
-                    {isGroup && (
-                        <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Group Info</DropdownMenuItem>
-                        </GroupMembersDialog>
-                    )}
-                    {!isGroup && participant && (
-                        <>
-                            <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
-                            <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
-                        </>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
-      </header>
-       {pinnedMessage && (
-            <div className="p-2 px-4 border-b bg-background/80 backdrop-blur-sm flex items-center gap-2 text-sm shrink-0">
+            <ChatHeader conversation={conversation} participant={participant} currentUser={currentUser} onUpdateConversation={onUpdateConversation} getDisplayName={getDisplayName} />
+            <div className="ml-auto flex items-center gap-2">
+                {!isGroup && participant && (
+                    <>
+                        <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                            <Button variant="ghost" size="icon">
+                                <Video className="h-5 w-5 text-muted-foreground" />
+                            </Button>
+                        </Link>
+                        <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                            <Button variant="ghost" size="icon">
+                                <Phone className="h-5 w-5 text-muted-foreground" />
+                            </Button>
+                        </Link>
+                    </>
+                )}
+                <Dialog open={isSearching} onOpenChange={setIsSearching}>
+                    <DialogTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                            <Search className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>Search in Conversation</DialogTitle></DialogHeader>
+                        <form onSubmit={handleChatSearch} className="flex gap-2">
+                            <Input placeholder="Search messages..." value={chatSearchQuery} onChange={e => setChatSearchQuery(e.target.value)} autoFocus />
+                            <Button type="submit">Search</Button>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                            <MoreVertical className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <ThemeSelector onThemeChange={handleThemeChange} conversation={conversation}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                            <Palette className="mr-2 h-4 w-4"/>
+                            <span>Change Theme</span>
+                            </DropdownMenuItem>
+                        </ThemeSelector>
+                        <DropdownMenuSeparator/>
+                        {isGroup && (
+                            <GroupMembersDialog conversation={conversation} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getDisplayName={getDisplayName}>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}><Users className="mr-2 h-4 w-4"/> Group Info</DropdownMenuItem>
+                            </GroupMembersDialog>
+                        )}
+                        {!isGroup && participant && (
+                            <>
+                                <DropdownMenuItem onClick={handleBlock}><ShieldX className="mr-2 h-4 w-4"/> Block</DropdownMenuItem>
+                                <DropdownMenuItem onClick={handleReport}><AlertTriangle className="mr-2 h-4 w-4"/> Report</DropdownMenuItem>
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </header>
+
+        {pinnedMessage && (
+            <div className="relative p-2 px-4 border-b bg-background/80 backdrop-blur-sm flex items-center gap-2 text-sm shrink-0">
                 <Pin className="h-4 w-4 shrink-0 text-muted-foreground"/>
                 <p className="flex-1 text-muted-foreground truncate">
                     <span className="font-semibold text-foreground">{getDisplayName(pinnedMessage.sender)}:</span> {pinnedMessage.content}
                 </p>
                 <button onClick={() => handlePinMessage(null)} className="shrink-0"><X className="h-4 w-4 text-muted-foreground"/></button>
             </div>
-       )}
-       <div className="relative flex-1 flex flex-col overflow-hidden">
-          <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
-          <ScrollArea ref={scrollAreaRef} className="flex-1">
-            <div className="p-4 sm:p-6 flex flex-col gap-1">
-              {messageGroups.map((group, index) => renderMessageGroup(group, index))}
-               {messages.length === 0 && (
-                <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
-                    <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
-                    <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
-                    <p>with {participant?.name}</p>
+        )}
+       
+        <div className="relative flex-1 flex flex-col overflow-hidden">
+            <ScrollArea ref={scrollAreaRef} className="flex-1">
+                <div className="p-4 sm:p-6 flex flex-col gap-1">
+                {messageGroups.map((group, index) => renderMessageGroup(group, index))}
+                {messages.length === 0 && (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
+                        <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
+                        <h3 className="font-bold text-xl text-foreground">Start a conversation</h3>
+                        <p>with {participant?.name}</p>
+                    </div>
+                )}
                 </div>
-              )}
-            </div>
-          </ScrollArea>
-       </div>
-       {isTyping && (
-           <div className="px-4 py-2 text-sm text-muted-foreground shrink-0">
+            </ScrollArea>
+        </div>
+
+        {isTyping && (
+           <div className="relative px-4 py-2 text-sm text-muted-foreground shrink-0">
                <p className="animate-pulse">Participant is typing...</p>
            </div>
        )}
        {isSearching && searchResultsRef.current.length > 0 && (
-        <div className="border-t p-2 text-sm flex items-center justify-center gap-2 shrink-0">
+        <div className="relative border-t p-2 text-sm flex items-center justify-center gap-2 shrink-0">
             <p>{searchIndex + 1} of {searchResultsRef.current.length} results</p>
             <Button size="icon" variant="ghost" className="h-7 w-7"><ArrowDown className="h-4 w-4"/></Button>
         </div>
       )}
-      <footer className="border-t p-2 sm:p-4 bg-background/80 backdrop-blur-sm shrink-0">
-        <Popover open={showMentionPopover} onOpenChange={setShowMentionPopover}>
-            <PopoverTrigger asChild>
-                <div />
-            </PopoverTrigger>
-            <PopoverContent className="w-80 p-0" side="top" align="start">
-                <MentionPopover 
-                    query={mentionQuery}
-                    onSelect={handleMentionSelect}
-                    participants={conversation.participants}
-                />
-            </PopoverContent>
-        </Popover>
-        {isRecording ? (
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
-                <Trash2 className="h-5 w-5" />
-            </Button>
-            <div className="flex-1 flex items-center justify-center gap-2 text-sm font-mono bg-secondary rounded-full h-10">
-              <div className="h-2.5 w-2.5 bg-destructive rounded-full animate-pulse"/>
-              {formatTime(recordingDuration)}
+
+        <footer className="relative border-t p-2 sm:p-4 bg-background/80 backdrop-blur-sm shrink-0">
+            <Popover open={showMentionPopover} onOpenChange={setShowMentionPopover}>
+                <PopoverTrigger asChild>
+                    <div />
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-0" side="top" align="start">
+                    <MentionPopover 
+                        query={mentionQuery}
+                        onSelect={handleMentionSelect}
+                        participants={conversation.participants}
+                    />
+                </PopoverContent>
+            </Popover>
+            {isRecording ? (
+            <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-destructive" onClick={() => handleStopRecording(false)}>
+                    <Trash2 className="h-5 w-5" />
+                </Button>
+                <div className="flex-1 flex items-center justify-center gap-2 text-sm font-mono bg-secondary rounded-full h-10">
+                <div className="h-2.5 w-2.5 bg-destructive rounded-full animate-pulse"/>
+                {formatTime(recordingDuration)}
+                </div>
+                <Button type="button" size="icon" className="rounded-full shrink-0" onClick={() => handleStopRecording(true)}>
+                    <Send className="h-4 w-4" />
+                </Button>
             </div>
-            <Button type="button" size="icon" className="rounded-full shrink-0" onClick={() => handleStopRecording(true)}>
-                <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={handleSendText} className="flex items-center gap-2">
-              <Popover>
-                  <PopoverTrigger asChild>
-                      <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
-                          <Paperclip className="h-5 w-5 text-muted-foreground" />
-                      </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-1">
-                      <div className="flex flex-col">
-                          <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
-                              <ImageIcon className="h-4 w-4" /> Photo or Video
-                          </Button>
-                          {isGroup && (
-                              <CreatePollButton setPoll={handleSendPoll}>
-                                  <div role="button" className="w-full">
-                                    <Button variant="ghost" className="justify-start gap-2 w-full">
-                                      <BarChart3 className="h-4 w-4" /> Poll
-                                    </Button>
-                                  </div>
-                              </CreatePollButton>
-                          )}
-                      </div>
-                  </PopoverContent>
-              </Popover>
-            <Input 
-              placeholder="Type a message..." 
-              className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
-              value={newMessage}
-              onChange={handleInputChange}
-            />
-            {newMessage ? (
-              <Button type="submit" size="icon" className="rounded-full shrink-0">
-                <Send className="h-4 w-4" />
-              </Button>
             ) : (
-              <Button type="button" size="icon" className="rounded-full shrink-0" onMouseDown={handleStartRecording} onMouseUp={() => handleStopRecording(true)} onTouchStart={handleStartRecording} onTouchEnd={() => handleStopRecording(true)}>
-                <Mic className="h-4 w-4" />
-              </Button>
+            <form onSubmit={handleSendText} className="flex items-center gap-2">
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0">
+                            <Paperclip className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-1">
+                        <div className="flex flex-col">
+                            <Button variant="ghost" className="justify-start gap-2" onClick={handleSendImage}>
+                                <ImageIcon className="h-4 w-4" /> Photo or Video
+                            </Button>
+                            {isGroup && (
+                                <CreatePollButton setPoll={handleSendPoll}>
+                                    <div role="button" className="w-full">
+                                        <Button variant="ghost" className="justify-start gap-2 w-full">
+                                        <BarChart3 className="h-4 w-4" /> Poll
+                                        </Button>
+                                    </div>
+                                </CreatePollButton>
+                            )}
+                        </div>
+                    </PopoverContent>
+                </Popover>
+                <Input 
+                placeholder="Type a message..." 
+                className="flex-1 rounded-full bg-secondary border-0 focus-visible:ring-1"
+                value={newMessage}
+                onChange={handleInputChange}
+                />
+                {newMessage ? (
+                <Button type="submit" size="icon" className="rounded-full shrink-0">
+                    <Send className="h-4 w-4" />
+                </Button>
+                ) : (
+                <Button type="button" size="icon" className="rounded-full shrink-0" onMouseDown={handleStartRecording} onMouseUp={() => handleStopRecording(true)} onTouchStart={handleStartRecording} onTouchEnd={() => handleStopRecording(true)}>
+                    <Mic className="h-4 w-4" />
+                </Button>
+                )}
+            </form>
             )}
-          </form>
-        )}
-      </footer>
+        </footer>
     </div>
   );
 }
@@ -1492,4 +1497,5 @@ function ThemeSelector({ children, onThemeChange, conversation }: { children: Re
 }
 
     
+
 
