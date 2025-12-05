@@ -1,14 +1,12 @@
 
-
 'use client';
 
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { mockPosts, Post } from '@/lib/data';
+import { Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent } from '@/components/ui/card';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
@@ -24,6 +22,7 @@ export default function HomePage() {
 
   React.useEffect(() => {
     if (!currentUser) {
+      // Don't fetch posts if there's no user, as the app shell will redirect.
       setIsLoading(false);
       return;
     }

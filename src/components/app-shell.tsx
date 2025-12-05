@@ -1,10 +1,11 @@
 
-
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import {
   Home,
   User,
@@ -24,6 +25,7 @@ import {
   Download,
   FileText,
   Type,
+  Loader2,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
@@ -52,6 +54,7 @@ import { getUser } from '@/services/userService';
 import { Skeleton } from './ui/skeleton';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 const desktopNavItems = [
   { href: '/', label: 'Home', icon: Home },
@@ -101,6 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentSong } = useMusicPlayer();
+  const { toast } = useToast();
   
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
   const [isLoadingUser, setIsLoadingUser] = React.useState(true);
@@ -108,26 +112,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
   React.useEffect(() => {
-    const fetchUser = async () => {
-        try {
-            // In a real app, you would get the logged-in user's ID from an auth session.
-            // For now, we'll continue to fetch the first user as the "current" user.
-            const user = await getUser("user-1");
-            setCurrentUser(user);
-        } catch (error) {
-            console.error("Failed to fetch current user:", error);
-        } finally {
-            setIsLoadingUser(false);
-        }
-    }
-    fetchUser();
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in.
+        const userProfile = await getUser(user.uid);
+        setCurrentUser(userProfile);
+      } else {
+        // User is signed out.
+        setCurrentUser(null);
+      }
+      setIsLoadingUser(false);
+    });
+    return () => unsubscribe();
   }, []);
+
+  const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
+  const isPublicPage = publicPages.includes(pathname);
+
+  React.useEffect(() => {
+    if (!isLoadingUser && !currentUser && !isPublicPage) {
+      router.push('/login');
+    }
+  }, [isLoadingUser, currentUser, isPublicPage, router]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin'];
+  const noNavOnPages = ['/login', '/signup', '/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin'];
   const isMusicPage = pathname.startsWith('/music');
-  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
+  
+  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView && !isPublicPage;
+  
   const showBottomAd = ['/friends', '/buy-currency', '/dashboard'].some(p => pathname.startsWith(p));
 
 
@@ -155,12 +169,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const handleLogout = async () => {
+    await signOut(auth);
+    toast({ title: "Logged out successfully" });
+    router.push('/login');
+    if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+  };
+
 
   // --- Notification State ---
   const [notifications, setNotifications] = React.useState({
-    home: 2,
-    music: 1,
-    reels: 5,
+    home: 0,
+    music: 0,
+    reels: 0,
     messages: 0,
     notifications: 0,
   });
@@ -168,35 +189,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!currentUser) return;
     
-    // Listen for unread messages
-    const convosQuery = query(collection(db, 'conversations'), where('participants', 'array-contains', currentUser.id));
-    const unsubscribeMessages = onSnapshot(convosQuery, (snapshot) => {
-        let unreadCount = 0;
-        snapshot.forEach(doc => {
-            // This is a simplified logic. A real app would have a more complex unread count mechanism per user.
-            unreadCount += (doc.data().unreadCount || 0);
-        });
-        setNotifications(prev => ({ ...prev, messages: unreadCount }));
-    });
-    
-    // Listen for unread notifications
-    const notifsQuery = query(collection(db, 'notifications'), where('recipientId', '==', currentUser.id), where('read', '==', false));
-    const unsubscribeNotifications = onSnapshot(notifsQuery, (snapshot) => {
-        setNotifications(prev => ({ ...prev, notifications: snapshot.size }));
-    });
+    // This is a placeholder for real-time listeners.
+    const interval = setInterval(() => {
+      setNotifications(prev => ({
+        ...prev,
+        messages: Math.floor(Math.random() * 3),
+        notifications: Math.floor(Math.random() * 10),
+      }))
+    }, 5000);
 
-    return () => {
-        unsubscribeMessages();
-        unsubscribeNotifications();
-    };
+    return () => clearInterval(interval);
+
   }, [currentUser]);
 
 
   const clearNotification = (section: keyof typeof notifications) => {
-    if (section === 'notifications') {
-      // In a real app, you'd trigger a cloud function to mark notifications as read.
-      setNotifications(prev => ({ ...prev, notifications: 0 }));
-    }
+    setNotifications(prev => ({ ...prev, [section]: 0 }));
   };
   // --- End Notification State ---
 
@@ -238,10 +246,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </Button>
   );
   
-  if (isMusicPage) {
-    return <main>{children}</main>;
-  }
-  
   const appContextValue = {
       currentUser,
       conversations,
@@ -252,26 +256,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (isLoadingUser && showNav) {
+  if (isLoadingUser || (!currentUser && !isPublicPage)) {
       return (
-         <div className="flex min-h-screen w-full">
-            <aside className="sticky top-0 hidden h-screen w-64 flex-col border-r bg-background p-4 md:flex">
-                {/* Desktop Sidebar Skeleton */}
-                <Skeleton className="h-8 w-32 mb-8" />
-                <div className="flex-1 space-y-2">
-                    {Array.from({length: 8}).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-                </div>
-                 <Skeleton className="h-16 w-full mt-4" />
-            </aside>
-            <main className="flex-1">
-                {children}
-            </main>
+         <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
          </div>
       )
   }
 
-  if (!currentUser) {
-      return <div className="h-screen flex items-center justify-center">Error loading user data.</div>;
+  if (isMusicPage) {
+    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+  }
+
+  if (isPublicPage) {
+    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
   }
 
   if (isMobile) {
@@ -385,7 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <Settings /> Settings
                                 </Button>
                              </Link>
-                             <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500">
+                             <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500" onClick={handleLogout}>
                                 <LogOut /> Log out
                             </Button>
                         </footer>
@@ -433,7 +431,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link href="/settings">Settings</Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem>Log out</DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleLogout}>Log out</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -529,7 +527,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/')}>
+                <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
                 </DropdownMenuItem>
