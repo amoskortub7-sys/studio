@@ -27,7 +27,7 @@ import { ImageLightbox } from './image-lightbox';
 import { ShareDialog } from './share-dialog';
 import { ReactionsDialog } from './reactions-dialog';
 import { CommentsSheet } from './comments-sheet';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from '@/components/ui/dialog';
 import { mockUsers, isSuperAdmin, isUserVerified } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
@@ -244,26 +244,32 @@ export function PostCard({ post, onBoostPost }: { post: Post, onBoostPost: () =>
         postType !== 'standard' && 'bg-transparent border-0 sm:border-0 sm:bg-card sm:border sm:rounded-xl',
       )}>
         {postType === 'profile_update' && post.images?.[0] ? (
-            <div className="p-4">
-                <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
-                    <UserAvatar user={post.author} />
-                    <p>
-                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
-                            {post.author.name}
-                            <VerifiedBadge user={post.author} />
+             <div className="p-4">
+                <CardHeader className="flex-row items-center gap-3 p-0 mb-4">
+                    <Link href={`/profile/${post.author.username}`}>
+                        <UserAvatar user={post.author} />
+                    </Link>
+                    <div className="flex-1">
+                        <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                            <p className="font-semibold inline-flex items-center">
+                                {post.author.name}
+                                <VerifiedBadge user={post.author} />
+                            </p>
                         </Link>
-                        {' '}updated their profile picture.
-                    </p>
-                </div>
-                 <div className="flex justify-center py-4">
-                    <Image
-                        src={post.images[0].imageUrl}
-                        alt="New profile picture"
-                        width={128}
-                        height={128}
-                        className="rounded-full aspect-square object-cover border-4 border-background"
-                        data-ai-hint={post.images[0].imageHint}
-                    />
+                        <p className="text-sm text-muted-foreground">updated their profile picture.</p>
+                    </div>
+                </CardHeader>
+
+                <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                     <div className="relative aspect-square w-full">
+                        <Image
+                            src={post.images[0].imageUrl}
+                            alt="New profile picture"
+                            fill
+                            className="object-cover"
+                            data-ai-hint={post.images[0].imageHint}
+                        />
+                    </div>
                 </div>
                  <PostFooter post={post} reactions={allReactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
@@ -740,3 +746,4 @@ function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
     </a>
   );
 }
+
