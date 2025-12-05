@@ -17,6 +17,7 @@ import { Loader2 } from 'lucide-react';
 import { getImage } from '@/lib/data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 declare global {
     interface Window {
@@ -31,16 +32,25 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
 
+  // Shared form state
+  const [name, setName] = React.useState('');
+  const [username, setUsername] = React.useState('');
+  const [gender, setGender] = React.useState('');
+
   // Email form state
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [name, setName] = React.useState('');
-  const [username, setUsername] = React.useState('');
 
   // Phone form state
   const [phoneNumber, setPhoneNumber] = React.useState('');
   const [otp, setOtp] = React.useState('');
   const [step, setStep] = React.useState<'enterPhone' | 'enterOtp'>('enterPhone');
+  
+  const getPronoun = () => {
+    if (gender === 'male') return 'He/Him';
+    if (gender === 'female') return 'She/Her';
+    return '';
+  }
 
   const setupRecaptcha = () => {
     if (!window.recaptchaVerifier) {
@@ -56,6 +66,10 @@ export default function SignupPage() {
 
   const handlePhoneSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+     if (!gender) {
+      toast({ variant: 'destructive', title: 'Please select a gender.' });
+      return;
+    }
     setIsLoading(true);
 
     if (step === 'enterPhone') {
@@ -90,6 +104,7 @@ export default function SignupPage() {
                 name: name,
                 username: username.toLowerCase(),
                 phoneNumber: user.phoneNumber,
+                pronouns: getPronoun(),
                 createdAt: new Date(),
                 bio: '',
                 role: 'user',
@@ -128,6 +143,10 @@ export default function SignupPage() {
       });
       return;
     }
+    if (!gender) {
+      toast({ variant: 'destructive', title: 'Please select a gender.' });
+      return;
+    }
     setIsLoading(true);
 
     try {
@@ -142,6 +161,7 @@ export default function SignupPage() {
         name: name,
         username: username.toLowerCase(),
         email: email,
+        pronouns: getPronoun(),
         createdAt: new Date(),
         bio: '',
         role: 'user',
@@ -214,6 +234,19 @@ export default function SignupPage() {
                             onChange={(e) => setPassword(e.target.value)}
                         />
                         </div>
+                        <div className="space-y-2">
+                            <Label>Gender</Label>
+                             <RadioGroup value={gender} onValueChange={setGender} className="flex gap-4">
+                                <div className="flex items-center space-x-2">
+                                    <RadioGroupItem value="male" id="male" />
+                                    <Label htmlFor="male">Male</Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                    <RadioGroupItem value="female" id="female" />
+                                    <Label htmlFor="female">Female</Label>
+                                </div>
+                            </RadioGroup>
+                        </div>
                         <Button type="submit" className="w-full" disabled={isLoading}>
                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Create account
@@ -233,17 +266,32 @@ export default function SignupPage() {
                             </div>
                         </div>
                          {step === 'enterPhone' && (
-                            <div className="space-y-2">
-                                <Label htmlFor="phone">Phone Number</Label>
-                                <Input
-                                    id="phone"
-                                    type="tel"
-                                    placeholder="+1 201-555-0123"
-                                    required
-                                    value={phoneNumber}
-                                    onChange={(e) => setPhoneNumber(e.target.value)}
-                                />
-                            </div>
+                            <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="phone">Phone Number</Label>
+                                    <Input
+                                        id="phone"
+                                        type="tel"
+                                        placeholder="+1 201-555-0123"
+                                        required
+                                        value={phoneNumber}
+                                        onChange={(e) => setPhoneNumber(e.target.value)}
+                                    />
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label>Gender</Label>
+                                    <RadioGroup value={gender} onValueChange={setGender} className="flex gap-4">
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="male" id="phone-male" />
+                                            <Label htmlFor="phone-male">Male</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="female" id="phone-female" />
+                                            <Label htmlFor="phone-female">Female</Label>
+                                        </div>
+                                    </RadioGroup>
+                                </div>
+                            </>
                          )}
                          {step === 'enterOtp' && (
                              <div className="space-y-2 text-center">
