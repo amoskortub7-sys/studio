@@ -299,6 +299,7 @@ export default function AdminDashboardPage() {
                             superAdminId={superAdmin.id}
                         />
                     </div>
+                    <AnnouncementCard />
                 </TabsContent>
             )}
             
@@ -1103,11 +1104,6 @@ function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldAlert className="mr-2 h-4 w-4"/>}
                         {isLoading ? 'Scanning...' : 'Scan All Posts'}
                     </Button>
-                     <CreateSponsoredPostDialog>
-                        <Button variant="secondary">
-                            <Megaphone className="mr-2 h-4 w-4" /> Create Sponsored Post
-                        </Button>
-                    </CreateSponsoredPostDialog>
                 </div>
                 
                  {isLoading ? (
@@ -1136,114 +1132,6 @@ function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
             </CardContent>
         </Card>
     )
-}
-
-function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) {
-    const { toast } = useToast();
-    const [brandName, setBrandName] = React.useState('');
-    const [text, setText] = React.useState('');
-    const [link, setLink] = React.useState('');
-    const [photo, setPhoto] = React.useState<File | null>(null);
-    const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
-
-    const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            setPhoto(file);
-            const reader = new FileReader();
-            reader.onloadend = () => setPhotoPreview(reader.result as string);
-            reader.readAsDataURL(file);
-        }
-    };
-
-    const handlePublish = () => {
-        if (!brandName || !text || !link || !photo || !photoPreview) {
-            toast({ variant: 'destructive', title: 'Please fill all fields' });
-            return;
-        }
-
-        const sponsoredAuthor: User = {
-            id: `sponsored-brand-${Date.now()}`,
-            name: brandName,
-            username: brandName.toLowerCase().replace(/\s+/g, ''),
-            avatar: { id: 'sponsored-avatar', imageUrl: photoPreview, description: `${brandName} logo`, imageHint: 'logo' },
-            coverPhoto: { id: 'sponsored-cover', imageUrl: 'https://picsum.photos/seed/ad-cover/800/400', description: 'ad cover', imageHint: 'advertisement background'},
-            bio: 'Sponsored Partner',
-            role: 'user',
-            followers: 0,
-            following: 0,
-            gold: 0,
-            diamonds: 0,
-            createdAt: new Date(),
-        };
-
-        const linkPreviewData: LinkPreview = {
-            url: link,
-            title: brandName,
-            description: text,
-            image: { id: `ad-link-img-${Date.now()}`, imageUrl: photoPreview, description: 'ad image', imageHint: 'advertisement' },
-        };
-        
-        const newPost: Post = {
-            id: `post-sponsored-${Date.now()}`,
-            author: sponsoredAuthor,
-            content: text,
-            linkPreview: linkPreviewData,
-            images: [{ id: `ad-img-${Date.now()}`, imageUrl: photoPreview, description: 'ad image', imageHint: 'advertisement' }],
-            isSponsored: true,
-            isBoosted: true,
-            createdAt: 'Just now',
-            reactions: [],
-            comments: [],
-            shares: 0,
-        };
-        toast({ title: 'Sponsored post published successfully!' });
-        
-        // Reset form
-        setBrandName('');
-        setText('');
-        setLink('');
-        setPhoto(null);
-        setPhotoPreview(null);
-    };
-    
-    const canPublish = brandName && text && link && photo;
-
-    return (
-        <Dialog>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Create Sponsored Post</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="brandName">Brand Name</Label>
-                        <Input id="brandName" value={brandName} onChange={e => setBrandName(e.target.value)} placeholder="Name of the brand" />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="photo">Promotional Photo</Label>
-                        <Input id="photo" type="file" accept="image/*" onChange={handlePhotoChange} />
-                        {photoPreview && <Image src={photoPreview} alt="Photo preview" width={100} height={100} className="rounded-md mt-2" />}
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="text">Post Text</Label>
-                        <Textarea id="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write the content for the sponsored post..." rows={4} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="link">Call-to-Action Link</Label>
-                        <Input id="link" value={link} onChange={e => setLink(e.target.value)} placeholder="https://example.com/product" />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                    <DialogClose asChild>
-                        <Button onClick={handlePublish} disabled={!canPublish}>Publish Post</Button>
-                    </DialogClose>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
 }
 
 function AdminRoleManager({ title, description, role, users, setUsers, superAdminId }: { title: string, description: string, role: 'financial' | 'moderator', users: User[], setUsers: React.Dispatch<React.SetStateAction<User[]>>, superAdminId: string }) {
@@ -1567,5 +1455,63 @@ function EditPackageDialog({ children, pkg, onSave }: { children: React.ReactNod
     )
 }
 
+function AnnouncementCard() {
+    const { toast } = useToast();
+    const [message, setMessage] = React.useState('');
+    const [target, setTarget] = React.useState('all');
 
+    const handleSend = () => {
+        if (!message.trim()) {
+            toast({ variant: 'destructive', title: 'Message cannot be empty.' });
+            return;
+        }
+        // In a real app, this would trigger a backend function.
+        // For now, we just show a toast.
+        toast({
+            title: 'Announcement Sent!',
+            description: `Your message has been sent to: ${target}`,
+        });
+        setMessage('');
+        setTarget('all');
+    }
+
+    return (
+        <Card className="col-span-full">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Megaphone/> Announcement Center</CardTitle>
+                <CardDescription>Send notifications to a targeted group of users.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="announcement-message">Message</Label>
+                    <Textarea 
+                        id="announcement-message"
+                        placeholder="Type your notification message here..."
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        rows={4}
+                    />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="announcement-target">Target Audience</Label>
+                     <Select value={target} onValueChange={setTarget}>
+                        <SelectTrigger id="announcement-target">
+                            <SelectValue placeholder="Select audience..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Users</SelectItem>
+                            <SelectItem value="creators_top">Top Creators (>50k followers)</SelectItem>
+                            <SelectItem value="creators_growing">Growing Creators (1k-50k followers)</SelectItem>
+                            <SelectItem value="users_new">New Users (<1k followers)</SelectItem>
+                            <SelectItem value="admins">Admins Only</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <Button onClick={handleSend} disabled={!message.trim()}>
+                    <Send className="mr-2 h-4 w-4" /> Send Announcement
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
   
