@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -120,7 +118,7 @@ export default function DashboardPage() {
   const topPosts = React.useMemo(() => {
     return mockPosts
       .filter(p => p.author.id === currentUser.id)
-      .sort((a, b) => (b.likedBy.length + b.comments.length) - (a.likedBy.length + a.comments.length))
+      .sort((a, b) => ((a.reactions?.length ?? 0) + a.comments.length) - ((b.reactions?.length ?? 0) + b.comments.length))
       .slice(0, 5);
   }, [currentUser.id]);
   
@@ -1001,7 +999,7 @@ function MonetizationItem({ title, isUnlocked, criteria }: { title: string, isUn
             <div className="flex justify-between items-center mb-2">
                 <h3 className="font-semibold">{title}</h3>
                 {isUnlocked 
-                    ? <Badge variant="secondary" className="bg-green-100 text-green-800">Unlocked</Badge>
+                    ? <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Unlocked</Badge>
                     : <Badge variant="destructive">Locked</Badge>
                 }
             </div>
@@ -1071,14 +1069,3 @@ function ConversionRatesCard() {
     );
 }
 
-const Skeleton = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => {
-  return (
-    <div
-      className={cn("animate-pulse rounded-md bg-muted", className)}
-      {...props}
-    />
-  );
-};

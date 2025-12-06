@@ -1,7 +1,6 @@
-
 'use server';
 /**
- * @fileOverview Ranks a list of posts for a user based on their interests.
+ * @fileOverview Ranks a list of posts for a user's feed based on their interests and content relevance.
  *
  * - rankFeedContent - A function that returns a personalized, ranked list of posts.
  * - RankFeedContentInput - The input type for the rankFeedContent function.
@@ -18,7 +17,7 @@ const RankFeedContentInputSchema = z.object({
     content: z.string(),
     authorId: z.string(),
   })).describe('An array of posts to be ranked.'),
-  userInterests: z.string().describe("A summary of the user's interests."),
+  userInterests: z.string().describe("A summary of the user's interests, bio, and recent activity."),
 });
 export type RankFeedContentInput = z.infer<typeof RankFeedContentInputSchema>;
 
@@ -43,17 +42,19 @@ const prompt = ai.definePrompt({
     })
   },
   output: {schema: RankFeedContentOutputSchema},
-  prompt: `You are an expert content curator for a social media platform. Your task is to rank a list of posts for a user based on their stated interests.
+  prompt: `You are an expert AI content curator for a social media platform called VIMore. Your goal is to create a highly engaging and personalized "For You" feed.
 
-User Interests:
+Analyze the user's interests, which are based on their bio and recent activity:
 "{{{userInterests}}}"
+
+Now, review the following list of available posts. For each post, consider its content, topic, and tone.
 
 Posts to Rank:
 {{#each posts}}
 - Post ID: {{{id}}}, Content: "{{{content}}}"
 {{/each}}
 
-Based on the user's interests, sort the provided posts from most relevant to least relevant. Your output must only be a JSON object containing a 'rankedPostIds' array with the post IDs in the correct order.
+Your task is to sort these posts in the order that would be most relevant and engaging for this specific user. Return only a JSON object containing a 'rankedPostIds' array with the post IDs in the correct, personalized order. Do not include posts that are completely irrelevant.
 `,
 });
 
@@ -64,7 +65,6 @@ const rankFeedContentFlow = ai.defineFlow(
     outputSchema: RankFeedContentOutputSchema,
   },
   async ({ userId, posts, userInterests }) => {
-    // The model might not be able to handle a huge list of posts at once.
     // In a production system, you'd implement pagination or a more complex pre-filtering step.
     const postsToRank = posts.slice(0, 50);
 
@@ -73,6 +73,11 @@ const rankFeedContentFlow = ai.defineFlow(
         posts: postsToRank,
     });
     
-    return output!;
+    if (!output) {
+      // Fallback in case the AI returns nothing. Return original order.
+      return { rankedPostIds: postsToRank.map(p => p.id) };
+    }
+    
+    return output;
   }
 );

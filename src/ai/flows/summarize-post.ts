@@ -29,7 +29,12 @@ const prompt = ai.definePrompt({
   name: 'summarizePostPrompt',
   input: {schema: SummarizePostInputSchema},
   output: {schema: SummarizePostOutputSchema},
-  prompt: `Summarize the following post content in a concise manner:\n\n{{{postContent}}}`,
+  prompt: `You are a helpful AI assistant. Your task is to summarize the following text in a clear and concise manner, capturing the main points.
+
+Post Content:
+"{{{postContent}}}"
+
+Provide a summary that is easy to understand for a social media user.`,
 });
 
 const summarizePostFlow = ai.defineFlow(

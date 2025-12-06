@@ -1,11 +1,9 @@
-
-
 'use client';
 
 import Image from 'next/image';
 import Link from 'next/link';
 import * as React from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark, Image as ImageIcon, Video } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, BarChart3, AlertTriangle, ShieldX, TrendingUp, Megaphone, Bookmark, Image as ImageIcon, Video, FileText, Loader2 } from 'lucide-react';
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User, PostReaction } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
@@ -36,10 +34,12 @@ import { VerifiedBadge } from './verified-badge';
 import { AppContext } from './app-shell';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { summarizePost } from '@/ai/flows/summarize-post';
+import { Alert, AlertDescription } from './ui/alert';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
-const renderContent = (content: string, isExpanded: boolean) => {
+const renderContent = (content: string, isExpanded: boolean, onSummarize: () => void) => {
     const isLongPost = content.length > CONTENT_LENGTH_THRESHOLD;
     const textToRender = isExpanded || !isLongPost
         ? content
@@ -49,7 +49,7 @@ const renderContent = (content: string, isExpanded: boolean) => {
     const parts = textToRender.split(regex);
 
     return (
-        <>
+         <p className="mb-4 whitespace-pre-wrap">
             {parts.map((part, index) => {
                 if (part.match(regex)) {
                     const isHashtag = part.startsWith('#');
@@ -62,7 +62,15 @@ const renderContent = (content: string, isExpanded: boolean) => {
                 }
                 return part;
             })}
-        </>
+             {isLongPost && !isExpanded && (
+                <button 
+                    onClick={() => onSummarize()} 
+                    className="text-primary font-semibold ml-1 hover:underline"
+                >
+                    Summarize...
+                </button>
+            )}
+        </p>
     );
 };
 
@@ -79,6 +87,9 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [isExpanded, setIsExpanded] = React.useState(false);
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
+
+  const [summary, setSummary] = React.useState<string | null>(null);
+  const [isSummarizing, setIsSummarizing] = React.useState(false);
   
   React.useEffect(() => {
     const postRef = doc(db, 'posts', initialPost.id);
@@ -119,7 +130,6 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
   const hasBackground = post.background && post.background !== 'bg-white';
-  const isLongPost = post.content.length > CONTENT_LENGTH_THRESHOLD;
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
   
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
@@ -133,7 +143,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
         setUserReaction(null);
     } else {
-        const newReaction = { user, type };
+        const newReaction = { user: currentUser, type };
         // If changing reaction, first remove the old one
         if (existingReaction) {
             await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
@@ -213,6 +223,22 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         toast({ title: "Post saved!" });
     }
   }
+
+  const handleSummarize = async () => {
+      if (summary) {
+          setIsExpanded(true);
+          return;
+      }
+      setIsSummarizing(true);
+      try {
+          const result = await summarizePost({ postContent: post.content });
+          setSummary(result.summary);
+      } catch (error) {
+          toast({ variant: 'destructive', title: 'Could not summarize post.' });
+      } finally {
+          setIsSummarizing(false);
+      }
+  };
 
 
   return (
@@ -416,17 +442,24 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
             </CardHeader>
             
             <CardContent className="px-4 pb-2 pt-0">
-              <p className="mb-4 whitespace-pre-wrap">
-                {renderContent(post.content, isExpanded)}
-                {isLongPost && (
-                    <button 
-                        onClick={() => setIsExpanded(!isExpanded)} 
-                        className="text-primary font-semibold ml-1 hover:underline"
-                    >
-                        {isExpanded ? 'See less' : 'See more'}
-                    </button>
-                )}
-              </p>
+               {renderContent(post.content, isExpanded, handleSummarize)}
+
+              {isSummarizing && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground my-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>AI is summarizing...</span>
+                </div>
+              )}
+
+              {summary && !isExpanded && (
+                  <Alert className="my-2">
+                      <FileText className="h-4 w-4" />
+                      <AlertDescription>
+                          {summary}
+                          <button onClick={() => setIsExpanded(true)} className="font-bold hover:underline ml-1">Read full post</button>
+                      </AlertDescription>
+                  </Alert>
+              )}
 
               {post.video && (
                   <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">

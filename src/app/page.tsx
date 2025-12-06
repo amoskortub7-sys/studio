@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Stories } from '@/components/stories';
@@ -47,6 +46,7 @@ export default function HomePage() {
         const postMap = new Map(initialPosts.map(p => [p.id, p]));
         const rankedPosts = result.rankedPostIds.map(id => postMap.get(id)).filter((p): p is Post => !!p);
         
+        // Add any posts that the AI didn't rank to the end of the feed
         const unrankedPosts = initialPosts.filter(p => !result.rankedPostIds.includes(p.id));
         
         setPosts([...rankedPosts, ...unrankedPosts]);
