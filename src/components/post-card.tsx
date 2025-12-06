@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -415,7 +414,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                   <p>{post.createdAt}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
                   {isOwnPost && post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
-                  {post.isSponsored && <span className="text-purple-600 font-bold flex items-center gap-1"><Megaphone className="h-3 w-3"/>Sponsored</span>}
+                  {post.isSponsored && <Badge variant="secondary" className="gap-1 text-purple-600 border-purple-200"><Megaphone className="h-3 w-3"/>Sponsored</Badge>}
                 </div>
               </div>
               <DropdownMenu>

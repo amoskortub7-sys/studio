@@ -15,7 +15,7 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
         outline: "text-foreground",
-        success: "border-transparent bg-green-500 text-white dark:bg-green-700",
+        success: "border-transparent bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300",
       },
     },
     defaultVariants: {
@@ -35,3 +35,4 @@ function Badge({ className, variant, ...props }: BadgeProps) {
 }
 
 export { Badge, badgeVariants }
+
