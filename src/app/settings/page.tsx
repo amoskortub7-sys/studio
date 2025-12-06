@@ -116,6 +116,9 @@ export default function SettingsPage() {
                   <SettingsLink>Manage Subscriptions</SettingsLink>
                 </ManageSubscriptionsDialog>
                  <SettingsLink>Language & Region</SettingsLink>
+                 <LinkedAccountsDialog>
+                    <SettingsLink>Linked Accounts</SettingsLink>
+                </LinkedAccountsDialog>
             </SettingsAccordionItem>
 
             <SettingsAccordionItem value="wallet" title="Wallet & Payments" icon={Wallet}>
@@ -1009,3 +1012,47 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
         </Dialog>
     );
 }
+
+const mockLinkedAccounts = [
+    { provider: 'Google', name: 'Alex Doe', email: 'alex@google.com', avatar: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=40&h=40' }
+]
+
+function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
+    const { toast } = useToast();
+    
+    const handleUnlink = (provider: string) => {
+        toast({ title: `${provider} account unlinked.` });
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Linked Accounts</DialogTitle>
+                    <DialogDescription>
+                        Manage third-party accounts linked to your VIMore profile for login.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    {mockLinkedAccounts.map(account => (
+                        <div key={account.provider} className="flex items-center p-3 rounded-lg border">
+                            <div className="flex-1 flex items-center gap-4">
+                                <img src={account.avatar} alt={account.name} className="h-10 w-10 rounded-full" />
+                                <div>
+                                    <p className="font-semibold">{account.provider}</p>
+                                    <p className="text-sm text-muted-foreground">{account.email}</p>
+                                </div>
+                            </div>
+                            <Button variant="destructive" onClick={() => handleUnlink(account.provider)}>Unlink</Button>
+                        </div>
+                    ))}
+                     <Button variant="outline" className="w-full">
+                        <PlusCircle className="mr-2 h-4 w-4" /> Link Another Account
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+

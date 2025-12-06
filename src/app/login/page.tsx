@@ -1,10 +1,11 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail, fetchSignInMethodsForEmail, linkWithCredential } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -136,8 +137,9 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
+    const provider = new GoogleAuthProvider();
+    
     try {
-      const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
 
@@ -165,12 +167,23 @@ export default function LoginPage() {
       toast({ title: 'Login Successful!' });
       router.push('/');
     } catch (error: any) {
-      console.error('Google Sign-In failed:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message || 'Could not log in with Google. Please try again.',
-      });
+        if (error.code === 'auth/account-exists-with-different-credential' && error.customData.email) {
+            const email = error.customData.email;
+            const methods = await fetchSignInMethodsForEmail(auth, email);
+            
+            toast({
+                variant: 'destructive',
+                title: 'Account Already Exists',
+                description: `You have an account with this email via ${methods.join(', ')}. Please log in using that method to link your Google account.`,
+            });
+        } else {
+            console.error('Google Sign-In failed:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Login Failed',
+                description: error.message || 'Could not log in with Google. Please try again.',
+            });
+        }
     } finally {
       setIsLoading(false);
     }
@@ -335,3 +348,4 @@ export default function LoginPage() {
     </div>
   );
 }
+
