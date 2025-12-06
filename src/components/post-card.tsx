@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -528,10 +529,14 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
     const { currentUser } = appContext;
     
     const canGift = post.author.followers > 1000 && !isOwnPost;
+    
     const reactionCount = reactions.length;
     
-    let gridCols = canGift ? 'grid-cols-5' : 'grid-cols-4';
-    if(isOwnPost) gridCols = 'grid-cols-4';
+    let gridCols = 'grid-cols-4';
+    if (canGift && isOwnPost) gridCols = 'grid-cols-5';
+    if (canGift && !isOwnPost) gridCols = 'grid-cols-5';
+    if (!canGift && isOwnPost) gridCols = 'grid-cols-4';
+    if (!canGift && !isOwnPost) gridCols = 'grid-cols-4';
 
 
     const getEmojiForReaction = (type: PostReaction['type']) => {
@@ -599,12 +604,19 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                        <ActionButton icon={MessageCircle} />
                     </div>
                   </CommentsSheet>
-                  {canGift && (
+                  {canGift && !isOwnPost && (
                      <GiftingDialog currentUser={currentUser!} creator={post.author}>
                         <div role="button" className="w-full">
                            <ActionButton icon={Gift} />
                         </div>
                     </GiftingDialog>
+                  )}
+                  {isOwnPost && (
+                    <BoostPostDialog onBoost={onBoost} user={currentUser!}>
+                        <div role="button" className="w-full">
+                           <ActionButton icon={TrendingUp} />
+                        </div>
+                    </BoostPostDialog>
                   )}
                   <ShareDialog post={post} postUrl={postUrl}>
                     <div role="button" className="w-full">
