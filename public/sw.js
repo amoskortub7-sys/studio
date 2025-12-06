@@ -1,51 +1,64 @@
-// Define a cache name
-const CACHE_NAME = 'vimore-cache-v1';
+// This is a very basic service worker for caching assets.
+// In a real-world scenario, you would use a more robust solution like Workbox.
 
-// List of files to cache
+const CACHE_NAME = 'vimore-cache-v1';
 const urlsToCache = [
   '/',
-  '/offline.html',
-  '/styles/globals.css', // Adjust this path if needed
-  // Add other critical assets like your logo, main JS bundles, etc.
-  // Note: Next.js generates hashed filenames, so a more robust strategy
-  // would be needed for a production build, often using a build-time script.
-  // For this prototype, we'll keep it simple.
+  '/styles/globals.css', // Adjust if your CSS path is different
+  // Add other critical assets here, like logo, main JS bundles, etc.
 ];
 
-// Install a service worker
 self.addEventListener('install', event => {
   // Perform install steps
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(function(cache) {
+      .then(cache => {
         console.log('Opened cache');
-        // Create a fallback page for offline viewing
-        return fetch('offline.html').then(response => {
-          cache.put('offline.html', response);
-          return cache.addAll(urlsToCache.filter(url => url !== 'offline.html'));
-        });
+        return cache.addAll(urlsToCache);
       })
   );
 });
 
-// Cache and return requests
 self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(event.request)
-      .then(function(response) {
+      .then(response => {
         // Cache hit - return response
         if (response) {
           return response;
         }
-        return fetch(event.request).catch(function() {
-          // If fetch fails (e.g., user is offline), return the offline page.
-          return caches.match('offline.html');
-        });
+
+        // IMPORTANT: Clone the request. A request is a stream and
+        // can only be consumed once. Since we are consuming this
+        // once by cache and once by the browser for fetch, we need
+        // to clone the response.
+        const fetchRequest = event.request.clone();
+
+        return fetch(fetchRequest).then(
+          response => {
+            // Check if we received a valid response
+            if (!response || response.status !== 200 || response.type !== 'basic') {
+              return response;
+            }
+
+            // IMPORTANT: Clone the response. A response is a stream
+            // and because we want the browser to consume the response
+            // as well as the cache consuming the response, we need
+            // to clone it so we have two streams.
+            const responseToCache = response.clone();
+
+            caches.open(CACHE_NAME)
+              .then(cache => {
+                cache.put(event.request, responseToCache);
+              });
+
+            return response;
+          }
+        );
       })
   );
 });
 
-// Update a service worker
 self.addEventListener('activate', event => {
   const cacheWhitelist = [CACHE_NAME];
   event.waitUntil(
