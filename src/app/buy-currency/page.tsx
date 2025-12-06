@@ -9,8 +9,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
-import { mockUsers, mockTransactions, type SupportTicket } from '@/lib/data';
-import type { Transaction } from '@/lib/data';
+import { mockUsers, type SupportTicket } from '@/lib/data';
+import type { Transaction, PurchaseRequest } from '@/lib/data';
 import { format } from 'date-fns';
 import {
   Dialog,
@@ -28,10 +28,10 @@ import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { Separator } from '@/components/ui/separator';
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
-import { paymentDetails } from '@/lib/payment-details';
 import { ContactSupportDialog } from '@/app/settings/page';
 import type { CurrencyPackage } from '@/lib/monetization-config';
-import { goldPackages, diamondPackages } from '@/lib/monetization-config';
+import { getMonetizationConfig, getPaymentDetails, createPurchaseRequest, getTransactions } from '@/services/monetizationService';
+import { AppContext } from '@/components/app-shell';
 
 
 type Currency = 'gold' | 'diamond';
@@ -46,7 +46,28 @@ const testimonials = [
 
 export default function BuyCurrencyPage() {
   const router = useRouter();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+
+  const [goldPackages, setGoldPackages] = React.useState<CurrencyPackage[]>([]);
+  const [diamondPackages, setDiamondPackages] = React.useState<CurrencyPackage[]>([]);
+  const [paymentDetails, setPaymentDetails] = React.useState<{ orange: { name: string; number: string; }; mtn: { name: string; number: string; }; }>({ orange: { name: '', number: '' }, mtn: { name: '', number: '' }});
+  
+  React.useEffect(() => {
+    const fetchConfig = async () => {
+      const [config, payments] = await Promise.all([
+        getMonetizationConfig(),
+        getPaymentDetails(),
+      ]);
+      setGoldPackages(config.goldPackages);
+      setDiamondPackages(config.diamondPackages);
+      setPaymentDetails(payments);
+    }
+    fetchConfig();
+  }, []);
+
+  if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  const { currentUser } = appContext;
+
 
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
@@ -74,19 +95,19 @@ export default function BuyCurrencyPage() {
         <TabsContent value="gold" className="mt-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {goldPackages.map((pkg) => (
-              <PackageCard key={pkg.id} pkg={pkg} currencyType="gold" />
+              <PackageCard key={pkg.id} pkg={pkg} currencyType="gold" user={currentUser} paymentDetails={paymentDetails} />
             ))}
           </div>
         </TabsContent>
         <TabsContent value="diamond" className="mt-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {diamondPackages.map((pkg) => (
-              <PackageCard key={pkg.id} pkg={pkg} currencyType="diamond" />
+              <PackageCard key={pkg.id} pkg={pkg} currencyType="diamond" user={currentUser} paymentDetails={paymentDetails} />
             ))}
           </div>
         </TabsContent>
         <TabsContent value="history" className="mt-6">
-            <TransactionHistory />
+            <TransactionHistory userId={currentUser.id} />
         </TabsContent>
       </Tabs>
       
@@ -116,7 +137,7 @@ function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
 }
 
 
-function PackageCard({ pkg, currencyType }: { pkg: CurrencyPackage; currencyType: Currency }) {
+function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: CurrencyPackage; currencyType: Currency; user: (typeof mockUsers)[0]; paymentDetails: any; }) {
   const [selectedPrice, setSelectedPrice] = React.useState(pkg.prices[0]);
 
   return (
@@ -153,7 +174,7 @@ function PackageCard({ pkg, currencyType }: { pkg: CurrencyPackage; currencyType
         )}
       </CardContent>
       <CardFooter>
-        <PaymentDialog pkg={pkg} price={selectedPrice}>
+        <PaymentDialog pkg={pkg} price={selectedPrice} user={user} paymentDetails={paymentDetails}>
             <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
         </PaymentDialog>
       </CardFooter>
@@ -162,12 +183,12 @@ function PackageCard({ pkg, currencyType }: { pkg: CurrencyPackage; currencyType
 }
 
 
-function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, children: React.ReactNode }) {
+function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, user: (typeof mockUsers)[0], paymentDetails: any, children: React.ReactNode }) {
     const { toast } = useToast();
     const [step, setStep] = React.useState(1);
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
     const [screenshotPreview, setScreenshotPreview] = React.useState<string | null>(null);
-    const [isAnalyzing, setIsAnalyzing] = React.useState(false);
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
 
     const transactionCode = React.useMemo(() => {
@@ -190,26 +211,49 @@ function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: 
             return;
         }
 
-        setIsAnalyzing(true);
+        setIsSubmitting(true);
         try {
             const result = await analyzePaymentScreenshot({ photoDataUri: screenshotPreview });
             setAnalysisResult(result);
         } catch (error) {
             console.error("AI Analysis failed:", error);
-            // If AI fails, we can allow manual submission anyway.
             setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis failed. Please verify details manually." });
         } finally {
-            setIsAnalyzing(false);
+            setIsSubmitting(false);
             setStep(2);
         }
     }
     
-    const handleFinalSubmit = () => {
-         toast({
-            title: "Purchase Submitted",
-            description: "Your purchase is under review. Currency will be added within 24 hours upon confirmation.",
-        });
-        // Here you would close the dialog, which the DialogClose will handle
+    const handleFinalSubmit = async () => {
+        if (!screenshotPreview) return;
+        setIsSubmitting(true);
+        try {
+            const request: Omit<PurchaseRequest, 'id'|'timestamp'|'status'> = {
+                user,
+                transaction: {
+                    userId: user.id,
+                    id: '', // Will be generated by backend
+                    date: new Date(),
+                    package: pkg.name,
+                    currency: pkg.id.includes('gold') ? 'gold' : 'diamond',
+                    amount: pkg.amount,
+                    price: price.display,
+                    transactionCode,
+                    status: 'Pending',
+                },
+                screenshot: screenshotPreview,
+            };
+            await createPurchaseRequest(request);
+
+            toast({
+                title: "Purchase Submitted",
+                description: "Your purchase is under review. Currency will be added within 24 hours upon confirmation.",
+            });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Submission Failed', description: 'Could not submit your purchase request.' });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -287,7 +331,7 @@ function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: 
                                 )}
                             </div>
                             <div className="text-center text-xs text-muted-foreground">
-                                <ContactSupportDialog>
+                                <ContactSupportDialog user={user}>
                                     <button className="hover:underline">Having an issue? Contact Support</button>
                                 </ContactSupportDialog>
                             </div>
@@ -330,16 +374,16 @@ function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: 
                 </ScrollArea>
                 <div className="p-6 pt-0">
                     {step === 1 && (
-                        <Button onClick={handleInitialSubmit} disabled={!screenshot || isAnalyzing} className="w-full">
-                            {isAnalyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
-                            {isAnalyzing ? 'Analyzing...' : 'Submit for Review'}
+                        <Button onClick={handleInitialSubmit} disabled={!screenshot || isSubmitting} className="w-full">
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
+                            {isSubmitting ? 'Analyzing...' : 'Submit for Review'}
                         </Button>
                     )}
                     {step === 2 && (
                          <DialogClose asChild>
-                            <Button onClick={handleFinalSubmit} className="w-full">
-                                <CheckCircle className="mr-2 h-4 w-4" />
-                                Confirm and Submit
+                            <Button onClick={handleFinalSubmit} className="w-full" disabled={isSubmitting}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle className="mr-2 h-4 w-4" />}
+                                {isSubmitting ? 'Submitting...' : 'Confirm and Submit'}
                             </Button>
                         </DialogClose>
                     )}
@@ -349,8 +393,16 @@ function PaymentDialog({ pkg, price, children }: { pkg: CurrencyPackage, price: 
     )
 }
 
-function TransactionHistory() {
-    const transactions = mockTransactions;
+function TransactionHistory({ userId }: { userId: string }) {
+    const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+
+    React.useEffect(() => {
+        const fetchTxs = async () => {
+            const userTxs = await getTransactions(userId);
+            setTransactions(userTxs);
+        }
+        fetchTxs();
+    }, [userId]);
 
     const getStatusBadge = (status: Transaction['status']) => {
         switch (status) {
@@ -389,6 +441,7 @@ function TransactionHistory() {
                                 </div>
                             </div>
                         ))}
+                         {transactions.length === 0 && <p className="text-center py-10 text-muted-foreground">No transactions yet.</p>}
                     </div>
                 </ScrollArea>
             </CardContent>

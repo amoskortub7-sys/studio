@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -40,10 +41,17 @@ service cloud.firestore {
       // Anyone can read a user's public profile
       allow read: if true;
 
-      // Only the user themselves can create their own document or update it.
-      // Admins can also update user roles.
+      // Only the user themselves can create their own document.
       allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isSuperAdmin(); 
+      
+      // Admins can update any field.
+      // Users can update their own profiles, but CANNOT update balance fields.
+      allow update: if isSuperAdmin() || isFinancialAdmin() || 
+                      (isOwner(userId) && 
+                       request.resource.data.gold == resource.data.gold &&
+                       request.resource.data.diamonds == resource.data.diamonds &&
+                       request.resource.data.creatorBalance.gold == resource.data.creatorBalance.gold &&
+                       request.resource.data.creatorBalance.diamonds == resource.data.creatorBalance.diamonds);
       
       // Only the user or a super admin can delete an account
       allow delete: if isOwner(userId) || isSuperAdmin();
