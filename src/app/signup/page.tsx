@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, updateProfile, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup, sendEmailVerification } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -154,14 +154,16 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // Update Firebase Auth profile
+      // Update Firebase Auth profile and send verification email
       await updateProfile(user, { displayName: name });
+      await sendEmailVerification(user);
       
       // Create user document in Firestore
       await setDoc(doc(db, "users", user.uid), {
         name: name,
         username: username.toLowerCase(),
         email: email,
+        emailVerified: false,
         pronouns: getPronoun(),
         createdAt: new Date(),
         bio: '',
@@ -174,7 +176,10 @@ export default function SignupPage() {
         coverPhoto: getImage('cover1'),
       });
 
-      toast({ title: 'Account Created!', description: 'Welcome to VIMore.' });
+      toast({ 
+          title: 'Account Created! Please Verify Your Email', 
+          description: 'A verification link has been sent to your email address. Please check your inbox.' 
+      });
       router.push('/');
     } catch (error: any) {
       console.error('Sign up failed:', error);
@@ -203,6 +208,7 @@ export default function SignupPage() {
             name: user.displayName,
             username: user.email?.split('@')[0] || user.uid,
             email: user.email,
+            emailVerified: user.emailVerified,
             createdAt: new Date(),
             bio: '',
             role: 'user',

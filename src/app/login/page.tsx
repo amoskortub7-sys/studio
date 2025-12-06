@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { signInWithEmailAndPassword, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,6 +32,9 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
+  const [resetEmail, setResetEmail] = React.useState('');
+  const [isResettingPassword, setIsResettingPassword] = React.useState(false);
+
 
   // Email form state
   const [email, setEmail] = React.useState('');
@@ -161,6 +164,23 @@ export default function LoginPage() {
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (!resetEmail) {
+        toast({ variant: 'destructive', title: 'Please enter your email address.'});
+        return;
+    }
+    setIsResettingPassword(true);
+    try {
+        await sendPasswordResetEmail(auth, resetEmail);
+        toast({ title: 'Password Reset Email Sent', description: 'Please check your inbox for instructions to reset your password.'});
+        setResetEmail('');
+    } catch(error: any) {
+        toast({ variant: 'destructive', title: 'Failed to Send', description: error.message || 'Could not send reset email. Please check the address.'});
+    } finally {
+        setIsResettingPassword(false);
+    }
+  }
+
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary">
@@ -201,9 +221,32 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <div className="flex items-center">
                     <Label htmlFor="password">Password</Label>
-                    <Link href="#" className="ml-auto inline-block text-sm underline">
-                      Forgot your password?
-                    </Link>
+                     <Dialog>
+                        <DialogTrigger asChild>
+                            <button type="button" className="ml-auto inline-block text-sm underline">
+                              Forgot your password?
+                            </button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Reset Password</DialogTitle>
+                                <DialogDescription>
+                                    Enter your email address and we'll send you a link to reset your password.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-2 py-4">
+                                <Label htmlFor="reset-email">Email</Label>
+                                <Input id="reset-email" type="email" placeholder="m@example.com" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline">Cancel</Button>
+                                <Button onClick={handlePasswordReset} disabled={isResettingPassword}>
+                                    {isResettingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                    Send Reset Link
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                   </div>
                   <Input
                     id="password"
