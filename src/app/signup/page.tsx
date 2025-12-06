@@ -22,6 +22,17 @@ import { Separator } from '@/components/ui/separator';
 import { getUser } from '@/services/userService';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+
 
 declare global {
     interface Window {
@@ -43,6 +54,7 @@ export default function SignupPage() {
   
   const [isCheckingUsername, setIsCheckingUsername] = React.useState(false);
   const [isUsernameAvailable, setIsUsernameAvailable] = React.useState<boolean | null>(null);
+  const [usernameError, setUsernameError] = React.useState<string | null>(null);
   const debounceTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
   // Email form state
@@ -60,22 +72,41 @@ export default function SignupPage() {
     return '';
   }
 
-  React.useEffect(() => {
-    if (debounceTimeout.current) {
-      clearTimeout(debounceTimeout.current);
+  const validateAndSetUsername = (value: string) => {
+    const lowercased = value.toLowerCase();
+    const validUsernameRegex = /^[a-z0-9._]+$/;
+
+    setUsername(lowercased);
+
+    if (lowercased.length === 0) {
+        setUsernameError(null);
+        setIsUsernameAvailable(null);
+        return;
     }
-    if (username.length > 2) {
-      setIsCheckingUsername(true);
-      debounceTimeout.current = setTimeout(async () => {
-        const userExists = await getUser(username, 'username');
-        setIsUsernameAvailable(!userExists);
-        setIsCheckingUsername(false);
-      }, 500);
-    } else {
+
+    if (!validUsernameRegex.test(lowercased)) {
+      setUsernameError('Only lowercase letters, numbers, periods, and underscores are allowed.');
       setIsUsernameAvailable(null);
-      setIsCheckingUsername(false);
+    } else {
+      setUsernameError(null);
+      if (debounceTimeout.current) {
+        clearTimeout(debounceTimeout.current);
+      }
+      if (lowercased.length > 2) {
+        setIsCheckingUsername(true);
+        setIsUsernameAvailable(null);
+        debounceTimeout.current = setTimeout(async () => {
+          const userExists = await getUser(lowercased, 'username');
+          setIsUsernameAvailable(!userExists);
+          setIsCheckingUsername(false);
+        }, 500);
+      } else {
+        setIsUsernameAvailable(null);
+        setIsCheckingUsername(false);
+      }
     }
-  }, [username]);
+  };
+
 
   const setupRecaptcha = () => {
     if (!window.recaptchaVerifier) {
@@ -91,7 +122,7 @@ export default function SignupPage() {
 
   const handlePhoneSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-     if (!gender || !name || !username || isUsernameAvailable === false) {
+     if (!gender || !name || !username || !!usernameError || isUsernameAvailable === false) {
       toast({ variant: 'destructive', title: 'Please fill out all fields correctly.' });
       return;
     }
@@ -168,7 +199,7 @@ export default function SignupPage() {
       });
       return;
     }
-    if (!gender || isUsernameAvailable === false) {
+    if (!gender || !username || !!usernameError || isUsernameAvailable === false) {
       toast({ variant: 'destructive', title: 'Please fill out all fields correctly.' });
       return;
     }
@@ -306,11 +337,12 @@ export default function SignupPage() {
                             <div className="space-y-2">
                                 <Label htmlFor="username">Username</Label>
                                 <div className="relative">
-                                    <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                    <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => validateAndSetUsername(e.target.value)} />
                                     <div className="absolute right-3 top-1/2 -translate-y-1/2">
                                         <UsernameStatus />
                                     </div>
                                 </div>
+                                 {usernameError && <p className="text-xs text-destructive">{usernameError}</p>}
                             </div>
                         </div>
                         <div className="space-y-2">
@@ -347,7 +379,7 @@ export default function SignupPage() {
                                 </div>
                             </RadioGroup>
                         </div>
-                        <Button type="submit" className="w-full" disabled={isLoading || isUsernameAvailable === false}>
+                        <Button type="submit" className="w-full" disabled={isLoading || isUsernameAvailable === false || !!usernameError}>
                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Create account
                         </Button>
@@ -365,11 +397,12 @@ export default function SignupPage() {
                                     <div className="space-y-2">
                                         <Label htmlFor="phone-username">Username</Label>
                                         <div className="relative">
-                                            <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                            <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => validateAndSetUsername(e.target.value)} />
                                             <div className="absolute right-3 top-1/2 -translate-y-1/2">
                                                 <UsernameStatus />
                                             </div>
                                         </div>
+                                        {usernameError && <p className="text-xs text-destructive">{usernameError}</p>}
                                     </div>
                                 </div>
                                 <div className="space-y-2">
@@ -414,7 +447,7 @@ export default function SignupPage() {
                                 <p className="text-xs text-muted-foreground">A 6-digit code was sent to {phoneNumber}</p>
                             </div>
                          )}
-                        <Button type="submit" className="w-full" disabled={isLoading || (step === 'enterPhone' && isUsernameAvailable === false)}>
+                        <Button type="submit" className="w-full" disabled={isLoading || (step === 'enterPhone' && (isUsernameAvailable === false || !!usernameError))}>
                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {step === 'enterPhone' ? 'Send Code' : 'Verify & Sign Up'}
                         </Button>
@@ -433,3 +466,4 @@ export default function SignupPage() {
     </div>
   );
 }
+
