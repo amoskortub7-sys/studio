@@ -54,7 +54,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockUsers as initialMockUsers, mockTransactions, getImage, mockBadges, mockPosts, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
+import { mockTransactions, getImage, mockBadges, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
 import type { User, Transaction, Badge as BadgeType, LinkPreview } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
@@ -89,36 +89,10 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { conversionRates as initialConversionRates, goldPackages as initialGoldPackages, diamondPackages as initialDiamondPackages, type CurrencyPackage } from '@/lib/monetization-config';
+import { getUsers } from '@/services/userService';
+import { getPosts } from '@/services/postService';
+import { AppContext } from '@/components/app-shell';
 
-// SIMULATE LOGGED-IN ADMIN
-// Change this to 'user-2' for financial, 'user-3' for moderator, or any other for super admin
-const LOGGED_IN_ADMIN_ID = 'user-1';
-
-// Mock data specific to the admin dashboard
-const getKpiData = (days: number) => {
-    const dailyActiveUsers = 12530;
-    const newUsers = 10000;
-    const totalPosts = 890;
-    const totalRevenue = 50000;
-    const newSubscriptions = 120;
-    const factor = days / 30;
-
-    return {
-        dailyActiveUsers: { value: Math.round(dailyActiveUsers * factor), change: (Math.random() - 0.3) * 10 * (30/days) },
-        newUsers: { value: Math.round(newUsers * factor), change: (Math.random() - 0.2) * 15 * (30/days) },
-        totalPosts: { value: Math.round(totalPosts * factor), change: (Math.random() - 0.5) * 5 * (30/days) },
-        totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 * (30/days) },
-        newSubscriptions: { value: Math.round(newSubscriptions * factor), change: (Math.random() - 0.4) * 18 * (30/days) },
-    };
-};
-
-
-const generateUserGrowthData = (days: number) => {
-    return Array.from({ length: days }, (_, i) => ({
-        date: format(subDays(new Date(), days - 1 - i), 'MMM d'),
-        users: 10000 + i * (1500 / days) + Math.random() * (5000 / days),
-    }));
-};
 
 type MockPurchaseRequest = {
   id: string;
@@ -142,13 +116,15 @@ type MockPayoutRequest = {
 }
 
 const mockPurchaseRequests: MockPurchaseRequest[] = [
-  { id: 'pur-1', user: initialMockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
-  { id: 'pur-2', user: initialMockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
+  // This remains mock as we don't have a user with ID user-2 yet from Firestore in this context
+  // { id: 'pur-1', user: initialMockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
+  // { id: 'pur-2', user: initialMockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
 ];
 
 const mockPayoutRequests: MockPayoutRequest[] = [
-    { id: 'pay-1', user: initialMockUsers[0], amount: 50, currency: 'USD', platformCurrency: 'diamond', provider: 'orange', accountName: 'Alex Doe', accountNumber: '0770123456', timestamp: subDays(new Date(), 1), status: 'pending' },
-    { id: 'pay-2', user: initialMockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
+    // This remains mock as we don't have a user with ID user-1/user-3 from Firestore in this context
+    // { id: 'pay-1', user: initialMockUsers[0], amount: 50, currency: 'USD', platformCurrency: 'diamond', provider: 'orange', accountName: 'Alex Doe', accountNumber: '0770123456', timestamp: subDays(new Date(), 1), status: 'pending' },
+    // { id: 'pay-2', user: initialMockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
 ];
 
 const initialTransactionHistory: Transaction[] = [
@@ -160,38 +136,74 @@ const initialTransactionHistory: Transaction[] = [
 
 
 export default function AdminDashboardPage() {
-    const [users, setUsers] = React.useState(initialMockUsers);
+    const appContext = React.useContext(AppContext);
+    const [allUsers, setAllUsers] = React.useState<User[]>([]);
+    const [allPosts, setAllPosts] = React.useState<Post[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+    
+    React.useEffect(() => {
+        const fetchData = async () => {
+            setIsLoading(true);
+            const [users, posts] = await Promise.all([getUsers(), getPosts()]);
+            setAllUsers(users);
+            setAllPosts(posts);
+            setIsLoading(false);
+        }
+        fetchData();
+    }, []);
 
     const [dateRange, setDateRange] = React.useState<DateRange | undefined>({
         from: subDays(new Date(), 29),
         to: new Date(),
     });
     
-    // Find the user with the earliest createdAt date
-    const superAdmin = React.useMemo(() => users.reduce((earliest, current) => 
-        current.createdAt < earliest.createdAt ? current : earliest
-    ), [users]);
+    const superAdmin = React.useMemo(() => {
+        if (allUsers.length === 0) return null;
+        return allUsers.reduce((earliest, current) => 
+            new Date(current.createdAt) < new Date(earliest.createdAt) ? current : earliest
+        )
+    }, [allUsers]);
     
-    const loggedInAdmin = users.find(u => u.id === LOGGED_IN_ADMIN_ID);
-    const isAdminSuper = loggedInAdmin?.id === superAdmin.id;
+    const loggedInAdmin = allUsers.find(u => u.id === appContext?.currentUser?.id);
+    const isAdminSuper = loggedInAdmin?.id === superAdmin?.id;
     const adminRole = isAdminSuper ? undefined : loggedInAdmin?.adminRole;
 
     const days = dateRange?.from && dateRange?.to 
             ? Math.max(differenceInDays(dateRange.to, dateRange.from) + 1, 1)
             : 30;
 
-    const kpiData = React.useMemo(() => getKpiData(days), [days]);
-    const userGrowthData = React.useMemo(() => generateUserGrowthData(days), [days]);
+    const [conversionRates, setConversionRates] = React.useState(initialConversionRates);
+    
+    const kpiData = React.useMemo(() => {
+        const factor = days / 30;
+        const totalRevenue = 50000;
+        const newSubscriptions = 120;
+        
+        return {
+            dailyActiveUsers: { value: Math.round(allUsers.filter(u => u.isOnline).length * factor), change: (Math.random() - 0.3) * 10 * (30/days) },
+            newUsers: { value: Math.round(allUsers.length * factor), change: (Math.random() - 0.2) * 15 * (30/days) },
+            totalPosts: { value: Math.round(allPosts.length * factor), change: (Math.random() - 0.5) * 5 * (30/days) },
+            totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 * (30/days) },
+            newSubscriptions: { value: Math.round(newSubscriptions * factor), change: (Math.random() - 0.4) * 18 * (30/days) },
+        }
+    }, [days, allUsers, allPosts]);
+    
+    const userGrowthData = React.useMemo(() => {
+        return Array.from({ length: days }, (_, i) => ({
+            date: format(subDays(new Date(), days - 1 - i), 'MMM d'),
+            users: 100 + i * (allUsers.length / days) + Math.random() * (50 / days),
+        }));
+    }, [days, allUsers.length]);
+    
     const periodLabel = `vs previous ${days} day${days > 1 ? 's' : ''}`;
     
-    const [conversionRates, setConversionRates] = React.useState(initialConversionRates);
     const platformLiability = React.useMemo(() => {
-        const totalGold = users.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
-        const totalDiamonds = users.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
+        const totalGold = allUsers.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
+        const totalDiamonds = allUsers.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
         const goldValue = totalGold * conversionRates.gold.USD;
         const diamondValue = totalDiamonds * conversionRates.diamond.USD;
         return goldValue + diamondValue;
-    }, [users, conversionRates]);
+    }, [allUsers, conversionRates]);
     
     const tabs = [
         { value: 'overview', label: 'Overview', role: undefined },
@@ -210,6 +222,10 @@ export default function AdminDashboardPage() {
     });
     
     const defaultTab = visibleTabs[0].value;
+    
+    if (isLoading || !superAdmin) {
+        return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    }
 
 
   return (
@@ -245,8 +261,8 @@ export default function AdminDashboardPage() {
                         </div>
                     )}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <PendingPurchasesCard allUsers={users}/>
-                      <PendingPayoutsCard allUsers={users}/>
+                      <PendingPurchasesCard />
+                      <PendingPayoutsCard />
                     </div>
                      {(!adminRole) && (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -260,13 +276,13 @@ export default function AdminDashboardPage() {
 
             {(!adminRole || adminRole === 'moderator') && (
                  <TabsContent value="moderation" className="mt-6 space-y-6">
-                    <ContentModerationCard />
+                    <ContentModerationCard allPosts={allPosts} />
                 </TabsContent>
             )}
             
             {(!adminRole || adminRole === undefined) && (
                 <TabsContent value="users" className="mt-6 space-y-6">
-                    <UserManagementCard allUsers={users}/>
+                    <UserManagementCard allUsers={allUsers}/>
                 </TabsContent>
             )}
 
@@ -277,16 +293,16 @@ export default function AdminDashboardPage() {
                             title="Financial Admins" 
                             description="These users can only view and manage monetization tasks."
                             role="financial"
-                            users={users}
-                            setUsers={setUsers}
+                            users={allUsers}
+                            setUsers={setAllUsers}
                             superAdminId={superAdmin.id}
                         />
                         <AdminRoleManager 
                             title="Moderation Admins"
                             description="These users can only view and manage content moderation tasks."
                             role="moderator"
-                            users={users}
-                            setUsers={setUsers}
+                            users={allUsers}
+                            setUsers={setAllUsers}
                             superAdminId={superAdmin.id}
                         />
                     </div>
@@ -328,7 +344,7 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel, description }:
     )
 }
 
-function KpiGrid({ data, periodLabel, platformLiability }: { data: ReturnType<typeof getKpiData>, periodLabel: string, platformLiability: number }) {
+function KpiGrid({ data, periodLabel, platformLiability }: { data: ReturnType<typeof useMemo>, periodLabel: string, platformLiability: number }) {
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <KpiCard title="Active Users" value={formatNumber(data.dailyActiveUsers.value)} change={data.dailyActiveUsers.change} icon={Users} periodLabel={periodLabel} />
@@ -367,7 +383,7 @@ function UserGrowthChart({ data }: { data: {date: string, users: number}[]}) {
     )
 }
 
-function PendingPurchasesCard({ allUsers }: { allUsers: User[] }) {
+function PendingPurchasesCard() {
     const [requests, setRequests] = React.useState(mockPurchaseRequests);
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
@@ -452,7 +468,7 @@ function PendingPurchasesCard({ allUsers }: { allUsers: User[] }) {
     );
 }
 
-function PendingPayoutsCard({ allUsers }: { allUsers: User[] }) {
+function PendingPayoutsCard() {
     const [requests, setRequests] = React.useState(mockPayoutRequests);
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
@@ -543,7 +559,7 @@ function TransactionHistoryCard({ dateRange }: { dateRange?: DateRange }) {
 
     const history = React.useMemo(() => {
         return initialTransactionHistory.filter(tx => {
-            const isInDateRange = !dateRange?.from || !dateRange?.to || (tx.date >= dateRange.from && tx.date <= dateRange.to);
+            const isInDateRange = !dateRange?.from || !dateRange?.to || (new Date(tx.date) >= dateRange.from && new Date(tx.date) <= dateRange.to);
             const matchesSearch = !searchTerm || tx.transactionCode.toLowerCase().includes(searchTerm.toLowerCase());
             return isInDateRange && matchesSearch;
         })
@@ -753,12 +769,18 @@ function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { childr
     )
 }
 
-function UserDetailsDialog({ user, children }: { user: User, children: React.ReactNode }) {
-    const topPosts = React.useMemo(() => {
-        return mockPosts
-            .filter(p => p.author.id === user.id)
-            .sort((a, b) => (b.likedBy.length + b.comments.length) - (a.likedBy.length + a.comments.length))
-            .slice(0, 3);
+function UserDetailsDialog({ user }: { user: User }) {
+    const [topPosts, setTopPosts] = React.useState<Post[]>([]);
+
+    React.useEffect(() => {
+        const fetchPosts = async () => {
+            const allPosts = await getPosts();
+            const userPosts = allPosts.filter(p => p.author.id === user.id)
+                .sort((a, b) => ((b.reactions?.length || 0) + b.comments.length) - ((a.reactions?.length || 0) + a.comments.length))
+                .slice(0, 3);
+            setTopPosts(userPosts);
+        };
+        fetchPosts();
     }, [user.id]);
     
     return (
@@ -802,7 +824,7 @@ function UserDetailsDialog({ user, children }: { user: User, children: React.Rea
                                 <Card key={post.id} className="p-2">
                                     <p className="text-xs truncate">{post.content}</p>
                                     <div className="flex justify-end gap-2 text-xs text-muted-foreground mt-1">
-                                        <span>❤️ {formatNumber(post.likedBy.length)}</span>
+                                        <span>❤️ {formatNumber(post.reactions?.length || 0)}</span>
                                         <span>💬 {formatNumber(post.comments.length)}</span>
                                     </div>
                                 </Card>
@@ -1032,14 +1054,14 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
 }
 
 
-function ContentModerationCard() {
+function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
     const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: ModeratePostOutput })[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
     
     const scanPosts = async () => {
         setIsLoading(true);
         const results: (Post & { moderationResult: ModeratePostOutput })[] = [];
-        for (const post of mockPosts) {
+        for (const post of allPosts) {
             if (!post.content) continue;
             try {
                 const result = await moderatePost({ postContent: post.content });
@@ -1165,12 +1187,12 @@ function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) 
             isSponsored: true,
             isBoosted: true,
             createdAt: 'Just now',
-            likedBy: [],
+            reactions: [],
             comments: [],
             shares: 0,
         };
 
-        mockPosts.unshift(newPost);
+        // mockPosts.unshift(newPost);
         toast({ title: 'Sponsored post published successfully!' });
         
         // Reset form
