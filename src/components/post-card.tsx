@@ -371,7 +371,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                     </DropdownMenuTrigger>
                      <DropdownMenuContent>
                         {isOwnPost ? (
-                            <BoostPostDialog onBoost={onBoostPost} user={currentUser}>
+                            <BoostPostDialog post={post} onBoost={onBoostPost} user={currentUser}>
                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
                             </BoostPostDialog>
                         ) : (
@@ -426,7 +426,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                     {isOwnPost ? (
-                        <BoostPostDialog onBoost={onBoostPost} user={currentUser}>
+                        <BoostPostDialog post={post} onBoost={onBoostPost} user={currentUser}>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Boost Post</DropdownMenuItem>
                         </BoostPostDialog>
                     ) : (
@@ -530,8 +530,6 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
     
     const canGift = post.author.followers > 1000 && !isOwnPost;
     
-    const reactionCount = reactions.length;
-    
     let gridCols = 'grid-cols-4';
     if (canGift && isOwnPost) gridCols = 'grid-cols-5';
     if (canGift && !isOwnPost) gridCols = 'grid-cols-5';
@@ -552,7 +550,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                 <div className="flex items-center gap-1">
                     <ReactionsDialog post={post} reactions={reactions}>
                           <button className="flex items-center gap-1 hover:underline">
-                              {reactionCount > 0 && (
+                              {reactions.length > 0 && (
                                 <div className={cn("flex items-center -space-x-1")}>
                                     {[...new Set(reactions.map(r => r.type))].slice(0,3).map(type => (
                                         <div key={type} className={cn("p-0.5 rounded-full text-sm", isBackgroundPost ? 'bg-black/50' : 'bg-background')}>
@@ -561,7 +559,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                                     ))}
                                 </div>
                               )}
-                              <span>{formatNumber(reactionCount)}</span>
+                              <span>{formatNumber(reactions.length)}</span>
                           </button>
                     </ReactionsDialog>
                 </div>
@@ -612,7 +610,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                     </GiftingDialog>
                   )}
                   {isOwnPost && (
-                    <BoostPostDialog onBoost={onBoost} user={currentUser!}>
+                    <BoostPostDialog post={post} onBoost={onBoost} user={currentUser!}>
                         <div role="button" className="w-full">
                            <ActionButton icon={TrendingUp} />
                         </div>

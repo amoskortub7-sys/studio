@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { User, Post } from '@/lib/data';
-import { Diamond, TrendingUp, Lightbulb, UserCheck, Maximize, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
+import { Diamond, TrendingUp, Lightbulb, UserCheck, Maximize, Loader2, ArrowLeft, Sparkles, Play, Music } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { formatNumber } from '@/lib/utils';
 import Link from 'next/link';
@@ -28,10 +28,12 @@ import { Slider } from './ui/slider';
 interface BoostPostDialogProps {
   children: React.ReactNode;
   user: User;
+  post: Post;
+  contentType?: 'post' | 'music' | 'video';
   onBoost: () => void;
 }
 
-type BoostGoal = 'reach' | 'engagement' | 'followers';
+type BoostGoal = 'reach' | 'engagement' | 'followers' | 'streams' | 'sound-usage' | 'views';
 
 type AiPlan = {
   goal: BoostGoal;
@@ -42,10 +44,32 @@ type AiPlan = {
   cost: number;
 }
 
-export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProps) {
+const goalsConfig: Record<Required<BoostPostDialogProps>['contentType'], { value: BoostGoal; label: string; icon: React.ElementType }[]> = {
+    post: [
+        { value: 'reach', label: 'Reach', icon: Maximize },
+        { value: 'engagement', label: 'Engagement', icon: Lightbulb },
+        { value: 'followers', label: 'Followers', icon: UserCheck },
+    ],
+    music: [
+        { value: 'streams', label: 'Streams', icon: Play },
+        { value: 'sound-usage', label: 'Sound Usage', icon: Music },
+        { value: 'followers', label: 'Artist Followers', icon: UserCheck },
+    ],
+    video: [
+        { value: 'views', label: 'Views', icon: Play },
+        { value: 'engagement', label: 'Engagement', icon: Lightbulb },
+        { value: 'followers', label: 'Followers', icon: UserCheck },
+    ],
+};
+
+
+export function BoostPostDialog({ children, user, post, contentType = 'post', onBoost }: BoostPostDialogProps) {
   const { toast } = useToast();
   const [step, setStep] = React.useState(1);
-  const [goal, setGoal] = React.useState<BoostGoal>('reach');
+  
+  const availableGoals = goalsConfig[contentType];
+  const [goal, setGoal] = React.useState<BoostGoal>(availableGoals[0].value);
+  
   const [budget, setBudget] = React.useState<number>(10);
   const [duration, setDuration] = React.useState<number>(7);
   const [isGenerating, setIsGenerating] = React.useState(false);
@@ -54,8 +78,8 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
   const [localUser, setLocalUser] = React.useState(user);
 
   const estimatedReach = React.useMemo(() => {
-    const baseReach = 8000;
-    const maxReach = 140000;
+    const baseReach = contentType === 'music' ? 5000 : 8000;
+    const maxReach = contentType === 'music' ? 100000 : 140000;
     
     // Budget influence (5-50)
     const budgetFactor = (budget - 5) / (50 - 5); // Normalized 0-1
@@ -69,7 +93,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
     const reach = baseReach + totalFactor * (maxReach - baseReach);
     
     return Math.round(reach / 100) * 100; // Round to nearest 100
-  }, [budget, duration]);
+  }, [budget, duration, contentType]);
 
 
   const handleGeneratePlan = () => {
@@ -89,8 +113,20 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                 predictedOutcome = `~${formatNumber(budget * 20)} new engagements`;
                 break;
             case 'followers':
-                targetAudience = "People who follow creators with similar content to yours.";
+                 targetAudience = "People who follow creators with similar content to yours.";
                 predictedOutcome = `~${formatNumber(budget * 2)} new followers`;
+                break;
+             case 'streams':
+                targetAudience = "Listeners of similar genres and artists.";
+                predictedOutcome = `~${formatNumber(budget * 100)} new streams`;
+                break;
+            case 'sound-usage':
+                targetAudience = "Creators who use trending and similar sounds.";
+                predictedOutcome = `~${formatNumber(budget * 5)} new videos using your sound`;
+                break;
+            case 'views':
+                targetAudience = "A broad audience interested in your video's topics.";
+                predictedOutcome = `Up to ${formatNumber(estimatedReach)} video views`;
                 break;
             case 'reach':
             default:
@@ -154,12 +190,12 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                     <ArrowLeft className="h-4 w-4" /> Back
                 </button>
              )}
-             {step === 1 ? 'Boost Post' : 'AI-Generated Boost Plan'}
+             {step === 1 ? 'Boost ' + contentType.charAt(0).toUpperCase() + contentType.slice(1) : 'AI-Generated Boost Plan'}
           </DialogTitle>
           <DialogDescription>
              {step === 1 
-                ? "Let our AI create the optimal boost strategy for your post."
-                : "Our AI has analyzed your post and audience to create this plan. Review and launch your boost."
+                ? "Let our AI create the optimal boost strategy for your content."
+                : "Our AI has analyzed your content and audience to create this plan. Review and launch your boost."
              }
           </DialogDescription>
         </DialogHeader>
@@ -169,9 +205,9 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                 <div>
                     <Label className="font-semibold">1. Choose your goal</Label>
                     <div className="mt-2 grid grid-cols-3 gap-2">
-                        <GoalButton icon={Maximize} label="Reach" value="reach" selected={goal} onSelect={setGoal}/>
-                        <GoalButton icon={Lightbulb} label="Engagement" value="engagement" selected={goal} onSelect={setGoal}/>
-                        <GoalButton icon={UserCheck} label="Followers" value="followers" selected={goal} onSelect={setGoal}/>
+                       {availableGoals.map(g => (
+                         <GoalButton key={g.value} icon={g.icon} label={g.label} value={g.value} selected={goal} onSelect={setGoal}/>
+                       ))}
                     </div>
                 </div>
                  <div>
@@ -190,7 +226,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                     <Slider id="duration" value={[duration]} onValueChange={(val) => setDuration(val[0])} min={4} max={20} step={1} className="mt-2" />
                 </div>
                 <div className="text-center bg-secondary p-3 rounded-lg">
-                    <p className="text-sm text-muted-foreground">Estimated Reach</p>
+                    <p className="text-sm text-muted-foreground">Estimated Reach / Views</p>
                     <p className="text-3xl font-bold">{formatNumber(estimatedReach)}</p>
                 </div>
                 <Button onClick={handleGeneratePlan} className="w-full" disabled={isGenerating}>
@@ -205,7 +241,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                 <Card className="bg-secondary">
                     <CardContent className="p-4 grid grid-cols-2 gap-4 text-center">
                         <div>
-                            <p className="text-sm text-muted-foreground">Est. Reach</p>
+                            <p className="text-sm text-muted-foreground">Est. Reach/Views</p>
                             <p className="text-2xl font-bold flex items-center justify-center gap-1"><TrendingUp className="h-5 w-5"/>{aiPlan.estimatedReach}</p>
                         </div>
                          <div>
@@ -215,7 +251,7 @@ export function BoostPostDialog({ children, user, onBoost }: BoostPostDialogProp
                     </CardContent>
                 </Card>
                 <div className="text-sm space-y-2">
-                    <p><strong>Goal:</strong> <span className="capitalize">{aiPlan.goal}</span></p>
+                    <p><strong>Goal:</strong> <span className="capitalize">{aiPlan.goal.replace('-', ' ')}</span></p>
                     <p><strong>Target Audience:</strong> {aiPlan.targetAudience}</p>
                     <p><strong>Duration:</strong> {aiPlan.duration} days</p>
                 </div>

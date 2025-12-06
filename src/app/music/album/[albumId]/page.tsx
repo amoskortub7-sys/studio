@@ -1,10 +1,11 @@
+
 'use client';
 
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { mockAlbums, mockUsers, allMockSongs } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift, Download, Heart } from 'lucide-react';
+import { mockAlbums, mockUsers, allMockSongs, type Post } from '@/lib/data';
+import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -12,16 +13,31 @@ import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
 import { isTippingEligible } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { BoostPostDialog } from '@/components/boost-post-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
   const { albumId } = React.use(params);
+  const { toast } = useToast();
   const currentUser = mockUsers[0];
   const album = mockAlbums.find((a) => a.id === albumId);
 
   if (!album) {
     notFound();
   }
+  
+  // Create a mock post object for the boost dialog
+  const mockPostForBoosting: Post = {
+    id: `album-boost-${album.id}`,
+    author: album.artist,
+    content: `Check out my new album: ${album.title}!`,
+    images: [album.cover],
+    createdAt: 'Just now',
+    comments: [],
+    reactions: [],
+    shares: 0,
+  };
 
   const handlePlayAlbum = () => {
     if (album.songs.length > 0) {
@@ -89,6 +105,14 @@ export default function AlbumPage({ params }: { params: Promise<{ albumId: strin
                         Support
                     </Button>
                 </SupportDialog>
+            )}
+            {isOwnAlbum && (
+                <BoostPostDialog post={mockPostForBoosting} user={currentUser} contentType="music" onBoost={() => toast({title: "Your album is now being boosted!"})}>
+                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
+                        <TrendingUp className="h-6 w-6"/>
+                        Boost Album
+                    </Button>
+                </BoostPostDialog>
             )}
         </div>
 

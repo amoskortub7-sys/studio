@@ -19,6 +19,7 @@ import {
     Gift,
     Download,
     Loader2,
+    TrendingUp,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -28,7 +29,6 @@ import { UserAvatar } from './user-avatar';
 import { Button } from './ui/button';
 import { CommentsSheet } from './comments-sheet';
 import { ShareDialog } from './share-dialog';
-import { LikesDialog } from './likes-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ import { useToast } from '@/hooks/use-toast';
 import { mockUsers } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
+import { BoostPostDialog } from './boost-post-dialog';
 
 
 const CONTENT_LENGTH_THRESHOLD = 100;
@@ -55,6 +56,7 @@ export function VideoPost({ post }: { post: Post }) {
 
   const { toast } = useToast();
   const currentUser = mockUsers[0];
+  const isOwnPost = post.author.id === currentUser.id;
   
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
@@ -274,6 +276,14 @@ export function VideoPost({ post }: { post: Post }) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
+                    {isOwnPost && (
+                        <BoostPostDialog post={post} user={currentUser} contentType="video" onBoost={() => toast({title: "Your video is now being boosted!"})}>
+                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                <TrendingUp className="mr-2 h-4 w-4" />
+                                Boost Video
+                           </DropdownMenuItem>
+                        </BoostPostDialog>
+                    )}
                     <DropdownMenuItem onSelect={() => toast({ title: "Video reported" })}>
                       <Flag className="mr-2 h-4 w-4" />
                       Report
