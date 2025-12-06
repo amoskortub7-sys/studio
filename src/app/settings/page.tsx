@@ -148,6 +148,15 @@ export default function SettingsPage() {
                 <LoginActivityDialog>
                     <SettingsLink>Login Activity</SettingsLink>
                 </LoginActivityDialog>
+                <DataManagementDialog
+                    title="Delete Your Account"
+                    description="This will permanently delete your account, posts, and all associated data. This action is irreversible. Are you sure you want to continue?"
+                    actionText="Yes, Delete My Account"
+                    onConfirm={() => handleAction('Account Deleted', 'Your account has been scheduled for deletion.')}
+                    isDestructive
+                 >
+                    <SettingsLink>Delete Account</SettingsLink>
+                </DataManagementDialog>
             </SettingsAccordionItem>
             
             <SettingsAccordionItem value="notifications" title="Notifications" icon={Bell}>

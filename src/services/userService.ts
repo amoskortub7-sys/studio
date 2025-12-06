@@ -1,9 +1,10 @@
 
+
 'use server';
 
 import { db } from '@/lib/firebase';
 import type { User } from '@/lib/data';
-import { collection, getDocs, doc, getDoc, updateDoc, query, where } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, query, where, deleteDoc } from 'firebase/firestore';
 
 // Helper to convert Firestore doc to our User type
 const userFromDoc = (doc: any): User => {
@@ -72,4 +73,16 @@ export async function updateUser(userId: string, data: Partial<User>): Promise<v
     console.error("Error updating user: ", error);
     throw new Error('Failed to update user data.');
   }
+}
+
+export async function deleteUserAccount(userId: string): Promise<void> {
+    try {
+        const userRef = doc(db, 'users', userId);
+        await deleteDoc(userRef);
+        // In a real app, you would also need to delete the user from Firebase Auth
+        // and handle cleanup of their content (e.g., posts, comments) using a Cloud Function.
+    } catch (error) {
+        console.error("Error deleting user account: ", error);
+        throw new Error('Failed to delete user account.');
+    }
 }

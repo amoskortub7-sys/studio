@@ -13,12 +13,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { Loader2 } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 import { getImage } from '@/lib/data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
+import { getUser } from '@/services/userService';
+import { cn } from '@/lib/utils';
+import { useTranslations } from 'next-intl';
 
 declare global {
     interface Window {
@@ -37,6 +40,10 @@ export default function SignupPage() {
   const [name, setName] = React.useState('');
   const [username, setUsername] = React.useState('');
   const [gender, setGender] = React.useState('');
+  
+  const [isCheckingUsername, setIsCheckingUsername] = React.useState(false);
+  const [isUsernameAvailable, setIsUsernameAvailable] = React.useState<boolean | null>(null);
+  const debounceTimeout = React.useRef<NodeJS.Timeout | null>(null);
 
   // Email form state
   const [email, setEmail] = React.useState('');
@@ -53,6 +60,23 @@ export default function SignupPage() {
     return '';
   }
 
+  React.useEffect(() => {
+    if (debounceTimeout.current) {
+      clearTimeout(debounceTimeout.current);
+    }
+    if (username.length > 2) {
+      setIsCheckingUsername(true);
+      debounceTimeout.current = setTimeout(async () => {
+        const userExists = await getUser(username, 'username');
+        setIsUsernameAvailable(!userExists);
+        setIsCheckingUsername(false);
+      }, 500);
+    } else {
+      setIsUsernameAvailable(null);
+      setIsCheckingUsername(false);
+    }
+  }, [username]);
+
   const setupRecaptcha = () => {
     if (!window.recaptchaVerifier) {
       window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
@@ -67,8 +91,8 @@ export default function SignupPage() {
 
   const handlePhoneSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-     if (!gender || !name || !username) {
-      toast({ variant: 'destructive', title: 'Please fill out all fields.' });
+     if (!gender || !name || !username || isUsernameAvailable === false) {
+      toast({ variant: 'destructive', title: 'Please fill out all fields correctly.' });
       return;
     }
     setIsLoading(true);
@@ -144,8 +168,8 @@ export default function SignupPage() {
       });
       return;
     }
-    if (!gender) {
-      toast({ variant: 'destructive', title: 'Please select a gender.' });
+    if (!gender || isUsernameAvailable === false) {
+      toast({ variant: 'destructive', title: 'Please fill out all fields correctly.' });
       return;
     }
     setIsLoading(true);
@@ -234,6 +258,20 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
+  
+  const UsernameStatus = () => {
+    if (isCheckingUsername) {
+      return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+    }
+    if (isUsernameAvailable === true) {
+      return <CheckCircle className="h-4 w-4 text-green-500" />;
+    }
+    if (isUsernameAvailable === false) {
+      return <XCircle className="h-4 w-4 text-destructive" />;
+    }
+    return null;
+  };
+
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary">
@@ -267,7 +305,12 @@ export default function SignupPage() {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="username">Username</Label>
-                                <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                <div className="relative">
+                                    <Input id="username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                        <UsernameStatus />
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div className="space-y-2">
@@ -304,7 +347,7 @@ export default function SignupPage() {
                                 </div>
                             </RadioGroup>
                         </div>
-                        <Button type="submit" className="w-full" disabled={isLoading}>
+                        <Button type="submit" className="w-full" disabled={isLoading || isUsernameAvailable === false}>
                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Create account
                         </Button>
@@ -321,7 +364,12 @@ export default function SignupPage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="phone-username">Username</Label>
-                                        <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                        <div className="relative">
+                                            <Input id="phone-username" placeholder="max_robinson" required value={username} onChange={(e) => setUsername(e.target.value)} />
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                                <UsernameStatus />
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="space-y-2">
@@ -366,7 +414,7 @@ export default function SignupPage() {
                                 <p className="text-xs text-muted-foreground">A 6-digit code was sent to {phoneNumber}</p>
                             </div>
                          )}
-                        <Button type="submit" className="w-full" disabled={isLoading}>
+                        <Button type="submit" className="w-full" disabled={isLoading || (step === 'enterPhone' && isUsernameAvailable === false)}>
                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {step === 'enterPhone' ? 'Send Code' : 'Verify & Sign Up'}
                         </Button>
