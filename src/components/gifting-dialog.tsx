@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { AppContext } from './app-shell';
-import { addTransaction } from '@/services/monetizationService';
+import { processTransaction } from '@/ai/flows/process-transaction';
 
 interface GiftingDialogProps {
   creator: User;
@@ -44,52 +44,43 @@ export function GiftingDialog({ creator, children }: GiftingDialogProps) {
   const handleConfirmSend = async () => {
     if (!selectedGift || !currentUser) return;
 
-    const hasEnoughCurrency = selectedGift.currency === 'gold' 
-      ? currentUser.gold >= selectedGift.price
-      : currentUser.diamonds >= selectedGift.price;
-      
-    if (hasEnoughCurrency) {
-      try {
-        await addTransaction({
-          userId: currentUser.id,
-          type: 'gift',
-          fromUserId: currentUser.id,
-          toUserId: creator.id,
-          cost: selectedGift.price,
-          currency: selectedGift.currency,
-          status: 'Completed',
-        });
-        
-        // This client-side update is for immediate UI feedback.
-        // The actual balance change would be handled by a backend function listening to the transactions.
-        const updatedUser = { ...currentUser };
-        if (selectedGift.currency === 'gold') {
-            updatedUser.gold -= selectedGift.price;
-        } else {
-            updatedUser.diamonds -= selectedGift.price;
-        }
-        setCurrentUser(updatedUser);
-        
-        toast({
-          title: 'Gift Sent!',
-          description: `Your transaction is being processed.`,
-        });
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Transaction Failed', description: 'Could not complete the gift transaction.' });
-      }
+    setShowConfirm(false);
+    setIsOpen(false);
+    
+    toast({
+        title: 'Sending Gift...',
+        description: `Processing your ${selectedGift.name} gift.`,
+    });
 
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Insufficient Balance',
-        description: `You don't have enough ${selectedGift.currency} to send this gift.`,
-        action: <Link href="/buy-currency"><Button variant="secondary">Buy Currency</Button></Link>
-      });
+    try {
+        const result = await processTransaction({
+            fromUserId: currentUser.id,
+            toUserId: creator.id,
+            amount: selectedGift.price,
+            currency: selectedGift.currency,
+            type: 'gift',
+        });
+
+        if (result.success) {
+            setCurrentUser({ ...currentUser, [selectedGift.currency]: result.newBalance! });
+            toast({
+              title: 'Gift Sent!',
+              description: `You sent a ${selectedGift.name} to ${creator.name}.`,
+            });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Transaction Failed',
+                description: result.message || 'Please check your balance and try again.',
+                action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Currency</Button></Link> : undefined,
+            });
+        }
+
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
     }
 
-    setShowConfirm(false);
     setSelectedGift(null);
-    setIsOpen(false);
   };
   
   const GiftingContent = () => (

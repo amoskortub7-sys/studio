@@ -13,16 +13,15 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Input } from './ui/input';
-import { addTransaction } from '@/services/monetizationService';
+import { processTransaction } from '@/ai/flows/process-transaction';
 import { AppContext } from './app-shell';
 
 interface SupportDialogProps {
-  currentUser: User;
   creator: User;
   children: React.ReactNode;
 }
 
-export function SupportDialog({ creator, children }: Omit<SupportDialogProps, 'currentUser'>) {
+export function SupportDialog({ creator, children }: SupportDialogProps) {
   const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = React.useState(false);
   const [amount, setAmount] = React.useState('');
@@ -52,42 +51,42 @@ export function SupportDialog({ creator, children }: Omit<SupportDialogProps, 'c
     const tipAmount = parseInt(amount, 10);
     if (isNaN(tipAmount) || tipAmount <= 0) return;
 
-    if (currentUser.gold >= tipAmount) {
-      try {
-         await addTransaction({
-          userId: currentUser.id,
-          type: 'tip',
-          fromUserId: currentUser.id,
-          toUserId: creator.id,
-          cost: tipAmount,
-          currency: 'gold',
-          status: 'Completed',
+    setShowConfirm(false);
+    setIsOpen(false);
+    
+    toast({
+        title: 'Sending Tip...',
+        description: `Processing your tip of ${tipAmount} 🪙.`,
+    });
+
+    try {
+        const result = await processTransaction({
+            fromUserId: currentUser.id,
+            toUserId: creator.id,
+            amount: tipAmount,
+            currency: 'gold', // Tipping is always in Gold
+            type: 'tip',
         });
         
-        // Client-side update for immediate feedback
-        setCurrentUser({ ...currentUser, gold: currentUser.gold - tipAmount });
-
-        toast({
-          title: 'Support Sent!',
-          description: `Your transaction for ${tipAmount} 🪙 to ${creator.name} is being processed.`,
-        });
-
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Transaction Failed', description: 'Could not complete the tip transaction.' });
-      }
-
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Insufficient Gold',
-        description: `You don't have enough Gold to send this tip.`,
-        action: <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link>
-      });
+        if (result.success) {
+            setCurrentUser({ ...currentUser, gold: result.newBalance! });
+            toast({
+                title: 'Support Sent!',
+                description: `You sent a tip of ${tipAmount} 🪙 to ${creator.name}.`,
+            });
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Transaction Failed',
+                description: result.message || 'Please check your balance and try again.',
+                action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link> : undefined,
+            });
+        }
+    } catch (error) {
+         toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
     }
 
-    setShowConfirm(false);
     setAmount('');
-    setIsOpen(false);
   };
   
   const SupportContent = () => {

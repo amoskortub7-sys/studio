@@ -42,7 +42,7 @@ import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
 import { storage } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { addTransaction } from '@/services/monetizationService';
+import { processTransaction } from '@/ai/flows/process-transaction';
 
 
 export default function ProfilePage() {
@@ -153,39 +153,38 @@ export default function ProfilePage() {
         toast({ title: `Subscription to ${user.name} cancelled.` });
     } else {
         // Subscribe logic
-        if (currentUser.diamonds >= 10) {
-            try {
-                await addTransaction({
-                    userId: currentUser.id,
-                    type: 'subscription',
-                    fromUserId: currentUser.id,
-                    toUserId: user.id,
-                    cost: 10,
-                    currency: 'diamond',
-                    status: 'Completed',
-                });
-                
-                // Client-side update for immediate feedback
+        toast({ title: 'Processing Subscription...', description: 'Please wait.'});
+
+        try {
+            const result = await processTransaction({
+                fromUserId: currentUser.id,
+                toUserId: user.id,
+                amount: 10,
+                currency: 'diamond',
+                type: 'subscription',
+            });
+            
+            if (result.success) {
                 const newSubs = [...(currentUser.subscriptions || []), user.id];
                 setCurrentUser({
                     ...currentUser!, 
-                    diamonds: currentUser!.diamonds - 10,
+                    diamonds: result.newBalance!,
                     subscriptions: newSubs,
                 });
                 await updateUser(currentUser.id, { subscriptions: newSubs });
                 
                 setIsSubscribed(true);
-                toast({ title: `Subscribed to ${user.name}! Your transaction is being processed.` });
-            } catch (error) {
-                toast({ variant: 'destructive', title: 'Subscription Failed', description: 'Could not complete the transaction.' });
+                toast({ title: `Subscribed to ${user.name}! 10 💎 has been deducted.` });
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Subscription Failed',
+                    description: result.message || 'Please check your balance.',
+                    action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Diamonds</Button></Link> : undefined
+                });
             }
-        } else {
-            toast({ 
-                variant: 'destructive',
-                title: 'Insufficient Diamonds',
-                description: 'You need at least 10 💎 to subscribe.',
-                action: <Link href="/buy-currency"><Button variant="secondary">Buy</Button></Link>
-            });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Subscription Error', description: 'Could not complete the transaction.' });
         }
     }
   };
