@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -744,7 +745,7 @@ function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { childr
                     </div>
                 ) : (
                     analysisResult && (
-                        <Alert variant={analysisResult.isPaymentScreenshot && analysisResult.transactionCode === transactionCode ? 'default' : 'destructive'} className="bg-secondary">
+                        <Alert variant={analysisResult.isPaymentScreenshot && analysisResult.transactionCode === transactionCode ? 'success' : 'destructive'} className="bg-secondary">
                              <Sparkles className="h-4 w-4" />
                             <CardTitle className="text-base">AI Analysis</CardTitle>
                             <div className="text-sm mt-2 space-y-1">
@@ -1565,3 +1566,6 @@ function EditPackageDialog({ children, pkg, onSave }: { children: React.ReactNod
         </Dialog>
     )
 }
+
+
+  
