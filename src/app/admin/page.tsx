@@ -54,8 +54,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockTransactions, getImage, mockBadges, type SupportTicket, mockSupportTickets, Post } from '@/lib/data';
-import type { User, Transaction, Badge as BadgeType, LinkPreview } from '@/lib/data';
+import { type SupportTicket, Post } from '@/lib/data';
+import type { User, Transaction, Badge as BadgeType, LinkPreview, PurchaseRequest, PayoutRequest, MobileMoneyAccount, CurrencyPackage } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { format, subDays, differenceInDays } from 'date-fns';
 import { UserAvatar } from '@/components/user-avatar';
@@ -84,55 +84,14 @@ import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { paymentDetails as initialPaymentDetails, type PaymentDetails } from '@/lib/payment-details';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { conversionRates as initialConversionRates, goldPackages as initialGoldPackages, diamondPackages as initialDiamondPackages, type CurrencyPackage } from '@/lib/monetization-config';
-import { getUsers } from '@/services/userService';
+import { getUsers, updateUser } from '@/services/userService';
 import { getPosts } from '@/services/postService';
+import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
+import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
 import { AppContext } from '@/components/app-shell';
-
-
-type MockPurchaseRequest = {
-  id: string;
-  user: User;
-  transaction: Transaction;
-  screenshot: string;
-  status: 'pending' | 'approved' | 'rejected';
-};
-
-type MockPayoutRequest = {
-    id: string;
-    user: User;
-    amount: number;
-    currency: 'USD' | 'LD';
-    platformCurrency: 'gold' | 'diamond';
-    provider: 'orange' | 'mtn';
-    accountName: string;
-    accountNumber: string;
-    timestamp: Date;
-    status: 'pending' | 'completed' | 'rejected';
-}
-
-const mockPurchaseRequests: MockPurchaseRequest[] = [
-  // This remains mock as we don't have a user with ID user-2 yet from Firestore in this context
-  // { id: 'pur-1', user: initialMockUsers[1], transaction: mockTransactions[3], screenshot: getImage('story3-1').imageUrl, status: 'pending' },
-  // { id: 'pur-2', user: initialMockUsers[2], transaction: { ...mockTransactions[3], id: 'txn-5', transactionCode: 'VIM-XYZ1' }, screenshot: getImage('post3').imageUrl, status: 'pending' },
-];
-
-const mockPayoutRequests: MockPayoutRequest[] = [
-    // This remains mock as we don't have a user with ID user-1/user-3 from Firestore in this context
-    // { id: 'pay-1', user: initialMockUsers[0], amount: 50, currency: 'USD', platformCurrency: 'diamond', provider: 'orange', accountName: 'Alex Doe', accountNumber: '0770123456', timestamp: subDays(new Date(), 1), status: 'pending' },
-    // { id: 'pay-2', user: initialMockUsers[2], amount: 19000, currency: 'LD', platformCurrency: 'gold', provider: 'mtn', accountName: 'Chris Lee', accountNumber: '0880123456', timestamp: subDays(new Date(), 2), status: 'pending' },
-];
-
-const initialTransactionHistory: Transaction[] = [
-    ...mockTransactions,
-    { id: 'txn-6', date: subDays(new Date(), 3), package: 'Payout', currency: 'diamond', amount: 50, price: '$25.00 USD', transactionCode: 'payout-alex-doe', status: 'Completed' },
-    { id: 'txn-7', date: subDays(new Date(), 6), package: 'V.VIP', currency: 'diamond', amount: 100, price: '$60.00 USD', transactionCode: 'VIM-H2J5', status: 'Completed' },
-    { id: 'txn-8', date: subDays(new Date(), 8), package: 'Subscription', currency: 'diamond', amount: 8, price: '$4.00 USD', transactionCode: 'SUB-4K8G', status: 'Completed' },
-];
 
 
 export default function AdminDashboardPage() {
@@ -141,12 +100,40 @@ export default function AdminDashboardPage() {
     const [allPosts, setAllPosts] = React.useState<Post[]>([]);
     const [isLoading, setIsLoading] = React.useState(true);
     
+    // Monetization States
+    const [conversionRates, setConversionRates] = React.useState({ diamond: { USD: 0, LD: 0 }, gold: { USD: 0, LD: 0 }});
+    const [goldPackages, setGoldPackages] = React.useState<CurrencyPackage[]>([]);
+    const [diamondPackages, setDiamondPackages] = React.useState<CurrencyPackage[]>([]);
+    const [paymentDetails, setPaymentDetails] = React.useState<{ orange: MobileMoneyAccount, mtn: MobileMoneyAccount }>({ orange: { name: '', number: '' }, mtn: { name: '', number: '' }});
+    const [purchaseRequests, setPurchaseRequests] = React.useState<PurchaseRequest[]>([]);
+    const [payoutRequests, setPayoutRequests] = React.useState<PayoutRequest[]>([]);
+    const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+    const [supportTickets, setSupportTickets] = React.useState<SupportTicket[]>([]);
+
+
     React.useEffect(() => {
         const fetchData = async () => {
             setIsLoading(true);
-            const [users, posts] = await Promise.all([getUsers(), getPosts()]);
+            const [users, posts, config, payments, purchases, payouts, txs, tickets] = await Promise.all([
+                getUsers(), 
+                getPosts(),
+                getMonetizationConfig(),
+                getPaymentDetails(),
+                getPurchaseRequests('all'),
+                getPayoutRequests('all'),
+                getTransactions(),
+                getSupportTickets('all'),
+            ]);
             setAllUsers(users);
             setAllPosts(posts);
+            setConversionRates(config.conversionRates);
+            setGoldPackages(config.goldPackages);
+            setDiamondPackages(config.diamondPackages);
+            setPaymentDetails(payments);
+            setPurchaseRequests(purchases);
+            setPayoutRequests(payouts);
+            setTransactions(txs);
+            setSupportTickets(tickets);
             setIsLoading(false);
         }
         fetchData();
@@ -171,13 +158,11 @@ export default function AdminDashboardPage() {
     const days = dateRange?.from && dateRange?.to 
             ? Math.max(differenceInDays(dateRange.to, dateRange.from) + 1, 1)
             : 30;
-
-    const [conversionRates, setConversionRates] = React.useState(initialConversionRates);
     
     const kpiData = React.useMemo(() => {
         const factor = days / 30;
-        const totalRevenue = 50000;
-        const newSubscriptions = 120;
+        const totalRevenue = transactions.filter(t => t.price).reduce((sum, tx) => sum + parseFloat(tx.price.replace('$', '').replace(' USD', '').replace(' LD', '')), 0);
+        const newSubscriptions = allUsers.filter(u => u.subscriptions && u.subscriptions.length > 0).length;
         
         return {
             dailyActiveUsers: { value: Math.round(allUsers.filter(u => u.isOnline).length * factor), change: (Math.random() - 0.3) * 10 * (30/days) },
@@ -186,7 +171,7 @@ export default function AdminDashboardPage() {
             totalRevenue: { value: Math.round(totalRevenue * factor), change: (Math.random() - 0.4) * 20 * (30/days) },
             newSubscriptions: { value: Math.round(newSubscriptions * factor), change: (Math.random() - 0.4) * 18 * (30/days) },
         }
-    }, [days, allUsers, allPosts]);
+    }, [days, allUsers, allPosts, transactions]);
     
     const userGrowthData = React.useMemo(() => {
         return Array.from({ length: days }, (_, i) => ({
@@ -200,8 +185,8 @@ export default function AdminDashboardPage() {
     const platformLiability = React.useMemo(() => {
         const totalGold = allUsers.reduce((sum, user) => sum + (user.creatorBalance?.gold || 0), 0);
         const totalDiamonds = allUsers.reduce((sum, user) => sum + (user.creatorBalance?.diamonds || 0), 0);
-        const goldValue = totalGold * conversionRates.gold.USD;
-        const diamondValue = totalDiamonds * conversionRates.diamond.USD;
+        const goldValue = totalGold * (conversionRates?.gold?.USD || 0);
+        const diamondValue = totalDiamonds * (conversionRates?.diamond?.USD || 0);
         return goldValue + diamondValue;
     }, [allUsers, conversionRates]);
     
@@ -261,16 +246,23 @@ export default function AdminDashboardPage() {
                         </div>
                     )}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <PendingPurchasesCard />
-                      <PendingPayoutsCard />
+                      <PendingPurchasesCard requests={purchaseRequests} setRequests={setPurchaseRequests} />
+                      <PendingPayoutsCard requests={payoutRequests} setRequests={setPayoutRequests} />
                     </div>
                      {(!adminRole) && (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                          <TransactionHistoryCard dateRange={dateRange}/>
-                          <PaymentDetailsCard />
+                          <TransactionHistoryCard transactions={transactions} dateRange={dateRange}/>
+                          <PaymentDetailsCard paymentDetails={paymentDetails} setPaymentDetails={setPaymentDetails} />
                         </div>
                      )}
-                     {isAdminSuper && <MonetizationSettingsCard conversionRates={conversionRates} setConversionRates={setConversionRates}/>}
+                     {isAdminSuper && <MonetizationSettingsCard 
+                        conversionRates={conversionRates} 
+                        setConversionRates={setConversionRates} 
+                        goldPackages={goldPackages}
+                        setGoldPackages={setGoldPackages}
+                        diamondPackages={diamondPackages}
+                        setDiamondPackages={setDiamondPackages}
+                      />}
                 </TabsContent>
             )}
 
@@ -311,7 +303,7 @@ export default function AdminDashboardPage() {
             
              {(!adminRole || adminRole === undefined) && (
                 <TabsContent value="support" className="mt-6 space-y-6">
-                    <SupportTicketsCard />
+                    <SupportTicketsCard tickets={supportTickets} setTickets={setSupportTickets} />
                 </TabsContent>
              )}
         </Tabs>
@@ -344,7 +336,7 @@ function KpiCard({ title, value, change, icon: Icon, periodLabel, description }:
     )
 }
 
-function KpiGrid({ data, periodLabel, platformLiability }: { data: ReturnType<typeof useMemo>, periodLabel: string, platformLiability: number }) {
+function KpiGrid({ data, periodLabel, platformLiability }: { data: any, periodLabel: string, platformLiability: number }) {
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <KpiCard title="Active Users" value={formatNumber(data.dailyActiveUsers.value)} change={data.dailyActiveUsers.change} icon={Users} periodLabel={periodLabel} />
@@ -383,18 +375,22 @@ function UserGrowthChart({ data }: { data: {date: string, users: number}[]}) {
     )
 }
 
-function PendingPurchasesCard() {
-    const [requests, setRequests] = React.useState(mockPurchaseRequests);
+function PendingPurchasesCard({ requests, setRequests }: { requests: PurchaseRequest[], setRequests: React.Dispatch<React.SetStateAction<PurchaseRequest[]>> }) {
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
 
-    const handleAction = (requestId: string, action: 'approved' | 'rejected') => {
-        setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: action } : r));
-        const request = requests.find(r => r.id === requestId);
-        toast({
-            title: `Purchase ${action === 'approved' ? 'Approved' : 'Rejected'}`,
-            description: `Request from @${request?.user.username} has been processed.`,
-        });
+    const handleAction = async (requestId: string, action: 'approved' | 'rejected') => {
+        try {
+            await updatePurchaseRequestStatus(requestId, action);
+            setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: action } : r));
+            const request = requests.find(r => r.id === requestId);
+            toast({
+                title: `Purchase ${action === 'approved' ? 'Approved' : 'Rejected'}`,
+                description: `Request from @${request?.user.username} has been processed.`,
+            });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not process the request.' });
+        }
     }
 
     const filteredRequests = requests.filter(req => 
@@ -468,18 +464,22 @@ function PendingPurchasesCard() {
     );
 }
 
-function PendingPayoutsCard() {
-    const [requests, setRequests] = React.useState(mockPayoutRequests);
+function PendingPayoutsCard({ requests, setRequests }: { requests: PayoutRequest[], setRequests: React.Dispatch<React.SetStateAction<PayoutRequest[]>> }) {
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
 
-    const handleAction = (requestId: string, action: 'completed' | 'rejected') => {
-        setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: action } : r));
-        const request = requests.find(r => r.id === requestId);
-        toast({
-            title: `Payout ${action === 'completed' ? 'Approved' : 'Rejected'}`,
-            description: `Payout for @${request?.user.username} has been processed.`,
-        });
+    const handleAction = async (requestId: string, action: 'completed' | 'rejected') => {
+        try {
+            await updatePayoutRequestStatus(requestId, action);
+            setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status: action } : r));
+            const request = requests.find(r => r.id === requestId);
+            toast({
+                title: `Payout ${action === 'completed' ? 'Approved' : 'Rejected'}`,
+                description: `Payout for @${request?.user.username} has been processed.`,
+            });
+        } catch (error) {
+             toast({ variant: 'destructive', title: 'Error', description: 'Could not process the request.' });
+        }
     }
 
     const filteredRequests = requests.filter(req => 
@@ -554,16 +554,17 @@ function PendingPayoutsCard() {
     );
 }
 
-function TransactionHistoryCard({ dateRange }: { dateRange?: DateRange }) {
+function TransactionHistoryCard({ transactions, dateRange }: { transactions: Transaction[], dateRange?: DateRange }) {
     const [searchTerm, setSearchTerm] = React.useState('');
 
     const history = React.useMemo(() => {
-        return initialTransactionHistory.filter(tx => {
-            const isInDateRange = !dateRange?.from || !dateRange?.to || (new Date(tx.date) >= dateRange.from && new Date(tx.date) <= dateRange.to);
+        return transactions.filter(tx => {
+            const txDate = new Date(tx.date);
+            const isInDateRange = !dateRange?.from || !dateRange?.to || (txDate >= dateRange.from && txDate <= dateRange.to);
             const matchesSearch = !searchTerm || tx.transactionCode.toLowerCase().includes(searchTerm.toLowerCase());
             return isInDateRange && matchesSearch;
         })
-    }, [dateRange, searchTerm]);
+    }, [dateRange, searchTerm, transactions]);
 
   const getStatusBadge = (status: Transaction['status']) => {
         switch (status) {
@@ -785,7 +786,7 @@ function UserDetailsDialog({ user }: { user: User }) {
     
     return (
         <Dialog>
-            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogTrigger asChild><div/></DialogTrigger> {/* This is a placeholder; trigger is in parent */}
             <DialogContent className="max-w-2xl">
                  <DialogHeader>
                     <DialogTitle>User Details</DialogTitle>
@@ -808,14 +809,14 @@ function UserDetailsDialog({ user }: { user: User }) {
                         </div>
                          <Separator className="my-4"/>
                          <h4 className="font-semibold mb-2">Badges</h4>
-                         <div className="flex flex-wrap gap-2">
+                         {/*<div className="flex flex-wrap gap-2">
                             {mockBadges.filter(b => b.progress === 100).slice(0, 5).map(badge => (
                                 <Badge key={badge.id} variant="secondary" className="gap-1">
                                     <badge.icon className="h-3 w-3 text-amber-500" />
                                     {badge.title}
                                 </Badge>
                             ))}
-                         </div>
+                         </div>*/}
                     </div>
                     <div>
                          <h4 className="font-semibold mb-2">Top Posts</h4>
@@ -880,17 +881,17 @@ function DateRangePicker({ className, date, onDateChange }: { className?: string
   )
 }
 
-function PaymentDetailsCard() {
+function PaymentDetailsCard({ paymentDetails, setPaymentDetails }: { paymentDetails: { orange: MobileMoneyAccount, mtn: MobileMoneyAccount }, setPaymentDetails: React.Dispatch<React.SetStateAction<{ orange: MobileMoneyAccount, mtn: MobileMoneyAccount }>> }) {
   const { toast } = useToast();
-  const [details, setDetails] = React.useState<PaymentDetails>(initialPaymentDetails);
   
-  const handleSave = (updatedDetails: PaymentDetails) => {
-    // In a real app, this would be a server call.
-    // Here we're just updating the mock data source.
-    initialPaymentDetails.orange = updatedDetails.orange;
-    initialPaymentDetails.mtn = updatedDetails.mtn;
-    setDetails(updatedDetails);
-    toast({ title: "Payment details updated successfully!"});
+  const handleSave = async (updatedDetails: { orange: MobileMoneyAccount, mtn: MobileMoneyAccount }) => {
+    try {
+        await updatePaymentDetails(updatedDetails);
+        setPaymentDetails(updatedDetails);
+        toast({ title: "Payment details updated successfully!"});
+    } catch (e) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not update payment details.'});
+    }
   }
 
   return (
@@ -903,18 +904,18 @@ function PaymentDetailsCard() {
         <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
           <div>
             <p className="font-semibold text-orange-500">Orange Money</p>
-            <p className="text-sm">{details.orange.name} - {details.orange.number}</p>
+            <p className="text-sm">{paymentDetails.orange.name} - {paymentDetails.orange.number}</p>
           </div>
-          <EditPaymentDialog provider="orange" details={details} onSave={handleSave}>
+          <EditPaymentDialog provider="orange" details={paymentDetails} onSave={handleSave}>
             <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
           </EditPaymentDialog>
         </div>
         <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
           <div>
             <p className="font-semibold text-yellow-500">MTN Momo</p>
-            <p className="text-sm">{details.mtn.name} - {details.mtn.number}</p>
+            <p className="text-sm">{paymentDetails.mtn.name} - {paymentDetails.mtn.number}</p>
           </div>
-          <EditPaymentDialog provider="mtn" details={details} onSave={handleSave}>
+          <EditPaymentDialog provider="mtn" details={paymentDetails} onSave={handleSave}>
             <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
           </EditPaymentDialog>
         </div>
@@ -923,7 +924,7 @@ function PaymentDetailsCard() {
   )
 }
 
-function EditPaymentDialog({ children, provider, details, onSave }: { children: React.ReactNode, provider: 'orange' | 'mtn', details: PaymentDetails, onSave: (details: PaymentDetails) => void }) {
+function EditPaymentDialog({ children, provider, details, onSave }: { children: React.ReactNode, provider: 'orange' | 'mtn', details: { orange: MobileMoneyAccount, mtn: MobileMoneyAccount }, onSave: (details: { orange: MobileMoneyAccount, mtn: MobileMoneyAccount }) => void }) {
   const [name, setName] = React.useState(details[provider].name);
   const [number, setNumber] = React.useState(details[provider].number);
   const [isOpen, setIsOpen] = React.useState(false);
@@ -963,17 +964,21 @@ function EditPaymentDialog({ children, provider, details, onSave }: { children: 
   )
 }
 
-function SupportTicketsCard() {
-  const [tickets, setTickets] = React.useState<SupportTicket[]>(mockSupportTickets);
+function SupportTicketsCard({ tickets, setTickets }: { tickets: SupportTicket[], setTickets: React.Dispatch<React.SetStateAction<SupportTicket[]>> }) {
   const { toast } = useToast();
 
   const openTickets = tickets.filter(t => t.status === 'open');
   const resolvedTickets = tickets.filter(t => t.status === 'resolved');
 
-  const handleResolve = (ticketId: string, response: string) => {
-    setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: new Date() } : t));
-    const ticket = tickets.find(t => t.id === ticketId);
-    toast({ title: "Response Sent", description: `Your response has been sent to @${ticket?.user.username}`});
+  const handleResolve = async (ticketId: string, response: string) => {
+    try {
+        await resolveSupportTicket(ticketId, response);
+        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: new Date() } : t));
+        const ticket = tickets.find(t => t.id === ticketId);
+        toast({ title: "Response Sent", description: `Your response has been sent to @${ticket?.user.username}`});
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not resolve ticket.'});
+    }
   };
 
   return (
@@ -1191,8 +1196,6 @@ function CreateSponsoredPostDialog({ children }: { children: React.ReactNode }) 
             comments: [],
             shares: 0,
         };
-
-        // mockPosts.unshift(newPost);
         toast({ title: 'Sponsored post published successfully!' });
         
         // Reset form
@@ -1246,15 +1249,25 @@ function AdminRoleManager({ title, description, role, users, setUsers, superAdmi
     const { toast } = useToast();
     const currentAdmins = users.filter(u => u.adminRole === role);
 
-    const handleRemoveAdmin = (userId: string) => {
-        setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, adminRole: undefined } : u));
-        const user = users.find(u => u.id === userId);
-        toast({ title: "Admin Removed", description: `${user?.name} is no longer a ${role} admin.` });
+    const handleRemoveAdmin = async (userId: string) => {
+        try {
+            await updateUser(userId, { adminRole: undefined });
+            setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, adminRole: undefined } : u));
+            const user = users.find(u => u.id === userId);
+            toast({ title: "Admin Removed", description: `${user?.name} is no longer a ${role} admin.` });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not remove admin role.' });
+        }
     };
 
-    const handleAddAdmins = (newAdmins: User[]) => {
-        setUsers(prevUsers => prevUsers.map(u => newAdmins.find(na => na.id === u.id) ? { ...u, adminRole: role } : u));
-        toast({ title: "Admin(s) Added", description: `${newAdmins.length} user(s) have been granted ${role} privileges.` });
+    const handleAddAdmins = async (newAdmins: User[]) => {
+        try {
+            await Promise.all(newAdmins.map(admin => updateUser(admin.id, { adminRole: role })));
+            setUsers(prevUsers => prevUsers.map(u => newAdmins.find(na => na.id === u.id) ? { ...u, adminRole: role } : u));
+            toast({ title: "Admin(s) Added", description: `${newAdmins.length} user(s) have been granted ${role} privileges.` });
+        } catch (error) {
+             toast({ variant: 'destructive', title: 'Error', description: 'Could not add admin roles.' });
+        }
     };
 
     return (
@@ -1387,28 +1400,18 @@ function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, 
 
 // --- Monetization Settings ---
 
-function MonetizationSettingsCard({ conversionRates, setConversionRates }: { conversionRates: typeof initialConversionRates, setConversionRates: React.Dispatch<React.SetStateAction<typeof initialConversionRates>> }) {
-  const [goldPackages, setGoldPackages] = React.useState(initialGoldPackages);
-  const [diamondPackages, setDiamondPackages] = React.useState(initialDiamondPackages);
+function MonetizationSettingsCard({ conversionRates, setConversionRates, goldPackages, setGoldPackages, diamondPackages, setDiamondPackages }: { conversionRates: any, setConversionRates: Function, goldPackages: CurrencyPackage[], setGoldPackages: Function, diamondPackages: CurrencyPackage[], setDiamondPackages: Function }) {
+  const { toast } = useToast();
   
-  const handleConversionSave = (newRates: typeof conversionRates) => {
-    setConversionRates(newRates);
-    // In a real app, update the mock source
-    initialConversionRates.gold = newRates.gold;
-    initialConversionRates.diamond = newRates.diamond;
-  }
-  
-  const handlePackageSave = (updatedPackage: CurrencyPackage) => {
-     if (updatedPackage.id.startsWith('gold')) {
-        const newPackages = goldPackages.map(p => p.id === updatedPackage.id ? updatedPackage : p);
-        setGoldPackages(newPackages);
-        initialGoldPackages.length = 0;
-        Array.prototype.push.apply(initialGoldPackages, newPackages);
-    } else {
-        const newPackages = diamondPackages.map(p => p.id === updatedPackage.id ? updatedPackage : p);
-        setDiamondPackages(newPackages);
-        initialDiamondPackages.length = 0;
-        Array.prototype.push.apply(initialDiamondPackages, newPackages);
+  const handleConfigSave = async (data: any) => {
+    try {
+        await updateMonetizationConfig(data);
+        if(data.conversionRates) setConversionRates(data.conversionRates);
+        if(data.goldPackages) setGoldPackages(data.goldPackages);
+        if(data.diamondPackages) setDiamondPackages(data.diamondPackages);
+        toast({ title: 'Settings saved successfully!'});
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error saving settings' });
     }
   }
 
@@ -1422,7 +1425,7 @@ function MonetizationSettingsCard({ conversionRates, setConversionRates }: { con
            <Card>
                 <CardHeader className="flex-row items-center justify-between">
                     <CardTitle className="text-base">Conversion Rates</CardTitle>
-                     <EditConversionRatesDialog onSave={handleConversionSave} rates={conversionRates}>
+                     <EditConversionRatesDialog onSave={(newRates) => handleConfigSave({ conversionRates: newRates })} rates={conversionRates}>
                          <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4"/>Edit</Button>
                     </EditConversionRatesDialog>
                 </CardHeader>
@@ -1436,8 +1439,8 @@ function MonetizationSettingsCard({ conversionRates, setConversionRates }: { con
                     <CardTitle className="text-base">Currency Packages</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                   {goldPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={handlePackageSave} />)}
-                   {diamondPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={handlePackageSave} />)}
+                   {goldPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={(pkg) => handleConfigSave({ goldPackages: goldPackages.map(gp => gp.id === pkg.id ? pkg : gp) })} />)}
+                   {diamondPackages.map(p => <PackagePriceItem key={p.id} pkg={p} onSave={(pkg) => handleConfigSave({ diamondPackages: diamondPackages.map(dp => dp.id === pkg.id ? pkg : dp) })} />)}
                 </CardContent>
            </Card>
         </CardContent>
@@ -1462,7 +1465,7 @@ function PackagePriceItem({ pkg, onSave }: { pkg: CurrencyPackage, onSave: (p: C
     )
 }
 
-function EditConversionRatesDialog({ children, rates, onSave }: { children: React.ReactNode, rates: typeof initialConversionRates, onSave: (r: typeof initialConversionRates) => void }) {
+function EditConversionRatesDialog({ children, rates, onSave }: { children: React.ReactNode, rates: any, onSave: (r: any) => void }) {
     const [diamondUsd, setDiamondUsd] = React.useState(rates.diamond.USD);
     const [diamondLd, setDiamondLd] = React.useState(rates.diamond.LD);
     const [goldUsd, setGoldUsd] = React.useState(rates.gold.USD);
@@ -1562,5 +1565,3 @@ function EditPackageDialog({ children, pkg, onSave }: { children: React.ReactNod
         </Dialog>
     )
 }
-
-    

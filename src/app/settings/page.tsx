@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { mockUsers, mockTransactions, type SupportTicket } from '@/lib/data';
-import type { User as UserType, Transaction as TransactionType } from '@/lib/data';
+import { mockUsers } from '@/lib/data';
+import type { User as UserType, Transaction as TransactionType, SupportTicket as SupportTicketType } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
@@ -28,11 +28,19 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { Textarea } from '@/components/ui/textarea';
+import { createSupportTicket } from '@/services/supportService';
+import { getTransactions } from '@/services/monetizationService';
+import { AppContext } from '@/components/app-shell';
 
 export default function SettingsPage() {
   const router = useRouter();
-  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const appContext = React.useContext(AppContext);
   const { toast } = useToast();
+  
+  if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+
+  const { currentUser, setCurrentUser } = appContext;
+
   
   const [notificationSwitches, setNotificationSwitches] = React.useState({
     push: true,
@@ -73,21 +81,13 @@ export default function SettingsPage() {
     const updatedUser = { ...currentUser, ...updatedData };
     setCurrentUser(updatedUser);
     
-    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
-    if (userIndex !== -1) {
-        mockUsers[userIndex] = updatedUser;
-    }
+    // This should also call an update service
     toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
   const handleUsernameUpdate = (newUsername: string) => {
     const updatedUser = { ...currentUser, username: newUsername };
     setCurrentUser(updatedUser);
-    
-    const userIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
-    if (userIndex !== -1) {
-        mockUsers[userIndex] = updatedUser;
-    }
   }
 
   const handleLogout = () => {
@@ -129,7 +129,7 @@ export default function SettingsPage() {
                         <span className="font-bold text-lg flex items-center gap-1">💎 {formatNumber(currentUser.diamonds)}</span>
                     </div>
                 </div>
-                <TransactionHistoryDialog>
+                <TransactionHistoryDialog userId={currentUser.id}>
                   <SettingsLink>Transaction History</SettingsLink>
                 </TransactionHistoryDialog>
                 <ManagePaymentMethodsDialog>
@@ -252,7 +252,7 @@ export default function SettingsPage() {
                  <Link href="/help">
                    <SettingsLink>Help Center</SettingsLink>
                  </Link>
-                 <ContactSupportDialog>
+                 <ContactSupportDialog user={currentUser}>
                     <SettingsLink>Contact Support</SettingsLink>
                  </ContactSupportDialog>
             </SettingsAccordionItem>
@@ -615,8 +615,17 @@ function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: Use
     );
 }
 
-function TransactionHistoryDialog({ children }: { children: React.ReactNode }) {
-    const transactions = mockTransactions;
+function TransactionHistoryDialog({ userId, children }: { userId: string, children: React.ReactNode }) {
+    const [transactions, setTransactions] = React.useState<TransactionType[]>([]);
+    
+    React.useEffect(() => {
+        const fetchTxs = async () => {
+            const userTxs = await getTransactions(userId);
+            setTransactions(userTxs);
+        }
+        fetchTxs();
+    }, [userId]);
+
 
     const getStatusBadge = (status: TransactionType['status']) => {
         switch (status) {
@@ -656,6 +665,7 @@ function TransactionHistoryDialog({ children }: { children: React.ReactNode }) {
                                 </div>
                             </div>
                         ))}
+                         {transactions.length === 0 && <p className="text-center py-10 text-muted-foreground">No transactions yet.</p>}
                     </div>
                 </ScrollArea>
             </DialogContent>
@@ -920,13 +930,12 @@ function DataManagementDialog({ title, description, actionText, onConfirm, child
     );
 }
 
-export function ContactSupportDialog({ children }: { children: React.ReactNode }) {
+export function ContactSupportDialog({ user, children }: { user: UserType, children: React.ReactNode }) {
     const [subject, setSubject] = React.useState('');
     const [message, setMessage] = React.useState('');
     const { toast } = useToast();
-    const currentUser = mockUsers[0];
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!subject.trim() || !message.trim()) {
             toast({
@@ -936,24 +945,17 @@ export function ContactSupportDialog({ children }: { children: React.ReactNode }
             return;
         }
 
-        const newTicket: SupportTicket = {
-            id: `ticket-${Date.now()}`,
-            user: currentUser,
-            subject,
-            message,
-            timestamp: new Date(),
-            status: 'open',
-        };
-        // In a real app, this would be a server call
-        mockSupportTickets.unshift(newTicket);
-
-
-        toast({
-            title: 'Support Ticket Submitted',
-            description: 'We have received your request and will get back to you shortly.',
-        });
-        setSubject('');
-        setMessage('');
+        try {
+            await createSupportTicket({ user, subject, message });
+            toast({
+                title: 'Support Ticket Submitted',
+                description: 'We have received your request and will get back to you shortly.',
+            });
+            setSubject('');
+            setMessage('');
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not submit your ticket. Please try again.' });
+        }
     }
 
     return (

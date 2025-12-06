@@ -45,6 +45,7 @@ export const mockUsers: User[] = [];
 
 export type Transaction = {
     id: string;
+    userId: string;
     date: Date;
     package: string;
     currency: 'gold' | 'diamond';
@@ -292,6 +293,49 @@ export type Gift = {
   currency: 'gold' | 'diamond';
 }
 
+export type PurchaseRequest = {
+  id: string;
+  user: User;
+  transaction: Transaction;
+  screenshot: string;
+  timestamp: Date;
+  status: 'pending' | 'approved' | 'rejected';
+};
+
+export type PayoutRequest = {
+    id: string;
+    user: User;
+    amount: number;
+    currency: 'USD' | 'LD';
+    platformCurrency: 'gold' | 'diamond';
+    provider: 'orange' | 'mtn';
+    accountName: string;
+    accountNumber: string;
+    timestamp: Date;
+    status: 'pending' | 'completed' | 'rejected' | 'processing' | 'cancelled';
+};
+
+export type MobileMoneyAccount = {
+  name: string;
+  number: string;
+};
+
+export type CurrencyPackage = {
+  id: string;
+  name: string;
+  amount: number;
+  prices: { currency: 'USD' | 'LD'; value: number; display: string }[];
+  isVIP?: boolean;
+  bonus?: string;
+};
+
+export type ConversionRates = {
+    diamond: { USD: number, LD: number };
+    gold: { USD: number, LD: number };
+};
+
+
+
 // --- Notification Types ---
 
 type BaseNotification = {
@@ -351,12 +395,7 @@ export let allMockThemes: ConversationTheme[] = [
   { name: 'basketball', displayName: 'Basketball 🏀', color: { primary: '#ff5722', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/basketball-theme/400/400' },
 ];
 
-export const mockTransactions: Transaction[] = [
-    { id: 'txn-1', date: new Date(new Date().setDate(new Date().getDate() - 2)), package: 'Hot', currency: 'gold', amount: 500, price: '$6.00 USD', transactionCode: 'VIM-A4C8', status: 'Completed' },
-    { id: 'txn-2', date: new Date(new Date().setDate(new Date().getDate() - 5)), package: 'Regular', currency: 'diamond', amount: 25, price: '$15.00 USD', transactionCode: 'VIM-B9D1', status: 'Completed' },
-    { id: 'txn-3', date: new Date(new Date().setDate(new Date().getDate() - 10)), package: 'VIP', currency: 'gold', amount: 2000, price: '$24.00 USD', transactionCode: 'VIM-C2E7', status: 'Rejected' },
-    { id: 'txn-4', date: new Date(), package: 'Regular', currency: 'gold', amount: 200, price: '500 LD', transactionCode: 'VIM-F8G3', status: 'Pending' },
-];
+export const mockTransactions: Transaction[] = [];
 
 export const mockArtists: User[] = []; // Will be populated from users collection
 
@@ -399,22 +438,6 @@ export const mockMadeForYou: Playlist[] = [];
 export const mockStories: Story[] = [];
 
 export let mockPosts: Post[] = [];
-
-const now = new Date();
-const yesterday = new Date(now);
-yesterday.setDate(yesterday.getDate() - 1);
-const twoDaysAgo = new Date(now);
-twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
-
-const currentUser: User | undefined = undefined;
-
-const messagesUser2: Message[] = [];
-
-const messagesUser3: Message[] = [];
-
-const messagesUser4: Message[] = [];
-
-const groupMessages: Message[] = [];
 
 export let mockConversations: Conversation[] = [];
 
@@ -679,5 +702,3 @@ export const isSuperAdmin = (user: User): boolean => {
 export const isUserVerified = (user: User): boolean => {
   return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
 };
-
-    

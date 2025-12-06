@@ -9,15 +9,15 @@ export type PaymentDetails = {
   mtn: MobileMoneyAccount;
 };
 
-// This object is now the single source of truth for payment details.
-// The admin dashboard will edit this, and the buy currency page will read from it.
+// This file is now primarily for type definitions.
+// The data will be fetched from Firestore.
 export let paymentDetails: PaymentDetails = {
   orange: {
-    name: "Amos Kortu",
-    number: "0778451835",
+    name: "",
+    number: "",
   },
   mtn: {
-    name: "Kortu Joseph",
-    number: "0886567961",
+    name: "",
+    number: "",
   },
 };
