@@ -74,37 +74,53 @@ export default function SignupPage() {
 
   const validateAndSetUsername = (value: string) => {
     const lowercased = value.toLowerCase();
-    const validUsernameRegex = /^[a-z0-9._]+$/;
-
     setUsername(lowercased);
+
+    if (debounceTimeout.current) {
+      clearTimeout(debounceTimeout.current);
+    }
 
     if (lowercased.length === 0) {
         setUsernameError(null);
         setIsUsernameAvailable(null);
+        setIsCheckingUsername(false);
         return;
     }
 
-    if (!validUsernameRegex.test(lowercased)) {
-      setUsernameError('Usernames can only contain lowercase letters, numbers, periods, and underscores.');
-      setIsUsernameAvailable(null);
-    } else {
-      setUsernameError(null);
-      if (debounceTimeout.current) {
-        clearTimeout(debounceTimeout.current);
-      }
-      if (lowercased.length > 2) {
+    // Comprehensive validation logic
+    debounceTimeout.current = setTimeout(async () => {
+        const allowedCharsRegex = /^[a-z0-9._]+$/;
+        if (!allowedCharsRegex.test(lowercased)) {
+            setUsernameError('Only lowercase letters, numbers, ".", and "_" are allowed.');
+            setIsUsernameAvailable(null);
+            setIsCheckingUsername(false);
+            return;
+        }
+
+        const hasLetter = /[a-z]/.test(lowercased);
+        const hasNumber = /[0-9]/.test(lowercased);
+        const hasSymbol = /[._]/.test(lowercased);
+
+        if (!hasLetter || !hasNumber || !hasSymbol) {
+            setUsernameError('Username must include letters, numbers, and symbols (. or _).');
+            setIsUsernameAvailable(null);
+            setIsCheckingUsername(false);
+            return;
+        }
+        
+        // If format is valid, check for availability
+        setUsernameError(null);
         setIsCheckingUsername(true);
         setIsUsernameAvailable(null);
-        debounceTimeout.current = setTimeout(async () => {
-          const userExists = await getUser(lowercased, 'username');
-          setIsUsernameAvailable(!userExists);
-          setIsCheckingUsername(false);
-        }, 500);
-      } else {
-        setIsUsernameAvailable(null);
+        
+        const userExists = await getUser(lowercased, 'username');
+        setIsUsernameAvailable(!userExists);
+        if (userExists) {
+            setUsernameError('This username is already taken.');
+        }
         setIsCheckingUsername(false);
-      }
-    }
+
+    }, 500);
   };
 
 
@@ -297,7 +313,7 @@ export default function SignupPage() {
     if (isUsernameAvailable === true) {
       return <CheckCircle className="h-4 w-4 text-green-500" />;
     }
-    if (isUsernameAvailable === false) {
+    if (usernameError || isUsernameAvailable === false) {
       return <XCircle className="h-4 w-4 text-destructive" />;
     }
     return null;
@@ -467,4 +483,3 @@ export default function SignupPage() {
   );
 }
 
-    
