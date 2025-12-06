@@ -85,7 +85,7 @@ export default function SignupPage() {
     }
 
     if (!validUsernameRegex.test(lowercased)) {
-      setUsernameError('Only lowercase letters, numbers, periods, and underscores are allowed.');
+      setUsernameError('Usernames can only contain lowercase letters, numbers, periods, and underscores.');
       setIsUsernameAvailable(null);
     } else {
       setUsernameError(null);
@@ -467,3 +467,4 @@ export default function SignupPage() {
   );
 }
 
+    
