@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { AppContext } from './app-shell';
+import { addTransaction } from '@/services/monetizationService';
 
 interface GiftingDialogProps {
   creator: User;
@@ -40,33 +41,42 @@ export function GiftingDialog({ creator, children }: GiftingDialogProps) {
     setShowConfirm(true);
   };
 
-  const handleConfirmSend = () => {
-    if (!selectedGift) return;
+  const handleConfirmSend = async () => {
+    if (!selectedGift || !currentUser) return;
 
     const hasEnoughCurrency = selectedGift.currency === 'gold' 
       ? currentUser.gold >= selectedGift.price
       : currentUser.diamonds >= selectedGift.price;
       
     if (hasEnoughCurrency) {
-      // Simulate transaction
-      const updatedUser = { ...currentUser };
-      if (selectedGift.currency === 'gold') {
-        updatedUser.gold -= selectedGift.price;
-      } else {
-        updatedUser.diamonds -= selectedGift.price;
+      try {
+        await addTransaction({
+          userId: currentUser.id,
+          type: 'gift',
+          fromUserId: currentUser.id,
+          toUserId: creator.id,
+          cost: selectedGift.price,
+          currency: selectedGift.currency,
+          status: 'Completed',
+        });
+        
+        // This client-side update is for immediate UI feedback.
+        // The actual balance change would be handled by a backend function listening to the transactions.
+        const updatedUser = { ...currentUser };
+        if (selectedGift.currency === 'gold') {
+            updatedUser.gold -= selectedGift.price;
+        } else {
+            updatedUser.diamonds -= selectedGift.price;
+        }
+        setCurrentUser(updatedUser);
+        
+        toast({
+          title: 'Gift Sent!',
+          description: `Your transaction is being processed.`,
+        });
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Transaction Failed', description: 'Could not complete the gift transaction.' });
       }
-      setCurrentUser(updatedUser);
-
-      // In a real app, you would update this on the backend
-      creator.creatorBalance = {
-        gold: (creator.creatorBalance?.gold || 0) + (selectedGift.currency === 'gold' ? selectedGift.price * 0.8 : 0),
-        diamonds: (creator.creatorBalance?.diamonds || 0) + (selectedGift.currency === 'diamond' ? selectedGift.price * 0.8 : 0),
-      };
-
-      toast({
-        title: 'Gift Sent!',
-        description: `You sent a ${selectedGift.name} to ${creator.name}.`,
-      });
 
     } else {
       toast({

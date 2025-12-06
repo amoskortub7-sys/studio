@@ -47,12 +47,17 @@ export type Transaction = {
     id: string;
     userId: string;
     date: Date;
-    package: string;
-    currency: 'gold' | 'diamond';
-    amount: number;
-    price: string;
-    transactionCode: string;
+    package?: string; // For purchases
+    currency?: 'gold' | 'diamond';
+    amount?: number;
+    price?: string;
+    transactionCode?: string;
     status: 'Completed' | 'Pending' | 'Rejected';
+    // For in-app transactions (gifts, tips, subs)
+    type?: 'gift' | 'tip' | 'subscription' | 'unlock';
+    fromUserId?: string;
+    toUserId?: string;
+    cost?: number; // Cost in gold or diamonds
 };
 
 export type SupportTicket = {

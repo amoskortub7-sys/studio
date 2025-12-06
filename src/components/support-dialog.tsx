@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -12,6 +13,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Input } from './ui/input';
+import { addTransaction } from '@/services/monetizationService';
+import { AppContext } from './app-shell';
 
 interface SupportDialogProps {
   currentUser: User;
@@ -19,13 +22,16 @@ interface SupportDialogProps {
   children: React.ReactNode;
 }
 
-export function SupportDialog({ currentUser, creator, children }: SupportDialogProps) {
+export function SupportDialog({ creator, children }: Omit<SupportDialogProps, 'currentUser'>) {
   const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = React.useState(false);
   const [amount, setAmount] = React.useState('');
   const [showConfirm, setShowConfirm] = React.useState(false);
+
+  const appContext = React.useContext(AppContext);
+  if (!appContext) return null;
+  const { currentUser, setCurrentUser } = appContext;
   
-  const [localUser, setLocalUser] = React.useState(currentUser);
 
   const { toast } = useToast();
 
@@ -41,28 +47,34 @@ export function SupportDialog({ currentUser, creator, children }: SupportDialogP
     }
   };
 
-  const handleConfirmSend = () => {
+  const handleConfirmSend = async () => {
+    if (!currentUser) return;
     const tipAmount = parseInt(amount, 10);
     if (isNaN(tipAmount) || tipAmount <= 0) return;
 
-    if (localUser.gold >= tipAmount) {
-      // Simulate transaction
-      setLocalUser(prev => ({ ...prev, gold: prev.gold - tipAmount }));
+    if (currentUser.gold >= tipAmount) {
+      try {
+         await addTransaction({
+          userId: currentUser.id,
+          type: 'tip',
+          fromUserId: currentUser.id,
+          toUserId: creator.id,
+          cost: tipAmount,
+          currency: 'gold',
+          status: 'Completed',
+        });
+        
+        // Client-side update for immediate feedback
+        setCurrentUser({ ...currentUser, gold: currentUser.gold - tipAmount });
 
-      // In a real app, you would update this on the backend
-      const creatorIndex = mockUsers.findIndex(u => u.id === creator.id);
-      if (creatorIndex !== -1) {
-          const creatorData = mockUsers[creatorIndex];
-           if (!creatorData.creatorBalance) {
-                creatorData.creatorBalance = { gold: 0, diamonds: 0 };
-            }
-          creatorData.creatorBalance.gold += tipAmount * 0.8;
+        toast({
+          title: 'Support Sent!',
+          description: `Your transaction for ${tipAmount} 🪙 to ${creator.name} is being processed.`,
+        });
+
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Transaction Failed', description: 'Could not complete the tip transaction.' });
       }
-      
-      toast({
-        title: 'Support Sent!',
-        description: `You sent ${tipAmount} 🪙 to ${creator.name}.`,
-      });
 
     } else {
       toast({
@@ -78,7 +90,9 @@ export function SupportDialog({ currentUser, creator, children }: SupportDialogP
     setIsOpen(false);
   };
   
-  const SupportContent = () => (
+  const SupportContent = () => {
+    if (!currentUser) return null;
+    return (
     <>
       <DialogHeader className={cn(!isMobile && 'p-6 pb-4')}>
         <DialogTitle>Support {creator.name}</DialogTitle>
@@ -90,7 +104,7 @@ export function SupportDialog({ currentUser, creator, children }: SupportDialogP
         <div className="text-center p-4 bg-secondary rounded-lg">
             <p className="text-sm text-muted-foreground">Your Gold Balance</p>
             <p className="text-3xl font-bold flex items-center justify-center gap-2">
-                🪙 {formatNumber(localUser.gold)}
+                🪙 {formatNumber(currentUser.gold)}
             </p>
         </div>
          <div className="relative">
@@ -127,7 +141,7 @@ export function SupportDialog({ currentUser, creator, children }: SupportDialogP
         </DialogContent>
       </Dialog>
     </>
-  );
+  )};
 
   if (isMobile) {
     return (

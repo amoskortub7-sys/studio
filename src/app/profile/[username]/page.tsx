@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon, Loader2 } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon, Loader2, Unlock } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -42,6 +42,7 @@ import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
 import { storage } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { addTransaction } from '@/services/monetizationService';
 
 
 export default function ProfilePage() {
@@ -138,25 +139,46 @@ export default function ProfilePage() {
     }
   };
   
-  const handleSubscribe = () => {
-    if (isCurrentUserProfile || !user.creatorBalance) return;
+  const handleSubscribe = async () => {
+    if (isCurrentUserProfile || !user.creatorBalance || !appContext) return;
+    const { setCurrentUser } = appContext;
+
     if (isSubscribed) {
         // Cancel subscription logic
         setIsSubscribed(false);
-        appContext.setCurrentUser({...currentUser!, subscriptions: currentUser?.subscriptions?.filter(id => id !== user.id)});
+        const updatedSubs = currentUser.subscriptions?.filter(id => id !== user.id)
+        setCurrentUser({...currentUser!, subscriptions: updatedSubs});
+        await updateUser(currentUser.id, { subscriptions: updatedSubs });
+
         toast({ title: `Subscription to ${user.name} cancelled.` });
     } else {
         // Subscribe logic
         if (currentUser.diamonds >= 10) {
-            appContext.setCurrentUser({
-                ...currentUser!, 
-                diamonds: currentUser!.diamonds - 10,
-                subscriptions: [...(currentUser?.subscriptions || []), user.id]
-            });
-            // In a real app, this would be a backend transaction
-            user.creatorBalance.diamonds += 8;
-            setIsSubscribed(true);
-            toast({ title: `Subscribed to ${user.name} for 10 💎!` });
+            try {
+                await addTransaction({
+                    userId: currentUser.id,
+                    type: 'subscription',
+                    fromUserId: currentUser.id,
+                    toUserId: user.id,
+                    cost: 10,
+                    currency: 'diamond',
+                    status: 'Completed',
+                });
+                
+                // Client-side update for immediate feedback
+                const newSubs = [...(currentUser.subscriptions || []), user.id];
+                setCurrentUser({
+                    ...currentUser!, 
+                    diamonds: currentUser!.diamonds - 10,
+                    subscriptions: newSubs,
+                });
+                await updateUser(currentUser.id, { subscriptions: newSubs });
+                
+                setIsSubscribed(true);
+                toast({ title: `Subscribed to ${user.name}! Your transaction is being processed.` });
+            } catch (error) {
+                toast({ variant: 'destructive', title: 'Subscription Failed', description: 'Could not complete the transaction.' });
+            }
         } else {
             toast({ 
                 variant: 'destructive',
