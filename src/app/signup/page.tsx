@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -14,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
-import { getImage } from '@/lib/data';
+import { getImage, mockNotifications } from '@/lib/data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -122,6 +123,20 @@ export default function SignupPage() {
 
     }, 500);
   };
+  
+  const createWelcomeNotification = (userName: string) => {
+      const welcomeMessage = {
+          id: `notif-welcome-${Date.now()}`,
+          type: 'welcome' as const,
+          timestamp: new Date(),
+          read: false,
+          title: `Welcome to the VIMore Family, ${userName}! ✨`,
+          body: `We are absolutely thrilled to have you here! A world of creativity, connection, and inspiration is now at your fingertips, and our community is brighter with you in it.\n\nVIMore is more than just a social platform—it’s a powerful ecosystem for creators. To help you get the most out of your experience, we highly recommend visiting our **"How It Works"** page. There, you'll discover everything you need to know about our core features, monetization tools, and how to start earning from your content.\n\n**Ready to dive in? Here are a few ideas:**\n- Customize Your Profile: Add a cover photo to show off your style.\n- Explore the Feed: Check out what others are creating.\n- Share Your First Post: Let the world see what you're passionate about!\n\nWe can't wait to see the incredible things you'll create and share. Welcome aboard!`,
+      };
+      // In a real app, this would be created in the database for the user.
+      // For simulation, we'll add it to the mock data array.
+      mockNotifications.unshift(welcomeMessage);
+  };
 
 
   const setupRecaptcha = () => {
@@ -188,6 +203,7 @@ export default function SignupPage() {
                 coverPhoto: getImage('cover1'),
             });
             
+            createWelcomeNotification(name);
             toast({ title: 'Account Created!', description: 'Welcome to VIMore.' });
             router.push('/');
 
@@ -246,7 +262,8 @@ export default function SignupPage() {
         avatar: getImage('profile1'),
         coverPhoto: getImage('cover1'),
       });
-
+      
+      createWelcomeNotification(name);
       toast({ 
           title: 'Account Created! Please Verify Your Email', 
           description: 'A verification link has been sent to your email address. Please check your inbox.' 
@@ -290,6 +307,7 @@ export default function SignupPage() {
             avatar: { ...getImage('profile1'), imageUrl: user.photoURL || getImage('profile1').imageUrl },
             coverPhoto: getImage('cover1'),
         });
+        createWelcomeNotification(user.displayName || 'there');
       }
       
       toast({ title: 'Sign In Successful!' });

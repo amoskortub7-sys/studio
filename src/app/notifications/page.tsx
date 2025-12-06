@@ -1,13 +1,14 @@
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { mockNotifications, mockUsers, AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification } from '@/lib/data';
+import { mockNotifications, mockUsers, AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, WelcomeNotification } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Heart, MessageSquare, UserPlus, AtSign, Music } from 'lucide-react';
+import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -96,9 +97,32 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
         <VerifiedBadge user={user as User} />
       </span>
     );
+    
+    const WelcomeBody = ({ body }: { body: string }) => {
+      const parts = body.split(/(\*\*.*?\*\*)/g);
+      return (
+        <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+          {parts.map((part, index) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+              return (
+                <Link key={index} href="/features" className="font-bold text-primary hover:underline">
+                  {part.slice(2, -2)}
+                </Link>
+              );
+            }
+            return part;
+          })}
+        </p>
+      );
+    };
 
 
     switch (notification.type) {
+        case 'welcome':
+            icon = <div className="p-2 bg-purple-100 rounded-full"><Sparkles className="h-5 w-5 text-purple-500" /></div>;
+            text = <><p className="font-bold">{notification.title}</p><WelcomeBody body={notification.body} /></>;
+            link = '/features';
+            break;
         case 'like':
             icon = <div className="p-2 bg-red-100 rounded-full"><Heart className="h-5 w-5 text-red-500" /></div>;
             text = <><UserName user={notification.user} /> liked your post.</>;
@@ -133,10 +157,10 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
 
     return (
         <Link href={link}>
-            <div className={cn("flex items-center gap-4 p-4 hover:bg-accent", !notification.read && "bg-primary/5")}>
+            <div className={cn("flex items-start gap-4 p-4 hover:bg-accent", !notification.read && "bg-primary/5")}>
                 {icon}
-                <div className="flex-1">
-                    <p className="text-sm">{text}</p>
+                <div className="flex-1 space-y-1">
+                    <div className="text-sm">{text}</div>
                     <p className="text-xs text-muted-foreground">{formatDistanceToNow(notification.timestamp, { addSuffix: true })}</p>
                 </div>
                 {secondaryContent}

@@ -349,6 +349,12 @@ type BaseNotification = {
   read: boolean;
 };
 
+export type WelcomeNotification = BaseNotification & {
+  type: 'welcome';
+  title: string;
+  body: string;
+};
+
 export type LikeNotification = BaseNotification & {
   type: 'like';
   user: User;
@@ -380,6 +386,7 @@ export type NewReleaseNotification = BaseNotification & {
 };
 
 export type AppNotification =
+  | WelcomeNotification
   | LikeNotification
   | CommentNotification
   | FollowNotification
