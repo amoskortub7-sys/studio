@@ -158,10 +158,8 @@ export default function FeaturesPage() {
         <section className="text-center">
             <h2 className="font-headline text-3xl md:text-4xl font-bold">Our Story</h2>
             <div className="prose dark:prose-invert mx-auto mt-4">
-                <p>VIMore was founded with a simple but powerful mission: to build a platform for creators, by creators. Our journey began with a shared vision between our founders, who understood firsthand the challenges and triumphs of bringing creative ideas to life.</p>
-                <p>
-                    Led by <strong>Amos B Kortu</strong> (Founder & CEO), alongside <strong>Aaron M Tulay</strong> (Co-founder & President) and <strong>Harrison D Kanneh</strong> (V. President), our team set out to design a space where artistry is celebrated, community is nurtured, and every creator has the tools they need to thrive. Proudly created by Liberians in Liberia 🇱🇷, we believe in empowering voices, fostering genuine connections, and creating a sustainable ecosystem where creativity is not just a passion, but a profession. Welcome to VIMore—a platform built on the foundation of creator empowerment.
-                </p>
+                <p>VIMore was born from a simple yet powerful mission: to build a platform for creators, by a creator. This journey began with the vision of our Founder & CEO, <strong>Amos B Kortu</strong>. Having witnessed firsthand the challenges and triumphs of the creative process, he was driven by a passion to design a digital sanctuary where artistry is truly celebrated.</p>
+                <p>Proudly created in Liberia 🇱🇷, VIMore is the result of that vision—a space where community is nurtured and every creator has the tools they need not just to share, but to thrive. We believe in empowering voices, fostering genuine connections, and building a sustainable ecosystem where creativity can become a profession, not just a passion. Welcome to VIMore—a platform built on the foundation of creator empowerment.</p>
             </div>
         </section>
 
