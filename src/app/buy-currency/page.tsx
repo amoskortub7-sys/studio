@@ -301,11 +301,20 @@ function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: Cu
                                     <Card className="bg-secondary/50">
                                         <CardHeader>
                                             <CardTitle className="text-base text-yellow-500">Lonestar Cell MTN Momo</CardTitle>
-                                            <CardDescription>For Liberia, Nigeria, Ghana, South Africa & more.</CardDescription>
+                                            <CardDescription>For Liberia, Rwanda, Uganda, Zambia, South Africa, Cameroon, Ivory Coast, Ghana, Benin, Congo Brazzaville, Congo DRC, Gambia, Malawi, Sierra Leone & Togo.</CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
                                             <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
                                             <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card className="bg-secondary/50 sm:col-span-2">
+                                        <CardHeader>
+                                            <CardTitle className="text-base text-green-500">Momo PSB (for 🇳🇬 users)</CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="space-y-1">
+                                            <p><strong>Name:</strong> {paymentDetails.momoPSB.name}</p>
+                                            <p><strong>Number:</strong> {paymentDetails.momoPSB.number}</p>
                                         </CardContent>
                                     </Card>
                                 </div>

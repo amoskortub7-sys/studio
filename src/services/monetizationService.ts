@@ -8,7 +8,7 @@ import { collection, getDocs, doc, getDoc, updateDoc, addDoc, serverTimestamp, q
 
 // --- Configuration Management ---
 
-export async function getMonetizationConfig(): Promise<{ goldPackages: CurrencyPackage[], diamondPackages: CurrencyPackage[], conversionRates: any, platformFee: number }> {
+export async function getMonetizationConfig(): Promise<{ goldPackages: CurrencyPackage[], diamondPackages: CurrencyPackage[], conversionRates: ConversionRates, platformFee: number }> {
   try {
     const configRef = doc(db, 'config', 'monetization');
     const configSnap = await getDoc(configRef);
@@ -16,14 +16,14 @@ export async function getMonetizationConfig(): Promise<{ goldPackages: CurrencyP
       return configSnap.data() as any;
     }
     // Return defaults if not found
-    return { goldPackages: [], diamondPackages: [], conversionRates: {}, platformFee: 0.1 };
+    return { goldPackages: [], diamondPackages: [], conversionRates: { diamond: { USD: 0, LD: 0 }, gold: { USD: 0, LD: 0 } }, platformFee: 0.1 };
   } catch (error) {
     console.error("Error fetching monetization config: ", error);
     throw new Error('Failed to fetch monetization config.');
   }
 }
 
-export async function updateMonetizationConfig(data: any): Promise<void> {
+export async function updateMonetizationConfig(data: Partial<{ goldPackages: CurrencyPackage[], diamondPackages: CurrencyPackage[], conversionRates: ConversionRates, platformFee: number }>): Promise<void> {
   try {
     const configRef = doc(db, 'config', 'monetization');
     await updateDoc(configRef, data, { merge: true });

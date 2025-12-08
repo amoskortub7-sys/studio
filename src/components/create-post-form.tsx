@@ -45,7 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter, DialogHeader } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Input } from './ui/input';
 import { mockUsers, mockPosts } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
@@ -195,7 +195,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       <div className="flex items-start gap-4">
         <UserAvatar user={user} className="h-12 w-12" />
         <div className="flex-1">
-          <p className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></p>
+          <div className="font-semibold">{user.name} <PostMetadata a_taggedUsers={taggedUsers} a_location={location} a_feeling={feeling} isInline /></div>
           <div className="flex items-center gap-2">
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>

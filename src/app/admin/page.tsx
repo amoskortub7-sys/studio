@@ -815,14 +815,7 @@ function UserDetailsDialog({ user }: { user: User }) {
                         </div>
                          <Separator className="my-4"/>
                          <h4 className="font-semibold mb-2">Badges</h4>
-                         {/*<div className="flex flex-wrap gap-2">
-                            {mockBadges.filter(b => b.progress === 100).slice(0, 5).map(badge => (
-                                <Badge key={badge.id} variant="secondary" className="gap-1">
-                                    <badge.icon className="h-3 w-3 text-amber-500" />
-                                    {badge.title}
-                                </Badge>
-                            ))}
-                         </div>*/}
+                         {/* Removed commented out badges for cleanup */}
                     </div>
                     <div>
                          <h4 className="font-semibold mb-2">Top Posts</h4>
@@ -1081,6 +1074,7 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
 
 
 function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
+    const { toast } = useToast();
     const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: ModeratePostOutput })[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
     
@@ -1105,7 +1099,7 @@ function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
     const handleAction = (postId: string, action: 'ignore' | 'remove') => {
         setFlaggedPosts(prev => prev.filter(p => p.id !== postId));
         const post = flaggedPosts.find(p => p.id === postId);
-        useToast().toast({
+        toast({
             title: `Post ${action === 'ignore' ? 'Ignored' : 'Removed'}`,
             description: `Post by @${post?.author.username} has been processed.`,
         });
@@ -1647,4 +1641,3 @@ function CreateSponsoredPostDialog() {
     </Dialog>
   );
 }
-

@@ -17,7 +17,7 @@ export interface CurrencyPackage {
 export let goldPackages: CurrencyPackage[] = [];
 export let diamondPackages: CurrencyPackage[] = [];
 export let conversionRates = {
-  diamond: { USD: 0, LD: 0 },
-  gold: { USD: 0, LD: 0 },
+  diamond: { USD: 0.5, LD: 100 },
+  gold: { USD: 0.01, LD: 1.9 },
 };
 export const PLATFORM_FEE = 0.10; // 10%
