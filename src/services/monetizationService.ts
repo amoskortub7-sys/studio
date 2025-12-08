@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -31,21 +32,21 @@ export async function updateMonetizationConfig(data: any): Promise<void> {
   }
 }
 
-export async function getPaymentDetails(): Promise<{ orange: MobileMoneyAccount; mtn: MobileMoneyAccount; }> {
+export async function getPaymentDetails(): Promise<{ orange: MobileMoneyAccount; mtn: MobileMoneyAccount; momoPSB: MobileMoneyAccount; }> {
     try {
         const docRef = doc(db, 'config', 'paymentDetails');
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             return docSnap.data() as any;
         }
-        return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }};
+        return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' }};
     } catch (error) {
         console.error("Error fetching payment details: ", error);
         throw new Error("Could not fetch payment details.");
     }
 }
 
-export async function updatePaymentDetails(details: { orange: MobileMoneyAccount; mtn: MobileMoneyAccount; }): Promise<void> {
+export async function updatePaymentDetails(details: { orange: MobileMoneyAccount; mtn: MobileMoneyAccount; momoPSB: MobileMoneyAccount; }): Promise<void> {
     try {
         const docRef = doc(db, 'config', 'paymentDetails');
         await updateDoc(docRef, details);

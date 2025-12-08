@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -29,7 +30,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { Separator } from '@/components/ui/separator';
 import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 import { ContactSupportDialog } from '@/app/settings/page';
-import type { CurrencyPackage } from '@/lib/monetization-config';
+import type { CurrencyPackage, MobileMoneyAccount } from '@/lib/data';
 import { getMonetizationConfig, getPaymentDetails, createPurchaseRequest, getTransactions } from '@/services/monetizationService';
 import { AppContext } from '@/components/app-shell';
 
@@ -50,7 +51,7 @@ export default function BuyCurrencyPage() {
 
   const [goldPackages, setGoldPackages] = React.useState<CurrencyPackage[]>([]);
   const [diamondPackages, setDiamondPackages] = React.useState<CurrencyPackage[]>([]);
-  const [paymentDetails, setPaymentDetails] = React.useState<{ orange: { name: string; number: string; }; mtn: { name: string; number: string; }; }>({ orange: { name: '', number: '' }, mtn: { name: '', number: '' }});
+  const [paymentDetails, setPaymentDetails] = React.useState<{ orange: MobileMoneyAccount, mtn: MobileMoneyAccount, momoPSB: MobileMoneyAccount }>({ orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' } });
   
   React.useEffect(() => {
     const fetchConfig = async () => {
@@ -138,7 +139,12 @@ function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
 
 
 function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: CurrencyPackage; currencyType: Currency; user: (typeof mockUsers)[0]; paymentDetails: any; }) {
-  const [selectedPrice, setSelectedPrice] = React.useState(pkg.prices[0]);
+  // Only use USD prices
+  const usdPrice = pkg.prices.find(p => p.currency === 'USD');
+
+  if (!usdPrice) {
+    return null; // Don't render card if no USD price is available
+  }
 
   return (
     <Card className={cn("flex flex-col relative", pkg.isVIP && "border-primary border-2")}>
@@ -156,25 +162,11 @@ function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: Currenc
       </CardHeader>
       <CardContent className="flex-1 text-center">
         <p className="text-3xl font-bold">
-          {pkg.prices.length > 1 ? selectedPrice.display : pkg.prices[0].display}
+          {usdPrice.display}
         </p>
-        {pkg.prices.length > 1 && (
-            <div className="mt-4 flex justify-center gap-2">
-                {pkg.prices.map(p => (
-                    <Button 
-                        key={p.currency}
-                        variant={selectedPrice.currency === p.currency ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedPrice(p)}
-                    >
-                        Pay in {p.currency}
-                    </Button>
-                ))}
-            </div>
-        )}
       </CardContent>
       <CardFooter>
-        <PaymentDialog pkg={pkg} price={selectedPrice} user={user} paymentDetails={paymentDetails}>
+        <PaymentDialog pkg={pkg} price={usdPrice} user={user} paymentDetails={paymentDetails}>
             <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
         </PaymentDialog>
       </CardFooter>
@@ -299,7 +291,7 @@ function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: Cu
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                     <Card className="bg-secondary/50">
                                         <CardHeader>
-                                            <CardTitle className="text-base text-orange-500">Orange Money</CardTitle>
+                                            <CardTitle className="text-base text-orange-500">Orange Money (Liberia 🇱🇷)</CardTitle>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
                                             <p><strong>Name:</strong> {paymentDetails.orange.name}</p>
@@ -308,11 +300,20 @@ function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: Cu
                                     </Card>
                                     <Card className="bg-secondary/50">
                                         <CardHeader>
-                                            <CardTitle className="text-base text-yellow-500">MTN Momo</CardTitle>
+                                            <CardTitle className="text-base text-yellow-500">MTN Momo (Liberia 🇱🇷)</CardTitle>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
                                             <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
                                             <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card className="bg-secondary/50 sm:col-span-2">
+                                        <CardHeader>
+                                            <CardTitle className="text-base text-green-500">Momo PSB (for 🇳🇬 users)</CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="space-y-1">
+                                            <p><strong>Name:</strong> {paymentDetails.momoPSB.name}</p>
+                                            <p><strong>Number:</strong> {paymentDetails.momoPSB.number}</p>
                                         </CardContent>
                                     </Card>
                                 </div>
