@@ -30,6 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Checkbox } from '@/components/ui/checkbox';
+import { AppContext } from '@/components/app-shell';
 
 
 declare global {
@@ -46,6 +47,15 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [resetEmail, setResetEmail] = React.useState('');
   const [isResettingPassword, setIsResettingPassword] = React.useState(false);
+  
+  const appContext = React.useContext(AppContext);
+
+  // --- Redirect if logged in ---
+  React.useEffect(() => {
+    if (appContext?.currentUser) {
+      router.push('/');
+    }
+  }, [appContext?.currentUser, router]);
 
 
   // Email form state
@@ -348,4 +358,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

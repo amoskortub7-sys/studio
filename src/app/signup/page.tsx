@@ -33,6 +33,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { AppContext } from '@/components/app-shell';
 
 
 declare global {
@@ -47,6 +48,15 @@ export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
+  
+  const appContext = React.useContext(AppContext);
+
+  // --- Redirect if logged in ---
+  React.useEffect(() => {
+    if (appContext?.currentUser) {
+      router.push('/');
+    }
+  }, [appContext?.currentUser, router]);
 
   // Shared form state
   const [name, setName] = React.useState('');
