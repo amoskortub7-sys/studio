@@ -4,7 +4,7 @@
 
 import { db } from '@/lib/firebase';
 import type { User } from '@/lib/data';
-import { collection, getDocs, doc, getDoc, updateDoc, query, where, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, query, where, deleteDoc, runTransaction } from 'firebase/firestore';
 
 // Helper to convert Firestore doc to our User type
 const userFromDoc = (doc: any): User => {
@@ -84,5 +84,48 @@ export async function deleteUserAccount(userId: string): Promise<void> {
     } catch (error) {
         console.error("Error deleting user account: ", error);
         throw new Error('Failed to delete user account.');
+    }
+}
+
+// Server-side function for toggling follow state
+export async function toggleFollow(targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
+    // This would be a Cloud Function in a real app, using context.auth.uid
+    // For simulation, we'll use a hardcoded current user ID.
+    const currentUserId = 'user-1';
+
+    if (currentUserId === targetUserId) {
+        throw new Error("You cannot follow yourself.");
+    }
+
+    const currentUserRef = doc(db, 'users', currentUserId);
+    const targetUserRef = doc(db, 'users', targetUserId);
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const currentUserDoc = await transaction.get(currentUserRef);
+            const targetUserDoc = await transaction.get(targetUserRef);
+
+            if (!currentUserDoc.exists() || !targetUserDoc.exists()) {
+                throw new Error("One or both users not found.");
+            }
+
+            const currentUserData = currentUserDoc.data();
+            const targetUserData = targetUserDoc.data();
+
+            if (isCurrentlyFollowing) {
+                // Unfollow
+                transaction.update(currentUserRef, { following: (currentUserData.following || 1) - 1 });
+                transaction.update(targetUserRef, { followers: (targetUserData.followers || 1) - 1 });
+                // In a real app, you'd also remove IDs from 'following' and 'followers' subcollections/arrays.
+            } else {
+                // Follow
+                transaction.update(currentUserRef, { following: (currentUserData.following || 0) + 1 });
+                transaction.update(targetUserRef, { followers: (targetUserData.followers || 0) + 1 });
+                // In a real app, you'd also add IDs to 'following' and 'followers' subcollections/arrays.
+            }
+        });
+    } catch (e) {
+        console.error("Follow transaction failed: ", e);
+        throw new Error("Could not complete follow action.");
     }
 }

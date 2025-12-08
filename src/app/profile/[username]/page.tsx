@@ -37,7 +37,8 @@ import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 import { isUserVerified } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
-import { getUser, updateUser, getFollowers, getFollowing } from '@/services/userService';
+import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
+import { createPayoutRequest, subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
 import { storage } from '@/lib/firebase';
@@ -68,7 +69,7 @@ export default function ProfilePage() {
   const isCurrentUserProfile = user?.id === currentUser?.id;
 
   const [isFollowing, setIsFollowing] = React.useState(false);
-  const [followersCount, setFollowersCount] = React.useState(user?.followers || 0);
+  const [followersCount, setFollowersCount] = React.useState(0);
   const [isSubscribed, setIsSubscribed] = React.useState(false);
 
   React.useEffect(() => {
@@ -112,16 +113,22 @@ export default function ProfilePage() {
     return <ProfileLoading />;
   }
 
-  const handleFollowToggle = () => {
+  const handleFollowToggle = async () => {
     if (isCurrentUserProfile) return;
-    if (isFollowing) {
-        setIsFollowing(false);
-        setFollowersCount(prev => prev - 1);
-        toast({ title: `Unfollowed ${user.name}` });
-    } else {
-        setIsFollowing(true);
-        setFollowersCount(prev => prev + 1);
-        toast({ title: `You are now following ${user.name}` });
+    
+    // Optimistic UI update
+    const currentlyFollowing = isFollowing;
+    setIsFollowing(!currentlyFollowing);
+    setFollowersCount(prev => currentlyFollowing ? prev - 1 : prev + 1);
+
+    try {
+        await toggleFollow(user.id, currentlyFollowing);
+        toast({ title: currentlyFollowing ? `Unfollowed ${user.name}` : `You are now following ${user.name}` });
+    } catch (error) {
+        // Revert UI on error
+        setIsFollowing(currentlyFollowing);
+        setFollowersCount(prev => currentlyFollowing ? prev + 1 : prev - 1);
+        toast({ variant: 'destructive', title: 'Action failed', description: 'Please try again.' });
     }
   };
 
@@ -142,50 +149,30 @@ export default function ProfilePage() {
   const handleSubscribe = async () => {
     if (isCurrentUserProfile || !user.creatorBalance || !appContext) return;
     const { setCurrentUser } = appContext;
+    const currentlySubscribed = isSubscribed;
+    
+    // Optimistic UI update
+    setIsSubscribed(!currentlySubscribed);
 
-    if (isSubscribed) {
-        // Cancel subscription logic
-        setIsSubscribed(false);
-        const updatedSubs = currentUser.subscriptions?.filter(id => id !== user.id)
-        setCurrentUser({...currentUser!, subscriptions: updatedSubs});
-        await updateUser(currentUser.id, { subscriptions: updatedSubs });
-
-        toast({ title: `Subscription to ${user.name} cancelled.` });
-    } else {
-        // Subscribe logic
-        toast({ title: 'Processing Subscription...', description: 'Please wait.'});
-
-        try {
-            const result = await processTransaction({
-                fromUserId: currentUser.id,
-                toUserId: user.id,
-                amount: 10,
-                currency: 'diamond',
-                type: 'subscription',
-            });
-            
-            if (result.success) {
-                const newSubs = [...(currentUser.subscriptions || []), user.id];
-                setCurrentUser({
-                    ...currentUser!, 
-                    diamonds: result.newBalance!,
-                    subscriptions: newSubs,
-                });
-                await updateUser(currentUser.id, { subscriptions: newSubs });
-                
-                setIsSubscribed(true);
-                toast({ title: `Subscribed to ${user.name}! 10 💎 has been deducted.` });
-            } else {
-                toast({
-                    variant: 'destructive',
-                    title: 'Subscription Failed',
-                    description: result.message || 'Please check your balance.',
-                    action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Diamonds</Button></Link> : undefined
-                });
-            }
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Subscription Error', description: 'Could not complete the transaction.' });
-        }
+    try {
+      const result = await subscribeToCreator(user.id, currentlySubscribed);
+      
+      if (result.success) {
+        setCurrentUser({ ...currentUser!, diamonds: result.newBalance! });
+        toast({ title: result.message });
+      } else {
+        // Revert UI on failure
+        setIsSubscribed(currentlySubscribed);
+        toast({
+            variant: 'destructive',
+            title: 'Subscription Failed',
+            description: result.message,
+            action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Diamonds</Button></Link> : undefined
+        });
+      }
+    } catch (error: any) {
+        setIsSubscribed(currentlySubscribed);
+        toast({ variant: 'destructive', title: 'Subscription Error', description: error.message || 'Could not complete the transaction.' });
     }
   };
   

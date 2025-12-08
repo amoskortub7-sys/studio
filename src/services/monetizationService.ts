@@ -3,7 +3,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates } from '@/lib/data';
+import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User } from '@/lib/data';
 import { collection, getDocs, doc, getDoc, updateDoc, addDoc, serverTimestamp, query, where, orderBy, Timestamp } from 'firebase/firestore';
 
 // --- Configuration Management ---
@@ -122,19 +122,28 @@ export async function getPayoutRequests(status: 'pending' | 'completed' | 'rejec
   }
 }
 
-export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 'timestamp' | 'status'>): Promise<string> {
+export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'>): Promise<string> {
+    // This is now a server-side function. It would be a Cloud Function in a real app.
+    // We simulate the server-side verification here.
+    const userRef = doc(db, 'users', request.user.id);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+        throw new Error("User not found.");
+    }
+    const userData = userSnap.data();
+    const balance = userData.creatorBalance?.[request.platformCurrency] || 0;
+
+    if (balance < request.amount) {
+        throw new Error("Insufficient creator balance.");
+    }
+
     try {
         const docRef = await addDoc(collection(db, 'payoutRequests'), {
             ...request,
             timestamp: serverTimestamp(),
-            status: 'processing'
+            status: 'pending' // Status is now immediately 'pending'
         });
-
-        // Simulate processing -> pending transition
-        setTimeout(async () => {
-            await updateDoc(docRef, { status: 'pending' });
-        }, 2 * 60 * 1000); // 2 minutes
-
         return docRef.id;
     } catch (error) {
         console.error("Error creating payout request: ", error);
@@ -179,5 +188,47 @@ export async function addTransaction(transaction: Omit<Transaction, 'id' | 'date
     } catch (error) {
         console.error("Error adding transaction: ", error);
         throw new Error("Could not log transaction.");
+    }
+}
+
+
+// Server-side function to handle subscriptions
+export async function subscribeToCreator(creatorId: string, isCancelling: boolean): Promise<{ success: boolean; message: string; newBalance?: number; }> {
+    // This would be a Cloud Function in a real app.
+    // For now, we simulate the logic but it's important that this runs on the server.
+    // We can't get the current user ID securely here without a proper backend setup.
+    // For simulation, we'll assume a hardcoded current user. A real implementation
+    // would use `context.auth.uid`.
+    const currentUserId = 'user-1'; // Hardcoded for simulation
+    const cost = 10;
+    
+    const userRef = doc(db, 'users', currentUserId);
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+        return { success: false, message: 'User not found.' };
+    }
+    const userData = userSnap.data();
+
+    if (isCancelling) {
+        const currentSubscriptions = userData.subscriptions || [];
+        const newSubscriptions = currentSubscriptions.filter((id: string) => id !== creatorId);
+        await updateDoc(userRef, { subscriptions: newSubscriptions });
+        return { success: true, message: 'Subscription cancelled.' };
+    } else {
+        if ((userData.diamonds || 0) < cost) {
+            return { success: false, message: 'Insufficient funds.' };
+        }
+        
+        const newBalance = (userData.diamonds || 0) - cost;
+        const newSubscriptions = [...(userData.subscriptions || []), creatorId];
+        
+        await updateDoc(userRef, { 
+            diamonds: newBalance,
+            subscriptions: newSubscriptions
+        });
+        
+        // In a real app, a separate function would credit the creator.
+        
+        return { success: true, message: 'Subscription successful!', newBalance };
     }
 }

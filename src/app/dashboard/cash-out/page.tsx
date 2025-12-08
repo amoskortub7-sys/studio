@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/components/app-shell';
+import { createPayoutRequest, getPayoutRequests as fetchPayoutHistory } from '@/services/monetizationService';
 
 
 const minWithdrawal = {
@@ -50,12 +51,6 @@ type SavedAccount = {
     accountNumber: string;
 }
 
-const mockPayoutHistory: PayoutRequest[] = [
-    { id: 'payout-1', timestamp: new Date(new Date().setDate(new Date().getDate() - 2)), amount: 1000, platformCurrency: 'gold', realCurrency: 'USD', finalAmount: 9.00, provider: 'orange', status: 'completed' },
-    { id: 'payout-2', timestamp: new Date(new Date().setDate(new Date().getDate() - 5)), amount: 100, platformCurrency: 'diamond', realCurrency: 'USD', finalAmount: 45.00, provider: 'mtn', status: 'completed' },
-    { id: 'payout-3', timestamp: new Date(new Date().setDate(new Date().getDate() - 10)), amount: 2000, platformCurrency: 'gold', realCurrency: 'LD', finalAmount: 3420, provider: 'orange', status: 'rejected' },
-];
-
 const mockSavedAccounts: SavedAccount[] = [
     { id: 'saved-1', provider: 'orange', name: 'Amos Kortu', accountNumber: '0778451835' },
 ];
@@ -65,7 +60,7 @@ export default function CashOutPage() {
   const { toast } = useToast();
   const appContext = React.useContext(AppContext);
   
-  const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>(mockPayoutHistory);
+  const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>([]);
   const [savedAccounts, setSavedAccounts] = React.useState<SavedAccount[]>(mockSavedAccounts);
   const [saveAccount, setSaveAccount] = React.useState(true);
 
@@ -88,6 +83,14 @@ export default function CashOutPage() {
   
   if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   const { currentUser } = appContext;
+
+  React.useEffect(() => {
+    const loadHistory = async () => {
+        const history = await fetchPayoutHistory();
+        setPayoutHistory(history as any);
+    };
+    loadHistory();
+  }, []);
 
   const convertedAmount = React.useMemo(() => {
     if (!platformCurrency || !realCurrency || !withdrawAmount) return 0;
@@ -162,48 +165,61 @@ export default function CashOutPage() {
     return () => clearTimeout(timer);
   }, [showVerification, countdown, toast]);
 
-  const handleVerifyAndSubmit = () => {
+  const handleVerifyAndSubmit = async () => {
     setIsVerifying(true);
 
-    setTimeout(() => {
-      if (verificationCode !== generatedCode) {
+    if (verificationCode !== generatedCode) {
         toast({ variant: 'destructive', title: "Invalid verification code." });
         setIsVerifying(false);
         return;
-      }
+    }
+    
+    if(!platformCurrency || !realCurrency || !provider || !accountName || !accountNumber || !currentUser) {
+        toast({ variant: 'destructive', title: "Missing information." });
+        setIsVerifying(false);
+        return;
+    }
+
+    try {
+        const newRequestId = await createPayoutRequest({
+            user: currentUser,
+            amount: parseFloat(withdrawAmount),
+            currency: realCurrency,
+            platformCurrency: platformCurrency,
+            provider,
+            accountName,
+            accountNumber,
+        });
+
+        const newRequest: PayoutRequest = {
+            id: newRequestId,
+            timestamp: new Date(),
+            amount: parseFloat(withdrawAmount),
+            platformCurrency,
+            realCurrency,
+            finalAmount,
+            provider,
+            status: 'processing'
+        };
       
-      if(!platformCurrency || !realCurrency || !provider) return;
+        setPayoutHistory(prev => [newRequest, ...prev]);
 
-      const newRequest: PayoutRequest = {
-          id: `payout-${Date.now()}`,
-          timestamp: new Date(),
-          amount: parseFloat(withdrawAmount),
-          platformCurrency,
-          realCurrency,
-          finalAmount,
-          provider,
-          status: 'processing'
-      };
-      
-      setPayoutHistory(prev => [newRequest, ...prev]);
+        if (saveAccount && !savedAccounts.some(acc => acc.accountNumber === accountNumber)) {
+            const newSavedAccount: SavedAccount = { id: `saved-${Date.now()}`, provider, name: accountName, accountNumber };
+            setSavedAccounts(prev => [...prev, newSavedAccount]);
+        }
 
-      if (saveAccount && !savedAccounts.some(acc => acc.accountNumber === accountNumber)) {
-          const newSavedAccount: SavedAccount = { id: `saved-${Date.now()}`, provider, name: accountName, accountNumber };
-          setSavedAccounts(prev => [...prev, newSavedAccount]);
-      }
+        toast({
+            title: "Payout Request Submitted!",
+            description: `Your request for ${finalAmount.toFixed(2)} ${realCurrency} has been received and is being processed.`,
+        });
+        resetForm();
 
-      // Simulate backend processing for status update
-      setTimeout(() => {
-          setPayoutHistory(prev => prev.map(p => p.id === newRequest.id ? {...p, status: 'pending'} : p));
-      }, 2 * 60 * 1000 + 1000); // 2 minutes + 1 second for cancellation window
-
-      toast({
-          title: "Payout Request Submitted!",
-          description: `Your request for ${finalAmount.toFixed(2)} ${realCurrency} has been received and is being processed. A confirmation has been sent to your email.`,
-      });
-      setIsVerifying(false);
-      resetForm();
-    }, 1000);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: "Submission Failed", description: error.message });
+    } finally {
+        setIsVerifying(false);
+    }
   }
   
   const handleCancelRequest = (requestId: string) => {
@@ -567,5 +583,3 @@ function StatusTracker({ status }: { status: PayoutRequest['status'] }) {
         </div>
     );
 }
-
-    
