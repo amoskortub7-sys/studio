@@ -815,7 +815,6 @@ function UserDetailsDialog({ user }: { user: User }) {
                         </div>
                          <Separator className="my-4"/>
                          <h4 className="font-semibold mb-2">Badges</h4>
-                         {/* Removed commented out badges for cleanup */}
                     </div>
                     <div>
                          <h4 className="font-semibold mb-2">Top Posts</h4>
@@ -1202,7 +1201,6 @@ function AdminRoleManager({ title, description, role, users, setUsers, superAdmi
                         role={role}
                         onAddAdmins={handleAddAdmins}
                         allUsers={users}
-                        currentAdmins={currentAdmins}
                         superAdminId={superAdminId}
                      >
                         <Button variant="outline" className="w-full">
@@ -1215,7 +1213,7 @@ function AdminRoleManager({ title, description, role, users, setUsers, superAdmi
     );
 }
 
-function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, superAdminId }: { children: React.ReactNode, role: 'financial' | 'moderator', onAddAdmins: (newAdmins: User[]) => void, allUsers: User[], currentAdmins: User[], superAdminId: string }) {
+function AddAdminDialog({ children, role, onAddAdmins, allUsers, superAdminId }: { children: React.ReactNode, role: 'financial' | 'moderator', onAddAdmins: (newAdmins: User[]) => void, allUsers: User[], superAdminId: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -1224,7 +1222,9 @@ function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, 
     const MAX_ADMINS = 5;
 
     // Users who are not the super admin and not already an admin of any type
-    const eligibleUsers = allUsers.filter(u => u.id !== superAdminId && !u.adminRole);
+    const eligibleUsers = React.useMemo(() => {
+        return allUsers.filter(u => u.id !== superAdminId && !u.adminRole);
+    }, [allUsers, superAdminId]);
     
     const filteredUsers = eligibleUsers.filter(u => 
         u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -1236,7 +1236,8 @@ function AddAdminDialog({ children, role, onAddAdmins, allUsers, currentAdmins, 
         if (isSelected) {
             setSelectedUsers(prev => prev.filter(su => su.id !== user.id));
         } else {
-            if (currentAdmins.length + selectedUsers.length >= MAX_ADMINS) {
+            const currentAdminCount = allUsers.filter(u => u.adminRole === role).length;
+            if (currentAdminCount + selectedUsers.length >= MAX_ADMINS) {
                 toast({ variant: 'destructive', title: `You can only have up to ${MAX_ADMINS} ${role} admins.` });
                 return;
             }

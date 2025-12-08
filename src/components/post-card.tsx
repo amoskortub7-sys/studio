@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -36,6 +37,7 @@ import { db } from '@/lib/firebase';
 import { doc, onSnapshot, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { summarizePost } from '@/ai/flows/summarize-post';
 import { Alert, AlertDescription } from './ui/alert';
+import { LinkPreviewCard } from './link-preview-card';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -779,28 +781,5 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
       {Icon && <Icon className={cn("h-5 w-5", isToggled && "fill-current")} />}
       {children}
     </Button>
-  );
-}
-
-function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
-  return (
-    <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg border overflow-hidden hover:bg-accent transition-colors">
-      <div className="flex flex-col sm:flex-row">
-        <div className="relative w-full sm:w-1/3 aspect-video sm:aspect-square">
-           <Image
-            src={preview.image.imageUrl}
-            alt={preview.title}
-            fill
-            className="object-cover"
-            data-ai-hint={preview.image.imageHint}
-          />
-        </div>
-        <div className="p-4 flex-1">
-          <p className="text-sm font-semibold">{preview.title}</p>
-          <p className="text-xs text-muted-foreground line-clamp-2">{preview.description}</p>
-          <p className="text-xs text-muted-foreground mt-2 uppercase">{new URL(preview.url).hostname}</p>
-        </div>
-      </div>
-    </a>
   );
 }

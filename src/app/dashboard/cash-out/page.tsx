@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -19,6 +20,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
+import { AppContext } from '@/components/app-shell';
 
 
 const minWithdrawal = {
@@ -61,7 +63,8 @@ const mockSavedAccounts: SavedAccount[] = [
 export default function CashOutPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [currentUser, setCurrentUser] = React.useState(mockUsers[0]);
+  const appContext = React.useContext(AppContext);
+  
   const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>(mockPayoutHistory);
   const [savedAccounts, setSavedAccounts] = React.useState<SavedAccount[]>(mockSavedAccounts);
   const [saveAccount, setSaveAccount] = React.useState(true);
@@ -82,6 +85,9 @@ export default function CashOutPage() {
   const [generatedCode, setGeneratedCode] = React.useState('');
   const [isVerifying, setIsVerifying] = React.useState(false);
   const [countdown, setCountdown] = React.useState(120); // 2 minutes
+  
+  if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  const { currentUser } = appContext;
 
   const convertedAmount = React.useMemo(() => {
     if (!platformCurrency || !realCurrency || !withdrawAmount) return 0;
@@ -154,7 +160,7 @@ export default function CashOutPage() {
         });
     }
     return () => clearTimeout(timer);
-  }, [showVerification, countdown]);
+  }, [showVerification, countdown, toast]);
 
   const handleVerifyAndSubmit = () => {
     setIsVerifying(true);
