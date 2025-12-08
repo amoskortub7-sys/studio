@@ -112,28 +112,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
   React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        // User is signed in.
-        const userProfile = await getUser(user.uid);
+    // This is a simplified "login" that defaults to user-1.
+    const getMockUser = async () => {
+        const userProfile = await getUser("user-1");
         setCurrentUser(userProfile);
-      } else {
-        // User is signed out.
-        setCurrentUser(null);
-      }
-      setIsLoadingUser(false);
-    });
-    return () => unsubscribe();
+        setIsLoadingUser(false);
+    }
+    getMockUser();
   }, []);
 
   const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
   const isPublicPage = publicPages.includes(pathname);
 
-  React.useEffect(() => {
-    if (!isLoadingUser && !currentUser && !isPublicPage) {
-      router.push('/login');
-    }
-  }, [isLoadingUser, currentUser, isPublicPage, router]);
+  // This effect is disabled to prevent redirects.
+  // React.useEffect(() => {
+  //   if (!isLoadingUser && !currentUser && !isPublicPage) {
+  //     router.push('/login');
+  //   }
+  // }, [isLoadingUser, currentUser, isPublicPage, router]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -170,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
+    // Since auth is disabled, this will just redirect.
     toast({ title: "Logged out successfully" });
     router.push('/login');
     if (isMobileMenuOpen) setIsMobileMenuOpen(false);
@@ -256,7 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (isLoadingUser || (!currentUser && !isPublicPage)) {
+  if (isLoadingUser || !currentUser) {
       return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -568,3 +564,5 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
+
+    
