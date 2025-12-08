@@ -909,7 +909,7 @@ function PaymentDetailsCard({ paymentDetails, setPaymentDetails }: { paymentDeta
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
           <div>
-            <p className="font-semibold text-orange-500">Orange Money (Liberia 🇱🇷)</p>
+            <p className="font-semibold text-orange-500">Orange Money (Liberia)</p>
             <p className="text-sm">{paymentDetails.orange.name} - {paymentDetails.orange.number}</p>
           </div>
           <EditPaymentDialog provider="orange" details={paymentDetails} onSave={handleSave}>
@@ -918,7 +918,7 @@ function PaymentDetailsCard({ paymentDetails, setPaymentDetails }: { paymentDeta
         </div>
         <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
           <div>
-            <p className="font-semibold text-yellow-500">MTN Momo (Liberia 🇱🇷)</p>
+            <p className="font-semibold text-yellow-500">Lonestar Cell MTN Momo</p>
             <p className="text-sm">{paymentDetails.mtn.name} - {paymentDetails.mtn.number}</p>
           </div>
           <EditPaymentDialog provider="mtn" details={paymentDetails} onSave={handleSave}>
@@ -927,7 +927,7 @@ function PaymentDetailsCard({ paymentDetails, setPaymentDetails }: { paymentDeta
         </div>
         <div className="flex items-center justify-between p-3 rounded-md bg-secondary">
           <div>
-            <p className="font-semibold text-green-500">Momo PSB (Nigeria 🇳🇬)</p>
+            <p className="font-semibold text-green-500">Momo PSB (Nigeria)</p>
             <p className="text-sm">{paymentDetails.momoPSB.name} - {paymentDetails.momoPSB.number}</p>
           </div>
           <EditPaymentDialog provider="momoPSB" details={paymentDetails} onSave={handleSave}>
@@ -946,7 +946,7 @@ function EditPaymentDialog({ children, provider, details, onSave }: { children: 
 
   const providerNames = {
     orange: 'Orange Money (Liberia)',
-    mtn: 'MTN Momo (Liberia)',
+    mtn: 'Lonestar Cell MTN Momo',
     momoPSB: 'Momo PSB (Nigeria)'
   }
 

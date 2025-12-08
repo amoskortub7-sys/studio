@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -39,7 +40,11 @@ export async function getPaymentDetails(): Promise<{ orange: MobileMoneyAccount;
         if (docSnap.exists()) {
             return docSnap.data() as any;
         }
-        return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' }};
+        return { 
+            orange: { name: '', number: '' }, 
+            mtn: { name: 'Kortu Joseph', number: '+231886567961' }, 
+            momoPSB: { name: 'Kortu Joseph', number: '+231886567961' }
+        };
     } catch (error) {
         console.error("Error fetching payment details: ", error);
         throw new Error("Could not fetch payment details.");

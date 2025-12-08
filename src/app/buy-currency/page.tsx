@@ -291,7 +291,7 @@ function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: Cu
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                     <Card className="bg-secondary/50">
                                         <CardHeader>
-                                            <CardTitle className="text-base text-orange-500">Orange Money (Liberia 🇱🇷)</CardTitle>
+                                            <CardTitle className="text-base text-orange-500">Orange Money (Liberia)</CardTitle>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
                                             <p><strong>Name:</strong> {paymentDetails.orange.name}</p>
@@ -300,20 +300,12 @@ function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: Cu
                                     </Card>
                                     <Card className="bg-secondary/50">
                                         <CardHeader>
-                                            <CardTitle className="text-base text-yellow-500">MTN Momo (Liberia 🇱🇷)</CardTitle>
+                                            <CardTitle className="text-base text-yellow-500">Lonestar Cell MTN Momo</CardTitle>
+                                            <CardDescription>For Liberia, Nigeria, Ghana, South Africa & more.</CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-1">
                                             <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
                                             <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
-                                        </CardContent>
-                                    </Card>
-                                    <Card className="bg-secondary/50 sm:col-span-2">
-                                        <CardHeader>
-                                            <CardTitle className="text-base text-green-500">Momo PSB (for 🇳🇬 users)</CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> {paymentDetails.momoPSB.name}</p>
-                                            <p><strong>Number:</strong> {paymentDetails.momoPSB.number}</p>
                                         </CardContent>
                                     </Card>
                                 </div>
