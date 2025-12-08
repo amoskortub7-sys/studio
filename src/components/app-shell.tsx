@@ -112,13 +112,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
   React.useEffect(() => {
-    // This is a simplified "login" that defaults to user-1.
-    const getMockUser = async () => {
-        const userProfile = await getUser("user-1");
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in, see docs for a list of available properties
+        // https://firebase.google.com/docs/reference/js/firebase.User
+        const userProfile = await getUser(user.uid);
         setCurrentUser(userProfile);
-        setIsLoadingUser(false);
-    }
-    getMockUser();
+      } else {
+        // User is signed out
+        setCurrentUser(null);
+      }
+      setIsLoadingUser(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
@@ -170,10 +177,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    // Since auth is disabled, this will just redirect.
-    toast({ title: "Logged out successfully" });
-    router.push('/login');
-    if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    try {
+      await signOut(auth);
+      toast({ title: "Logged out successfully" });
+      router.push('/login');
+      if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    } catch (error) {
+      toast({ variant: 'destructive', title: "Logout failed", description: "Please try again." });
+    }
   };
 
 
@@ -573,5 +584,3 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
-
-    
