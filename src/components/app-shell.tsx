@@ -124,12 +124,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
   const isPublicPage = publicPages.includes(pathname);
 
-  // This effect is disabled to prevent redirects.
-  // React.useEffect(() => {
-  //   if (!isLoadingUser && !currentUser && !isPublicPage) {
-  //     router.push('/login');
-  //   }
-  // }, [isLoadingUser, currentUser, isPublicPage, router]);
+  // This effect handles redirection after the user state is determined.
+  React.useEffect(() => {
+    if (!isLoadingUser) {
+      if (currentUser && isPublicPage) {
+        router.push('/');
+      } else if (!currentUser && !isPublicPage) {
+        router.push('/login');
+      }
+    }
+  }, [isLoadingUser, currentUser, isPublicPage, router, pathname]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -252,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (isLoadingUser || !currentUser) {
+  if (isLoadingUser || (!currentUser && !isPublicPage)) {
       return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -266,6 +270,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isPublicPage) {
     return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+  }
+
+  // This should not be reached if redirects are working, but as a fallback.
+  if (!currentUser) {
+    return <div className="flex h-screen w-full items-center justify-center bg-background"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
   }
 
   if (isMobile) {
