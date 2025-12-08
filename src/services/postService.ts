@@ -1,9 +1,11 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import type { Post, User } from '@/lib/data';
-import { collection, getDocs, addDoc, serverTimestamp, query, orderBy, Timestamp } from 'firebase/firestore';
+import type { Post } from '@/lib/data';
+import { collection, getDocs, addDoc, serverTimestamp, query, orderBy, Timestamp, limit, startAfter, doc, getDoc } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
+
+const POST_BATCH_SIZE = 10;
 
 // Helper to convert Firestore docs to our Post type
 const postFromDoc = (doc: any): Post => {
@@ -24,16 +26,38 @@ const postFromDoc = (doc: any): Post => {
 };
 
 
-export async function getPosts(): Promise<Post[]> {
+export async function getPosts(lastVisiblePostId?: string): Promise<{ posts: Post[], lastVisibleId: string | null }> {
   try {
     const postsCol = collection(db, 'posts');
-    const q = query(postsCol, orderBy('createdAt', 'desc'));
+    let q;
+
+    if (lastVisiblePostId) {
+      const lastVisibleDoc = await getDoc(doc(db, 'posts', lastVisiblePostId));
+      q = query(
+        postsCol, 
+        orderBy('createdAt', 'desc'), 
+        startAfter(lastVisibleDoc),
+        limit(POST_BATCH_SIZE)
+      );
+    } else {
+      q = query(
+        postsCol, 
+        orderBy('createdAt', 'desc'), 
+        limit(POST_BATCH_SIZE)
+      );
+    }
+
     const postSnapshot = await getDocs(q);
     const postList = postSnapshot.docs.map(doc => postFromDoc(doc));
-    return postList;
+    
+    const lastVisible = postSnapshot.docs[postSnapshot.docs.length - 1];
+    const lastVisibleId = lastVisible ? lastVisible.id : null;
+
+    return { posts: postList, lastVisibleId };
+    
   } catch (error) {
     console.error("Error fetching posts: ", error);
-    return [];
+    return { posts: [], lastVisibleId: null };
   }
 }
 
