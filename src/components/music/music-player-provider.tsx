@@ -6,6 +6,7 @@ import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
 import { InterstitialAd } from './interstitial-ad';
 import { mockDownloadedSongIds } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
 
@@ -62,6 +63,7 @@ const initialState: MusicPlayerState = {
 
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MusicPlayerState>(initialState);
+  const { toast } = useToast();
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const originalPlaylistRef = useRef<Song[]>([]);
@@ -222,6 +224,15 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     });
   }
 
+  const cacheUrls = (urls: string[]) => {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'CACHE_URLS',
+        payload: urls,
+      });
+    }
+  };
+
   const handleAdClose = () => {
     if (state.interstitialRequest) {
       state.interstitialRequest.onComplete();
@@ -234,7 +245,9 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       interstitialRequest: {
         adCount: 1,
         onComplete: () => {
+          cacheUrls([song.src, song.album.cover.imageUrl]);
           setPlayerState({ downloadedSongs: new Set(state.downloadedSongs).add(song.id) });
+          toast({ title: "Download started!", description: "The song will be available offline shortly." });
         }
       }
     });
@@ -245,9 +258,12 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       interstitialRequest: {
         adCount: 2,
         onComplete: () => {
+          const urlsToCache = songs.flatMap(song => [song.src, song.album.cover.imageUrl]);
+          cacheUrls(urlsToCache);
           const newDownloadedSongs = new Set(state.downloadedSongs);
           songs.forEach(song => newDownloadedSongs.add(song.id));
           setPlayerState({ downloadedSongs: newDownloadedSongs });
+          toast({ title: "Album download started!", description: "Songs will be available offline shortly." });
         }
       }
     });
