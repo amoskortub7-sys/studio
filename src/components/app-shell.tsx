@@ -76,9 +76,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
   const isPublicPage = publicPages.includes(pathname);
 
-  // This effect handles redirection after the user state is determined.
+  // This effect handles redirection based on auth state.
   React.useEffect(() => {
-    // If a user is "logged in" (we have a currentUser) and they are on a public page, redirect them home.
+    // If there's no user and we are on a protected page, redirect to login.
+    if (!currentUser && !isPublicPage) {
+      router.push('/login');
+    }
+    
+    // If a user is "logged in" and they are on a public page, redirect them home.
     if (currentUser && isPublicPage) {
       router.push('/');
     }
@@ -206,7 +211,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (!currentUser) {
+  if (!currentUser && !isPublicPage) {
       return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -243,7 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="bottom" className="h-[90vh] rounded-t-2xl p-0">
-                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
+                  <CreatePostForm user={currentUser!} onPostCreated={() => setIsCreatePostOpen(false)} isSheet onAction={() => setIsCreatePostOpen(false)} />
                 </SheetContent>
               </Sheet>
               <Link href="/search">
@@ -263,10 +268,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </SheetHeader>
                     <div className="flex flex-col h-full">
                         <header className="p-4">
-                            <Link href={`/profile/${currentUser.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
-                                <UserAvatar user={currentUser} className="h-14 w-14" />
-                                <p className="mt-2 text-lg font-bold group-hover:underline">{currentUser.name}</p>
-                                <p className="text-sm text-muted-foreground">@{currentUser.username}</p>
+                            <Link href={`/profile/${currentUser!.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
+                                <UserAvatar user={currentUser!} className="h-14 w-14" />
+                                <p className="mt-2 text-lg font-bold group-hover:underline">{currentUser!.name}</p>
+                                <p className="text-sm text-muted-foreground">@{currentUser!.username}</p>
                             </Link>
                         </header>
                         <Separator />
@@ -285,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <Download /> Install App
                                 </Button>
                             )}
-                            <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
+                            <Link href={`/profile/${currentUser!.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
                                 </Button>
@@ -370,12 +375,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button aria-label="Profile">
-                       <UserAvatar user={currentUser} className="h-8 w-8"/>
+                       <UserAvatar user={currentUser!} className="h-8 w-8"/>
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuItem asChild>
-                      <Link href={`/profile/${currentUser.username}`}>Profile</Link>
+                      <Link href={`/profile/${currentUser!.username}`}>Profile</Link>
                     </DropdownMenuItem>
                      <DropdownMenuItem asChild>
                         <Link href="/settings">Settings</Link>
@@ -413,9 +418,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
-             <Link href={`/profile/${currentUser.username}`}>
+             <Link href={`/profile/${currentUser!.username}`}>
                 <Button
-                    variant={pathname === `/profile/${currentUser.username}` ? 'secondary' : 'ghost'}
+                    variant={pathname === `/profile/${currentUser!.username}` ? 'secondary' : 'ghost'}
                     className="w-full justify-start gap-3 px-4 py-6 text-base"
                 >
                     <User className="h-5 w-5" />
@@ -436,16 +441,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button className="mt-4 w-full">Create Post</Button>
               </DialogTrigger>
               <DialogContent className="p-0">
-                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
+                  <CreatePostForm user={currentUser!} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
               </DialogContent>
             </Dialog>
           </nav>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
                <button className="mt-auto group w-full text-left">
-                <UserAvatar user={currentUser} />
-                <p className="mt-2 text-sm font-semibold group-hover:underline">{currentUser.name}</p>
-                <p className="text-xs text-muted-foreground">@{currentUser.username}</p>
+                <UserAvatar user={currentUser!} />
+                <p className="mt-2 text-sm font-semibold group-hover:underline">{currentUser!.name}</p>
+                <p className="text-xs text-muted-foreground">@{currentUser!.username}</p>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
