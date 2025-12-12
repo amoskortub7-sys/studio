@@ -1,9 +1,12 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import type { User } from '@/lib/data';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { auth } from '@/lib/firebase';
+
 
 // Helper to convert Firestore doc to User type
 const fromFirestore = (doc: any): User => {
@@ -13,6 +16,7 @@ const fromFirestore = (doc: any): User => {
         ...data,
         createdAt: data.createdAt?.toDate(),
         lastVerified: data.lastVerified?.toDate(),
+        dob: data.dob?.toDate(),
     } as User;
 }
 
@@ -53,12 +57,34 @@ export async function getFollowing(userId: string): Promise<User[]> {
     return allUsers.filter(u => u.id !== userId).slice(5, 10); // Mocked
 }
 
-export async function updateUser(userId: string, data: Partial<User>): Promise<void> {
-  const userRef = doc(db, 'users', userId);
-  // Firestore doesn't like 'id' in the data
-  const dataToUpdate = { ...data };
-  delete (dataToUpdate as any).id;
-  await updateDoc(userRef, dataToUpdate);
+export async function updateUser(
+    userId: string, 
+    data: Partial<User>, 
+    avatarFile?: File | null, 
+    coverFile?: File | null
+): Promise<void> {
+    const userRef = doc(db, 'users', userId);
+    const dataToUpdate = { ...data };
+
+    if (avatarFile) {
+        const storageRef = ref(storage, `avatars/${userId}-${avatarFile.name}`);
+        await uploadBytes(storageRef, avatarFile);
+        const avatarUrl = await getDownloadURL(storageRef);
+        if (!dataToUpdate.avatar) dataToUpdate.avatar = { id: '', imageUrl: '', description: '', imageHint: '' };
+        dataToUpdate.avatar!.imageUrl = avatarUrl;
+    }
+
+    if (coverFile) {
+        const storageRef = ref(storage, `covers/${userId}-${coverFile.name}`);
+        await uploadBytes(storageRef, coverFile);
+        const coverUrl = await getDownloadURL(storageRef);
+        if (!dataToUpdate.coverPhoto) dataToUpdate.coverPhoto = { id: '', imageUrl: '', description: '', imageHint: '' };
+        dataToUpdate.coverPhoto!.imageUrl = coverUrl;
+    }
+
+    // Firestore doesn't like 'id' in the data
+    delete (dataToUpdate as any).id;
+    await updateDoc(userRef, dataToUpdate);
 }
 
 export async function deleteUserAccount(userId: string): Promise<void> {

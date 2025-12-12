@@ -35,8 +35,8 @@ export default function LoginPage() {
 
   React.useEffect(() => {
     // Make sure recaptcha is only rendered once.
-    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+    if (typeof window !== 'undefined' && !(window as any).recaptchaVerifier) {
+      (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         'size': 'invisible',
         'callback': (response: any) => {
           // reCAPTCHA solved, allow signInWithPhoneNumber.
@@ -80,8 +80,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      toast({ title: 'Login Successful', description: 'Welcome back!' });
-      router.push('/');
+      // Let the AppShell redirect existing users
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -117,7 +116,7 @@ export default function LoginPage() {
     }
     setIsLoading(true);
     try {
-        const confirmation = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
+        const confirmation = await signInWithPhoneNumber(auth, phone, (window as any).recaptchaVerifier);
         setConfirmationResult(confirmation);
         setIsOtpSent(true);
         toast({ title: 'Verification code sent!', description: 'Please check your phone for the OTP.' });

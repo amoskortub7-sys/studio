@@ -23,8 +23,6 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [name, setName] = React.useState('');
-  const [username, setUsername] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
   const [isVerifying, setIsVerifying] = React.useState(false);
 
@@ -39,8 +37,8 @@ export default function SignupPage() {
   // Ensure window is defined before using it
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
-       if (!window.recaptchaVerifier) {
-          window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+       if (!(window as any).recaptchaVerifier) {
+          (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => {}
           });
@@ -52,10 +50,10 @@ export default function SignupPage() {
     const userRef = doc(db, "users", user.uid);
     const userDoc = await getDoc(userRef);
     if (!userDoc.exists()) {
-        const defaultUsername = user.email ? user.email.split('@')[0] : `user${Date.now()}`;
+        const username = user.email ? user.email.split('@')[0] : `user${Date.now()}`;
         await setDoc(userRef, {
-            name: user.displayName || name || 'New User',
-            username: username || defaultUsername,
+            name: user.displayName || 'New User',
+            username: username,
             email: user.email,
             createdAt: new Date(),
             followers: 0,
@@ -89,7 +87,7 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      await createUserDocument(userCredential.user);
+      await createUserDocument(userCredential.user, { name: email.split('@')[0], username: email.split('@')[0] });
       toast({ title: 'Account Created!', description: "Let's complete your profile." });
     } catch (error: any) {
       toast({
@@ -127,7 +125,7 @@ export default function SignupPage() {
     }
     setIsLoading(true);
     try {
-        const confirmation = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
+        const confirmation = await signInWithPhoneNumber(auth, phone, (window as any).recaptchaVerifier);
         setConfirmationResult(confirmation);
         setIsOtpSent(true);
         toast({ title: 'Verification code sent!', description: 'Please check your phone for the OTP.' });
@@ -173,14 +171,6 @@ export default function SignupPage() {
         <CardContent>
             {signupMethod === 'email' && (
                 <form onSubmit={handleEmailSignup} className="space-y-4">
-                    <div className="space-y-2">
-                    <Label htmlFor="name">Name</Label>
-                    <Input id="name" placeholder="John Doe" required value={name} onChange={(e) => setName(e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                    <Label htmlFor="username">Username</Label>
-                    <Input id="username" placeholder="johndoe" required value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} />
-                    </div>
                     <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
                     <Input id="email" type="email" placeholder="m@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
