@@ -13,8 +13,10 @@ import { Loader2, Mail, Phone } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider } from "firebase/auth";
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getImage } from '@/lib/data';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,6 +45,29 @@ export default function LoginPage() {
     }
   }, []);
 
+  const createUserDocument = async (user: any, additionalData = {}) => {
+    const userRef = doc(db, "users", user.uid);
+    const userDoc = await getDoc(userRef);
+    if (!userDoc.exists()) {
+        const username = user.email ? user.email.split('@')[0] : `user${Date.now()}`;
+        await setDoc(userRef, {
+            name: user.displayName || 'New User',
+            username: username,
+            email: user.email,
+            createdAt: new Date(),
+            followers: 0,
+            following: 0,
+            bio: `Welcome to my VIMore profile!`,
+            avatar: user.photoURL ? { id: 'user-avatar', imageUrl: user.photoURL, description: 'User avatar', imageHint: 'profile picture' } : getImage('profile1'),
+            coverPhoto: getImage('cover1'),
+            role: 'user',
+            gold: 100,
+            diamonds: 5,
+            ...additionalData,
+        });
+    }
+  }
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -65,7 +90,8 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
         const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
+        const userCredential = await signInWithPopup(auth, provider);
+        await createUserDocument(userCredential.user);
         toast({ title: "Login Successful", description: "Welcome!"});
         router.push('/');
     } catch (error: any) {
@@ -86,8 +112,7 @@ export default function LoginPage() {
     }
     setIsLoading(true);
     try {
-        const provider = new PhoneAuthProvider(auth);
-        const confirmation = await provider.verifyPhoneNumber(phone, window.recaptchaVerifier);
+        const confirmation = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
         setConfirmationResult(confirmation);
         setIsOtpSent(true);
         toast({ title: 'Verification code sent!', description: 'Please check your phone for the OTP.' });
@@ -110,7 +135,8 @@ export default function LoginPage() {
     }
     setIsVerifying(true);
     try {
-        await confirmationResult.confirm(otp);
+        const userCredential = await confirmationResult.confirm(otp);
+        await createUserDocument(userCredential.user, { phoneNumber: phone });
         toast({ title: 'Phone verification successful!', description: 'Welcome!' });
         router.push('/');
     } catch (error: any) {

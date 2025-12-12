@@ -12,8 +12,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Mail, Phone } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider } from "firebase/auth";
-import { doc, setDoc, getDoc, query, where, collection, getDocs } from "firebase/firestore";
+import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
+import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from '@/lib/firebase';
 import { getImage } from '@/lib/data';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
@@ -52,9 +52,10 @@ export default function SignupPage() {
     const userRef = doc(db, "users", user.uid);
     const userDoc = await getDoc(userRef);
     if (!userDoc.exists()) {
+        const defaultUsername = user.email ? user.email.split('@')[0] : `user${Date.now()}`;
         await setDoc(userRef, {
-            name: user.displayName || name,
-            username: username || user.email?.split('@')[0],
+            name: user.displayName || name || 'New User',
+            username: username || defaultUsername,
             email: user.email,
             createdAt: new Date(),
             followers: 0,
@@ -117,18 +118,13 @@ export default function SignupPage() {
   }
 
   const handleSendOtp = async () => {
-    if (!name || !username) {
-        toast({ variant: 'destructive', title: 'Name and username are required.' });
-        return;
-    }
     if (!phone) {
         toast({ variant: 'destructive', title: 'Phone number is required.' });
         return;
     }
     setIsLoading(true);
     try {
-        const provider = new PhoneAuthProvider(auth);
-        const confirmation = await provider.verifyPhoneNumber(phone, window.recaptchaVerifier);
+        const confirmation = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
         setConfirmationResult(confirmation);
         setIsOtpSent(true);
         toast({ title: 'Verification code sent!', description: 'Please check your phone for the OTP.' });
@@ -151,15 +147,7 @@ export default function SignupPage() {
     }
     setIsVerifying(true);
     try {
-        const credential = PhoneAuthProvider.credential(confirmationResult.verificationId, otp);
-        const userCredential = await signInWithPhoneNumber(auth, phone, credential).catch(async () => {
-             // Link credential if user already exists from another provider
-            if (auth.currentUser) {
-                return await auth.currentUser.linkWithCredential(credential);
-            }
-            throw new Error("Could not verify OTP.");
-        });
-
+        const userCredential = await confirmationResult.confirm(otp);
         await createUserDocument(userCredential.user, { phoneNumber: phone });
         toast({ title: 'Phone verification successful!', description: 'Welcome!' });
         router.push('/');
@@ -210,14 +198,6 @@ export default function SignupPage() {
                 <div className="space-y-4">
                     {!isOtpSent ? (
                         <>
-                            <div className="space-y-2">
-                                <Label htmlFor="name">Name</Label>
-                                <Input id="name" placeholder="John Doe" required value={name} onChange={(e) => setName(e.target.value)} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="username">Username</Label>
-                                <Input id="username" placeholder="johndoe" required value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} />
-                            </div>
                             <div className="space-y-2">
                                 <Label htmlFor="phone">Phone Number</Label>
                                 <Input id="phone" type="tel" placeholder="+1 123 456 7890" required value={phone} onChange={(e) => setPhone(e.target.value)} />
