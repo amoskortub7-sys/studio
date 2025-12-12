@@ -264,11 +264,11 @@ export default function CreateVideoPage() {
       video.preload = 'metadata';
       video.onloadedmetadata = () => {
         window.URL.revokeObjectURL(video.src);
-        if (video.duration > 180) {
+        if (video.duration > 600) {
             toast({
                 variant: 'destructive',
                 title: 'Video Too Long',
-                description: 'Please upload videos that are 3 minutes or less.'
+                description: 'Please upload videos that are 10 minutes or less.'
             });
             // Clear the input value so the same file can be selected again
             if (videoInputRef.current) {
@@ -470,9 +470,9 @@ export default function CreateVideoPage() {
                  </div>
             ) : (
                 <div className="flex items-center gap-4 text-sm font-medium">
-                  {[15, 60, 180].map(d => (
+                  {[15, 60, 180, 600].map(d => (
                     <button key={d} onClick={() => setDuration(d)} className={cn(duration === d ? 'text-white' : 'text-gray-400', 'disabled:opacity-50')} disabled={recordingStatus !== 'idle'}>
-                      {d}s
+                      {d === 600 ? '10m' : `${d}s`}
                     </button>
                   ))}
                 </div>
@@ -835,5 +835,7 @@ function RainOverlay() {
     </div>
   );
 }
+
+    
 
     
