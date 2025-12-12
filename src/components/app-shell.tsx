@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -69,8 +68,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
   const { toast } = useToast();
   
+  // Use mock user directly, removing Firebase auth
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(mockUsers[0]);
-  const [isLoadingUser, setIsLoadingUser] = React.useState(false); // No longer loading from auth
+  const [isLoadingUser, setIsLoadingUser] = React.useState(false); 
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
@@ -511,6 +511,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+const mobileNavItems = [
+  { href: '/', label: 'Home', icon: Home, key: 'home' },
+  { href: '/music', label: 'Music', icon: Music, key: 'music' },
+  { href: '/reels', label: 'Reels', icon: Video, key: 'reels' },
+  { href: '/messages', label: 'Messages', icon: MessageCircle, key: 'messages' },
+  { href: '/notifications', label: 'Notifications', icon: Bell, key: 'notifications' },
+];
+
+const desktopNavItems = [
+  { href: '/', label: 'Home', icon: Home },
+  { href: '/reels', label: 'Reels', icon: Video },
+  { href: '/friends', label: 'Friends', icon: Users },
+  { href: '/messages', label: 'Messages', icon: MessageCircle },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/music', label: 'Music', icon: Music },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+];
 
 function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType; }) {
   const pathname = usePathname();
@@ -540,5 +557,3 @@ function NotificationBadge({ count }: { count: number }) {
     </div>
   );
 }
-
-    
