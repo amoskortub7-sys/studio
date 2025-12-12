@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { countries } from '@/lib/countries-languages';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { createWelcomeNotification } from '@/services/notificationService';
 
 const interestOptions = [
   "Music", "Art", "Gaming", "Travel", "Food", "Fashion", "Technology",
@@ -118,6 +119,7 @@ export default function CompleteProfilePage() {
     setIsLoading(true);
     try {
       await updateUser(currentUser.uid, formData, avatarFile, coverFile);
+      await createWelcomeNotification(currentUser.uid);
       toast({ title: 'Profile Updated!', description: 'Welcome to VIMore!' });
       router.push('/');
     } catch (error: any) {
