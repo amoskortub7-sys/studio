@@ -260,12 +260,30 @@ export default function CreateVideoPage() {
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      setRecordedBlob(file);
-      setRecordingStatus('recorded');
-      if (videoRef.current) {
-          videoRef.current.srcObject = null;
-          videoRef.current.src = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => {
+        window.URL.revokeObjectURL(video.src);
+        if (video.duration > 180) {
+            toast({
+                variant: 'destructive',
+                title: 'Video Too Long',
+                description: 'Please upload videos that are 3 minutes or less.'
+            });
+            // Clear the input value so the same file can be selected again
+            if (videoInputRef.current) {
+                videoInputRef.current.value = '';
+            }
+        } else {
+            setRecordedBlob(file);
+            setRecordingStatus('recorded');
+            if (videoRef.current) {
+                videoRef.current.srcObject = null;
+                videoRef.current.src = URL.createObjectURL(file);
+            }
+        }
       }
+      video.src = URL.createObjectURL(file);
     }
   };
 
@@ -817,3 +835,5 @@ function RainOverlay() {
     </div>
   );
 }
+
+    
