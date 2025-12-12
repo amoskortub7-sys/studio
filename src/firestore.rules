@@ -1,0 +1,110 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check if a user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the user is the owner of a document
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    // Helper function to check if the user is an admin (of any type)
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.adminRole != null;
+    }
+    
+    // Helper function to check for super admin
+    function isSuperAdmin() {
+      // In this app, the first user is the super admin.
+      // This is a simplified check. A real app might have a dedicated field.
+      return request.auth.uid == 'user-1';
+    }
+    
+    // Helper function for financial admin
+    function isFinancialAdmin() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.adminRole == 'financial';
+    }
+
+    // Helper function for moderation admin
+    function isModeratorAdmin() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.adminRole == 'moderator';
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      // Anyone can read a user's public profile
+      allow read: if true;
+
+      // Only the user themselves can create their own document.
+      allow create: if isOwner(userId);
+      
+      // Admins can update any field.
+      // Users can update their own profiles, but CANNOT update ANY balance, verification, or role fields directly.
+      // All currency/status transactions must be processed by a secure server-side flow.
+      allow update: if isSuperAdmin() || 
+                      (isOwner(userId) && 
+                       !(request.resource.data.keys().hasAny(['gold', 'diamonds', 'creatorBalance', 'isVerified', 'lastVerified', 'adminRole']))
+                      );
+      
+      // Only the user or a super admin can delete an account
+      allow delete: if isOwner(userId) || isSuperAdmin();
+    }
+    
+    // Posts Collection
+    match /posts/{postId} {
+      // Anyone can read posts
+      allow read: if true;
+      
+      // Users can only create posts as themselves
+      allow create: if isSignedIn() && request.resource.data.author.id == request.auth.uid;
+      
+      // Only the post owner can update or delete it. Admins can update isBoosted.
+      allow update: if isOwner(resource.data.author.id) || isModeratorAdmin() || isSuperAdmin();
+    }
+    
+    // Purchase Requests
+    match /purchaseRequests/{requestId} {
+        // Only authenticated users can create their own requests
+        allow create: if isSignedIn() && request.resource.data.user.id == request.auth.uid;
+        // Only admins can read or update them
+        allow read, update: if isFinancialAdmin() || isSuperAdmin();
+    }
+    
+    // Payout Requests
+    match /payoutRequests/{requestId} {
+       // Only authenticated users can create their own requests
+       allow create: if isSignedIn() && request.resource.data.user.id == request.auth.uid;
+       // Only admins can read or update them
+       allow read, update: if isFinancialAdmin() || isSuperAdmin();
+    }
+    
+    // Transactions
+    match /transactions/{transactionId} {
+        // Users can read their own transactions. Admins can read all.
+        allow read: if isSignedIn() && (isOwner(resource.data.userId) || isFinancialAdmin() || isSuperAdmin());
+        // Transactions are server-created, so clients can't create/update/delete.
+        allow create, update, delete: if false;
+    }
+    
+    // Support Tickets
+    match /supportTickets/{ticketId} {
+        // Users can create their own tickets.
+        allow create: if isSignedIn() && request.resource.data.user.id == request.auth.uid;
+        // Users can read their own tickets. Admins can read all.
+        allow read: if isSignedIn() && (isOwner(resource.data.user.id) || isSuperAdmin());
+        // Only admins can update (resolve) tickets.
+        allow update: if isSuperAdmin();
+    }
+
+    // Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

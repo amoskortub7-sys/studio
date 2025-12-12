@@ -10,11 +10,14 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-
+import { doc, getDoc, runTransaction, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { User } from '@/lib/data';
 
 // Schemas
 const ManageBoostInputSchema = z.object({
   postId: z.string().describe('The ID of the post to be boosted.'),
+  userId: z.string().describe('The ID of the user boosting the post.'),
   targetReach: z.number().describe('The desired number of unique users to reach.'),
   budget: z.number().describe('The total budget for the boost in Diamonds.'),
   durationDays: z.number().describe('The number of days the campaign should run.'),
@@ -22,10 +25,12 @@ const ManageBoostInputSchema = z.object({
 export type ManageBoostInput = z.infer<typeof ManageBoostInputSchema>;
 
 const ManageBoostOutputSchema = z.object({
-  finalReach: z.number().describe('The total reach achieved by the campaign.'),
-  budgetSpent: z.number().describe('The total budget spent.'),
-  status: z.enum(['COMPLETED', 'BUDGET_EXCEEDED', 'FAILED']).describe('The final status of the campaign.'),
-  summary: z.string().describe('A summary of the campaign\'s performance and the actions taken.'),
+  success: z.boolean().describe('Whether the boost was successfully initiated.'),
+  message: z.string().describe('A message describing the outcome.'),
+  finalReach: z.number().optional().describe('The total reach achieved by the campaign.'),
+  budgetSpent: z.number().optional().describe('The total budget spent.'),
+  status: z.enum(['COMPLETED', 'BUDGET_EXCEEDED', 'FAILED', 'REJECTED']).optional().describe('The final status of the campaign.'),
+  summary: z.string().optional().describe('A summary of the campaign\'s performance and the actions taken.'),
 });
 export type ManageBoostOutput = z.infer<typeof ManageBoostOutputSchema>;
 
@@ -145,16 +150,60 @@ const manageBoostFlow = ai.defineFlow(
     outputSchema: ManageBoostOutputSchema,
   },
   async (input) => {
-    // Reset mock data for this run
-    delete campaignData[input.postId];
     
+    // 1. Securely deduct payment
+    try {
+        const paymentResult = await runTransaction(db, async (transaction) => {
+            const userRef = doc(db, 'users', input.userId);
+            const userSnap = await transaction.get(userRef);
+
+            if (!userSnap.exists()) {
+                throw new Error("User not found");
+            }
+            
+            const userData = userSnap.data() as User;
+            const currentBalance = userData.diamonds || 0;
+
+            if (currentBalance < input.budget) {
+                return { success: false, message: "Insufficient Diamonds for this boost budget." };
+            }
+            
+            const newBalance = currentBalance - input.budget;
+            transaction.update(userRef, { diamonds: newBalance });
+            return { success: true, message: "Payment successful." };
+        });
+
+        if (!paymentResult.success) {
+            return { success: false, message: paymentResult.message, status: 'REJECTED' };
+        }
+        
+    } catch (error: any) {
+        console.error("Boost payment failed:", error);
+        return { success: false, message: error.message || 'An error occurred during payment.', status: 'FAILED' };
+    }
+
+    // 2. Set the post as boosted
+    try {
+        const postRef = doc(db, 'posts', input.postId);
+        await updateDoc(postRef, { isBoosted: true });
+    } catch (error: any) {
+        console.error("Failed to update post status:", error);
+        // Note: At this point, payment was taken. A real app would need a refund/reconciliation process.
+        return { success: false, message: "Payment was processed, but failed to update post status.", status: 'FAILED' };
+    }
+
+    // 3. Reset mock data for this run & run the AI simulation
+    delete campaignData[input.postId];
     let history: any[] = [];
     
     // Simulate the daily check-and-adjust loop
     for (let day = 0; day < input.durationDays; day++) {
         const response = await campaignManagerPrompt(
             {
-                ...input,
+                postId: input.postId,
+                targetReach: input.targetReach,
+                budget: input.budget,
+                durationDays: input.durationDays,
                 day: day + 1,
             },
             { history }
@@ -170,6 +219,8 @@ const manageBoostFlow = ai.defineFlow(
       .join('\n');
 
     return {
+        success: true,
+        message: 'Boost campaign simulation completed.',
         finalReach: finalPerformance.currentReach,
         budgetSpent: finalPerformance.budgetSpent,
         status: finalPerformance.currentReach >= input.targetReach ? 'COMPLETED' : 'FAILED',
