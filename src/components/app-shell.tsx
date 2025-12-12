@@ -70,7 +70,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   
   // Use mock user directly, removing Firebase auth
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(mockUsers[0]);
-  const [isLoadingUser, setIsLoadingUser] = React.useState(false); 
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
@@ -79,15 +78,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This effect handles redirection after the user state is determined.
   React.useEffect(() => {
-    if (!isLoadingUser) {
-      if (currentUser && isPublicPage) {
-        router.push('/');
-      } else if (!currentUser && !isPublicPage) {
-        // This case is no longer reachable in the mock setup, but good to keep
-        router.push('/login');
-      }
+    // If a user is "logged in" (we have a currentUser) and they are on a public page, redirect them home.
+    if (currentUser && isPublicPage) {
+      router.push('/');
     }
-  }, [isLoadingUser, currentUser, isPublicPage, router, pathname]);
+  }, [currentUser, isPublicPage, router, pathname]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -211,7 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (isLoadingUser || (!currentUser && !isPublicPage)) {
+  if (!currentUser) {
       return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -225,11 +220,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isPublicPage) {
     return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
-  }
-
-  // This should not be reached if redirects are working, but as a fallback.
-  if (!currentUser) {
-    return <div className="flex h-screen w-full items-center justify-center bg-background"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
   }
 
   if (isMobile) {
