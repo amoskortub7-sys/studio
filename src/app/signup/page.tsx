@@ -68,6 +68,11 @@ export default function SignupPage() {
             diamonds: 5,
             ...additionalData,
         });
+        // This is a new user, redirect to complete profile
+        router.push('/signup/complete-profile');
+    } else {
+        // This user already exists, go home
+        router.push('/');
     }
   }
   
@@ -85,8 +90,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await createUserDocument(userCredential.user);
-      toast({ title: 'Account Created!', description: "Welcome to VIMore. You're now logged in." });
-      router.push('/');
+      toast({ title: 'Account Created!', description: "Let's complete your profile." });
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -104,8 +108,7 @@ export default function SignupPage() {
         const provider = new GoogleAuthProvider();
         const userCredential = await signInWithPopup(auth, provider);
         await createUserDocument(userCredential.user);
-        toast({ title: "Account Created!", description: "Welcome! You're now logged in."});
-        router.push('/');
+        toast({ title: "Signed In!", description: "Let's complete your profile."});
     } catch (error: any) {
         toast({
             variant: "destructive",
@@ -149,8 +152,7 @@ export default function SignupPage() {
     try {
         const userCredential = await confirmationResult.confirm(otp);
         await createUserDocument(userCredential.user, { phoneNumber: phone });
-        toast({ title: 'Phone verification successful!', description: 'Welcome!' });
-        router.push('/');
+        toast({ title: 'Phone verification successful!', description: "Let's complete your profile." });
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Invalid OTP', description: 'The code you entered is incorrect. Please try again.' });
     } finally {

@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Mail, Phone } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, PhoneAuthProvider } from "firebase/auth";
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
 import { auth, db } from '@/lib/firebase';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -65,6 +65,13 @@ export default function LoginPage() {
             diamonds: 5,
             ...additionalData,
         });
+        // This is a new user, redirect to complete profile
+        router.push('/signup/complete-profile');
+        toast({ title: 'Welcome!', description: "Let's finish setting up your profile." });
+    } else {
+        // This user already exists, go home
+        router.push('/');
+        toast({ title: 'Login Successful', description: 'Welcome back!' });
     }
   }
 
@@ -92,8 +99,6 @@ export default function LoginPage() {
         const provider = new GoogleAuthProvider();
         const userCredential = await signInWithPopup(auth, provider);
         await createUserDocument(userCredential.user);
-        toast({ title: "Login Successful", description: "Welcome!"});
-        router.push('/');
     } catch (error: any) {
         toast({
             variant: "destructive",
@@ -137,8 +142,6 @@ export default function LoginPage() {
     try {
         const userCredential = await confirmationResult.confirm(otp);
         await createUserDocument(userCredential.user, { phoneNumber: phone });
-        toast({ title: 'Phone verification successful!', description: 'Welcome!' });
-        router.push('/');
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Invalid OTP', description: 'The code you entered is incorrect. Please try again.' });
     } finally {

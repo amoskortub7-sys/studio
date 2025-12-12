@@ -37,6 +37,10 @@ export type User = {
   // For tipping eligibility
   totalPlays?: number;
   totalDownloads?: number;
+  // New fields
+  dob?: Date;
+  gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+  region?: string;
 };
 
 // This will be empty now, as we fetch from Firestore
