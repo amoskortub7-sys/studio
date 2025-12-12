@@ -1,8 +1,9 @@
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Diamond } from 'lucide-react';
+import { Diamond, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,51 +15,58 @@ import {
   DialogClose,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { User, mockUsers } from '@/lib/data';
+import { User } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
+import { purchaseVerification } from '@/ai/flows/purchase-verification';
+import { AppContext } from './app-shell';
 
 export function GetVerifiedDialog({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
-  const [user, setUser] = React.useState(mockUsers[0]);
+  const appContext = React.useContext(AppContext);
   const [isOpen, setIsOpen] = React.useState(false);
-  const isAlreadyVerified = user.isVerified;
+  const [isPurchasing, setIsPurchasing] = React.useState(false);
 
-  const handlePurchase = () => {
-    const cost = user.lastVerified ? 5 : 2;
+  if (!appContext || !appContext.currentUser) {
+    return <>{children}</>;
+  }
+  
+  const { currentUser, setCurrentUser } = appContext;
 
-    if (user.diamonds < cost) {
-      toast({
-        variant: 'destructive',
-        title: 'Insufficient Diamonds',
-        description: `You need ${cost} 💎 to get verified.`,
-        action: <Link href="/buy-currency"><Button variant="secondary">Buy</Button></Link>
-      });
-      setIsOpen(false);
-      return;
+  const isAlreadyVerified = !!currentUser.isVerified;
+  const cost = currentUser.lastVerified ? 5 : 2;
+
+  const handlePurchase = async () => {
+    setIsPurchasing(true);
+    try {
+      const result = await purchaseVerification({ userId: currentUser.id });
+      if (result.success) {
+        // Update local user state
+        setCurrentUser({ 
+            ...currentUser, 
+            diamonds: result.newBalance!, 
+            isVerified: true, 
+            lastVerified: new Date() 
+        });
+        toast({
+          title: 'Verification Successful!',
+          description: `You are now verified for one month. ${cost} 💎 has been deducted.`,
+        });
+        setIsOpen(false);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Verification Failed',
+          description: result.message,
+          action: result.message?.includes('Insufficient') ? <Link href="/buy-currency"><Button variant="secondary">Buy</Button></Link> : undefined
+        });
+      }
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not complete purchase.' });
+    } finally {
+      setIsPurchasing(false);
     }
-    
-    // Simulate transaction
-    const updatedUser: User = { 
-        ...user, 
-        diamonds: user.diamonds - cost,
-        isVerified: true,
-        lastVerified: new Date(),
-    };
-
-    // This would be a backend call in a real app
-    const userIndex = mockUsers.findIndex(u => u.id === user.id);
-    if(userIndex > -1) {
-        mockUsers[userIndex] = updatedUser;
-    }
-    setUser(updatedUser);
-    
-    toast({
-      title: 'Verification Successful!',
-      description: `You are now verified for one month. ${cost} 💎 has been deducted from your balance.`,
-    });
-    setIsOpen(false);
   };
   
   if (isAlreadyVerified) {
@@ -100,12 +108,15 @@ export function GetVerifiedDialog({ children }: { children: React.ReactNode }) {
             </div>
              <Separator />
              <div className="text-sm text-muted-foreground">
-                Your current balance: <span className="font-bold">{user.diamonds} 💎</span>
+                Your current balance: <span className="font-bold">{currentUser.diamonds} 💎</span>
             </div>
         </div>
         <DialogFooter>
-          <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-          <Button onClick={handlePurchase}>Agree & Purchase</Button>
+          <DialogClose asChild><Button variant="ghost" disabled={isPurchasing}>Cancel</Button></DialogClose>
+          <Button onClick={handlePurchase} disabled={isPurchasing}>
+            {isPurchasing && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+            Agree & Purchase
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

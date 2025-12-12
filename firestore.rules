@@ -45,14 +45,16 @@ service cloud.firestore {
       allow create: if isOwner(userId);
       
       // Admins can update any field.
-      // Users can update their own profiles, but CANNOT update ANY balance fields directly.
-      // All currency transactions must be processed by the secure server-side flow.
+      // Users can update their own profiles, but CANNOT update ANY balance or status fields directly.
+      // All currency/status transactions must be processed by a secure server-side flow.
       allow update: if isSuperAdmin() || isFinancialAdmin() || 
                       (isOwner(userId) && 
-                       request.resource.data.gold == resource.data.gold &&
-                       request.resource.data.diamonds == resource.data.diamonds &&
-                       request.resource.data.creatorBalance.gold == resource.data.creatorBalance.gold &&
-                       request.resource.data.creatorBalance.diamonds == resource.data.creatorBalance.diamonds);
+                       !('gold' in request.resource.data) &&
+                       !('diamonds' in request.resource.data) &&
+                       !('creatorBalance' in request.resource.data) &&
+                       !('isVerified' in request.resource.data) &&
+                       !('lastVerified' in request.resource.data)
+                      );
       
       // Only the user or a super admin can delete an account
       allow delete: if isOwner(userId) || isSuperAdmin();
