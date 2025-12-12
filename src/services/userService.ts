@@ -1,78 +1,103 @@
 
-
 'use server';
 
-import { mockUsers, mockFollowers, mockFriends } from '@/lib/data';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 
-// Helper to simulate async operation
-const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+// Helper to convert Firestore doc to User type
+const fromFirestore = (doc: any): User => {
+    const data = doc.data();
+    return {
+        id: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+        lastVerified: data.lastVerified?.toDate(),
+    } as User;
+}
 
 export async function getUsers(): Promise<User[]> {
-  await delay(100);
-  return mockUsers;
+  const usersCol = collection(db, 'users');
+  const userSnapshot = await getDocs(usersCol);
+  const userList = userSnapshot.docs.map(doc => fromFirestore(doc));
+  return userList;
 }
 
 export async function getUser(identifier: string, findBy: 'id' | 'username' = 'id'): Promise<User | null> {
-    await delay(50);
     if (findBy === 'id') {
-        return mockUsers.find(u => u.id === identifier) || null;
+        const userRef = doc(db, 'users', identifier);
+        const userSnap = await getDoc(userRef);
+        if (userSnap.exists()) {
+            return fromFirestore(userSnap);
+        }
     } else {
-        return mockUsers.find(u => u.username === identifier) || null;
+        const q = query(collection(db, 'users'), where('username', '==', identifier));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            return fromFirestore(querySnapshot.docs[0]);
+        }
     }
+    return null;
 }
 
 export async function getFollowers(userId: string): Promise<User[]> {
-    await delay(100);
-    // This is a simplified implementation for mock data.
-    return mockFollowers;
+    // In a real app, this would query a 'followers' subcollection.
+    // For now, we simulate this by filtering all users.
+    const allUsers = await getUsers();
+    return allUsers.filter(u => u.id !== userId).slice(0, 5); // Mocked
 }
 
 export async function getFollowing(userId: string): Promise<User[]> {
-    await delay(100);
-    // This is a simplified implementation for mock data.
-    return mockFriends;
+    // In a real app, this would query a 'following' subcollection.
+    const allUsers = await getUsers();
+    return allUsers.filter(u => u.id !== userId).slice(5, 10); // Mocked
 }
 
 export async function updateUser(userId: string, data: Partial<User>): Promise<void> {
-  await delay(200);
-  const userIndex = mockUsers.findIndex(u => u.id === userId);
-  if (userIndex !== -1) {
-    mockUsers[userIndex] = { ...mockUsers[userIndex], ...data };
-  }
-  console.log(`Updated user ${userId}`, data);
+  const userRef = doc(db, 'users', userId);
+  // Firestore doesn't like 'id' in the data
+  const dataToUpdate = { ...data };
+  delete (dataToUpdate as any).id;
+  await updateDoc(userRef, dataToUpdate);
 }
 
 export async function deleteUserAccount(userId: string): Promise<void> {
-    await delay(500);
-    const userIndex = mockUsers.findIndex(u => u.id === userId);
-    if (userIndex !== -1) {
-        mockUsers.splice(userIndex, 1);
-    }
-    console.log(`Deleted user ${userId}`);
+    const userRef = doc(db, 'users', userId);
+    await deleteDoc(userRef);
 }
 
 
 export async function toggleFollow(targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
-    await delay(300);
-    const currentUser = mockUsers[0];
-    const targetUser = mockUsers.find(u => u.id === targetUserId);
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error("Not authenticated");
     
-    if (!targetUser) {
+    const currentUserId = currentUser.uid;
+
+    const batch = writeBatch(db);
+    const currentUserRef = doc(db, 'users', currentUserId);
+    const targetUserRef = doc(db, 'users', targetUserId);
+    
+    // In a real app, you would use FieldValue.increment()
+    // but we will fetch and update for this simulation.
+    const currentUserSnap = await getDoc(currentUserRef);
+    const targetUserSnap = await getDoc(targetUserRef);
+
+    if (!currentUserSnap.exists() || !targetUserSnap.exists()) {
         throw new Error("User not found");
     }
 
+    const currentUserData = currentUserSnap.data();
+    const targetUserData = targetUserSnap.data();
+
     if (isCurrentlyFollowing) {
         // Unfollow
-        currentUser.following -= 1;
-        targetUser.followers -= 1;
-        // In real app, update a followers/following list
+        batch.update(currentUserRef, { following: (currentUserData.following || 0) - 1 });
+        batch.update(targetUserRef, { followers: (targetUserData.followers || 0) - 1 });
     } else {
         // Follow
-        currentUser.following += 1;
-        targetUser.followers += 1;
-        // In real app, update a followers/following list
+        batch.update(currentUserRef, { following: (currentUserData.following || 0) + 1 });
+        batch.update(targetUserRef, { followers: (targetUserData.followers || 0) + 1 });
     }
-}
-
     
+    await batch.commit();
+}

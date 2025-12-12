@@ -1,5 +1,4 @@
 
-
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';

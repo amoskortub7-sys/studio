@@ -1,40 +1,53 @@
+
 'use server';
 
-import { mockSupportTickets } from '@/lib/data';
-import type { SupportTicket } from '@/lib/data';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, doc, setDoc, serverTimestamp, query, where, updateDoc } from 'firebase/firestore';
+import type { SupportTicket, User } from '@/lib/data';
+import { getUser } from './userService';
 
-// Helper to simulate async operation
-const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+const fromFirestore = async (docSnap: any): Promise<SupportTicket> => {
+    const data = docSnap.data();
+    const user = await getUser(data.user.id) as User; // User must exist for a ticket
+    return {
+        id: docSnap.id,
+        ...data,
+        user,
+        timestamp: data.timestamp.toDate(),
+        resolvedAt: data.resolvedAt?.toDate(),
+    } as SupportTicket;
+};
 
 
 export async function getSupportTickets(status: 'open' | 'in_progress' | 'resolved' | 'all' = 'all'): Promise<SupportTicket[]> {
-  await delay(300);
+  const ticketsCol = collection(db, 'supportTickets');
+  let q;
   if (status === 'all') {
-      return mockSupportTickets;
+      q = ticketsCol;
+  } else {
+      q = query(ticketsCol, where('status', '==', status));
   }
-  return mockSupportTickets.filter(t => t.status === status);
+  const snapshot = await getDocs(q);
+  return Promise.all(snapshot.docs.map(doc => fromFirestore(doc)));
 }
 
 export async function createSupportTicket(ticket: Omit<SupportTicket, 'id' | 'timestamp' | 'status'>): Promise<string> {
-    await delay(300);
-    const newTicket: SupportTicket = {
+    const newTicketRef = doc(collection(db, 'supportTickets'));
+    const ticketData = {
         ...ticket,
-        id: `ticket-${Date.now()}`,
-        timestamp: new Date(),
+        user: { id: ticket.user.id, name: ticket.user.name, username: ticket.user.username }, // Snapshot user info
+        timestamp: serverTimestamp(),
         status: 'open'
     };
-    mockSupportTickets.unshift(newTicket);
-    return newTicket.id;
+    await setDoc(newTicketRef, ticketData);
+    return newTicketRef.id;
 }
 
 export async function resolveSupportTicket(id: string, response: string): Promise<void> {
-    await delay(200);
-    const ticket = mockSupportTickets.find(t => t.id === id);
-    if (ticket) {
-        ticket.status = 'resolved';
-        ticket.response = response;
-        ticket.resolvedAt = new Date();
-    }
+    const ticketRef = doc(db, 'supportTickets', id);
+    await updateDoc(ticketRef, {
+        status: 'resolved',
+        response: response,
+        resolvedAt: serverTimestamp()
+    });
 }
-
-    

@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockConversations, mockUsers, type Conversation, type User as UserType } from '@/lib/data';
+import { mockConversations, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
@@ -48,6 +48,9 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { auth } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { getUser } from '@/services/userService';
 
 export const AppContext = React.createContext<{
     currentUser: UserType | null;
@@ -68,16 +71,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
   const { toast } = useToast();
   
-  // Use mock user directly, removing Firebase auth
-  const [currentUser, setCurrentUser] = React.useState<UserType | null>(mockUsers[0]);
+  const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(true);
 
-  const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
+  const publicPages = ['/login', '/signup'];
   const isPublicPage = publicPages.includes(pathname);
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in.
+        const userProfile = await getUser(user.uid);
+        setCurrentUser(userProfile);
+      } else {
+        // User is signed out.
+        setCurrentUser(null);
+      }
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  React.useEffect(() => {
+    if (isLoading) return; // Don't redirect while checking auth status
+
     // If there's no user and we are on a protected page, redirect to login.
     if (!currentUser && !isPublicPage) {
       router.push('/login');
@@ -87,14 +108,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (currentUser && isPublicPage) {
       router.push('/');
     }
-  }, [currentUser, isPublicPage, router, pathname]);
+  }, [currentUser, isPublicPage, isLoading, router, pathname]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/login', '/signup', '/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin'];
+  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup'];
   const isMusicPage = pathname.startsWith('/music');
   
-  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView && !isPublicPage;
+  const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
   
   const showBottomAd = ['/friends', '/buy-currency', '/dashboard'].some(p => pathname.startsWith(p));
 
@@ -124,8 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    // Simulate logout
-    setCurrentUser(null);
+    await auth.signOut();
     toast({ title: "Logged out successfully" });
     router.push('/login');
     if (isMobileMenuOpen) setIsMobileMenuOpen(false);
@@ -211,7 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (!currentUser && !isPublicPage) {
+  if (isLoading || (!currentUser && !isPublicPage)) {
       return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -225,6 +245,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isPublicPage) {
     return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+  }
+  
+  // This should not be reachable if the logic is correct, but as a safeguard:
+  if (!currentUser) {
+     return (
+         <div className="flex h-screen w-full items-center justify-center bg-background">
+            <p>Redirecting to login...</p>
+         </div>
+      )
   }
 
   if (isMobile) {
@@ -268,10 +297,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </SheetHeader>
                     <div className="flex flex-col h-full">
                         <header className="p-4">
-                            <Link href={`/profile/${currentUser!.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
-                                <UserAvatar user={currentUser!} className="h-14 w-14" />
-                                <p className="mt-2 text-lg font-bold group-hover:underline">{currentUser!.name}</p>
-                                <p className="text-sm text-muted-foreground">@{currentUser!.username}</p>
+                            <Link href={`/profile/${currentUser.username}`} className="group" onClick={() => setIsMobileMenuOpen(false)}>
+                                <UserAvatar user={currentUser} className="h-14 w-14" />
+                                <p className="mt-2 text-lg font-bold group-hover:underline">{currentUser.name}</p>
+                                <p className="text-sm text-muted-foreground">@{currentUser.username}</p>
                             </Link>
                         </header>
                         <Separator />
@@ -290,7 +319,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <Download /> Install App
                                 </Button>
                             )}
-                            <Link href={`/profile/${currentUser!.username}`} onClick={() => setIsMobileMenuOpen(false)}>
+                            <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
                                 </Button>
@@ -375,12 +404,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button aria-label="Profile">
-                       <UserAvatar user={currentUser!} className="h-8 w-8"/>
+                       <UserAvatar user={currentUser} className="h-8 w-8"/>
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuItem asChild>
-                      <Link href={`/profile/${currentUser!.username}`}>Profile</Link>
+                      <Link href={`/profile/${currentUser.username}`}>Profile</Link>
                     </DropdownMenuItem>
                      <DropdownMenuItem asChild>
                         <Link href="/settings">Settings</Link>
@@ -399,10 +428,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!showNav) {
-    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
-  }
-
   return (
     <AppContext.Provider value={appContextValue}>
     <div className="flex min-h-screen w-full">
@@ -418,9 +443,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {desktopNavItems.map((item) => (
               <DesktopNavItem key={item.href} {...item} />
             ))}
-             <Link href={`/profile/${currentUser!.username}`}>
+             <Link href={`/profile/${currentUser.username}`}>
                 <Button
-                    variant={pathname === `/profile/${currentUser!.username}` ? 'secondary' : 'ghost'}
+                    variant={pathname === `/profile/${currentUser.username}` ? 'secondary' : 'ghost'}
                     className="w-full justify-start gap-3 px-4 py-6 text-base"
                 >
                     <User className="h-5 w-5" />
@@ -441,16 +466,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button className="mt-4 w-full">Create Post</Button>
               </DialogTrigger>
               <DialogContent className="p-0">
-                  <CreatePostForm user={currentUser!} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
+                  <CreatePostForm user={currentUser} onPostCreated={() => setIsCreatePostOpen(false)} onAction={() => setIsCreatePostOpen(false)} />
               </DialogContent>
             </Dialog>
           </nav>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
                <button className="mt-auto group w-full text-left">
-                <UserAvatar user={currentUser!} />
-                <p className="mt-2 text-sm font-semibold group-hover:underline">{currentUser!.name}</p>
-                <p className="text-xs text-muted-foreground">@{currentUser!.username}</p>
+                <UserAvatar user={currentUser} />
+                <p className="mt-2 text-sm font-semibold group-hover:underline">{currentUser.name}</p>
+                <p className="text-xs text-muted-foreground">@{currentUser.username}</p>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56 mb-2">
