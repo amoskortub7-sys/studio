@@ -1,11 +1,10 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import {
   Home,
   User,
@@ -31,7 +30,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockConversations, type Conversation, type User as UserType } from '@/lib/data';
+import { mockConversations, mockUsers, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
@@ -49,43 +48,7 @@ import { AdBanner } from './ad-banner';
 import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
-import { getImage } from '@/lib/data';
-import { getUser } from '@/services/userService';
-import { Skeleton } from './ui/skeleton';
-import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-
-const desktopNavItems = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/music', label: 'Music', icon: Music },
-  { href: '/reels', label: 'Reels', icon: Video },
-  { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/friends', label: 'Friends', icon: Users },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-];
-
-
-const mobileNavItems = [
-  { key: 'home', href: '/', label: 'Home', icon: Home },
-  { key: 'music', href: '/music', label: 'Music', icon: Music },
-  { key: 'reels', href: '/reels', label: 'Reels', icon: Video },
-  { key: 'messages', href: '/messages', label: 'Messages', icon: MessageCircle },
-  { key: 'notifications', href: '/notifications', label: 'Notifications', icon: Bell },
-];
-
-function NotificationBadge({ count }: { count: number }) {
-  if (count === 0) return null;
-  
-  const displayCount = count > 9 ? '9+' : count;
-
-  return (
-    <div className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-      {displayCount}
-    </div>
-  );
-}
 
 export const AppContext = React.createContext<{
     currentUser: UserType | null;
@@ -106,27 +69,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { currentSong } = useMusicPlayer();
   const { toast } = useToast();
   
-  const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
-  const [isLoadingUser, setIsLoadingUser] = React.useState(true);
+  const [currentUser, setCurrentUser] = React.useState<UserType | null>(mockUsers[0]);
+  const [isLoadingUser, setIsLoadingUser] = React.useState(false); // No longer loading from auth
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
-
-  React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        // User is signed in, see docs for a list of available properties
-        // https://firebase.google.com/docs/reference/js/firebase.User
-        const userProfile = await getUser(user.uid);
-        setCurrentUser(userProfile);
-      } else {
-        // User is signed out
-        setCurrentUser(null);
-      }
-      setIsLoadingUser(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
 
   const publicPages = ['/login', '/signup', '/features', '/privacy-policy', '/terms-of-service', '/community-guidelines'];
   const isPublicPage = publicPages.includes(pathname);
@@ -137,6 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (currentUser && isPublicPage) {
         router.push('/');
       } else if (!currentUser && !isPublicPage) {
+        // This case is no longer reachable in the mock setup, but good to keep
         router.push('/login');
       }
     }
@@ -177,14 +124,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      toast({ title: "Logged out successfully" });
-      router.push('/login');
-      if (isMobileMenuOpen) setIsMobileMenuOpen(false);
-    } catch (error) {
-      toast({ variant: 'destructive', title: "Logout failed", description: "Please try again." });
-    }
+    // Simulate logout
+    setCurrentUser(null);
+    toast({ title: "Logged out successfully" });
+    router.push('/login');
+    if (isMobileMenuOpen) setIsMobileMenuOpen(false);
   };
 
 
@@ -584,3 +528,17 @@ function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: stri
     </Link>
   );
 }
+
+function NotificationBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  
+  const displayCount = count > 9 ? '9+' : count;
+
+  return (
+    <div className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+      {displayCount}
+    </div>
+  );
+}
+
+    

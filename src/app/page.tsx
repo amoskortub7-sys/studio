@@ -3,7 +3,7 @@
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { Post } from '@/lib/data';
+import { Post, mockPosts } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
@@ -16,81 +16,47 @@ import { Loader2 } from 'lucide-react';
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
-  const [isLoadingMore, setIsLoadingMore] = React.useState(false);
-  const [lastPostId, setLastPostId] = React.useState<string | null>(null);
-  const [hasMore, setHasMore] = React.useState(true);
   
   const { toast } = useToast();
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
-  
-  const observer = React.useRef<IntersectionObserver>();
-  const loadMoreRef = React.useCallback((node: HTMLDivElement) => {
-    if (isLoading) return;
-    if (observer.current) observer.current.disconnect();
-    observer.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && hasMore && !isLoadingMore) {
-        loadMorePosts();
-      }
-    });
-    if (node) observer.current.observe(node);
-  }, [isLoading, isLoadingMore, hasMore]);
-
-
-  const loadInitialPosts = async () => {
-    if (!currentUser) {
-      setIsLoading(false);
-      return;
-    }
-    
-    setIsLoading(true);
-    try {
-      const { posts: initialPosts, lastVisibleId } = await getPosts();
-      
-      // We'll skip AI ranking for now to focus on pagination
-      // In a real app, you might rank the first page or rank in batches
-      setPosts(initialPosts);
-      setLastPostId(lastVisibleId);
-      setHasMore(!!lastVisibleId);
-      
-    } catch (error) {
-      console.error("Failed to get initial feed:", error);
-      toast({
-        variant: "destructive",
-        title: "Could not load feed",
-        description: "There was an error fetching posts.",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadMorePosts = async () => {
-    if (!lastPostId) {
-      setHasMore(false);
-      return;
-    }
-
-    setIsLoadingMore(true);
-    try {
-      const { posts: newPosts, lastVisibleId } = await getPosts(lastPostId);
-      setPosts(prev => [...prev, ...newPosts]);
-      setLastPostId(lastVisibleId);
-      setHasMore(!!lastVisibleId);
-    } catch (error) {
-       console.error("Failed to load more posts:", error);
-       toast({
-        variant: "destructive",
-        title: "Could not load more posts",
-      });
-    } finally {
-        setIsLoadingMore(false);
-    }
-  };
-
 
   React.useEffect(() => {
-    loadInitialPosts();
+    const fetchPosts = async () => {
+      if (!currentUser) return;
+      
+      setIsLoading(true);
+      try {
+        const userInterests = `Interests: ${currentUser.bio}. Following: ${currentUser.following} creators.`;
+        const allPosts = await getPosts();
+
+        // AI Ranking
+        const postSnippets = allPosts.map(p => ({ id: p.id, content: p.content.slice(0, 100), authorId: p.author.id }));
+        const rankedResult = await rankFeedContent({
+            userId: currentUser.id,
+            posts: postSnippets,
+            userInterests: userInterests
+        });
+
+        const rankedPosts = rankedResult.rankedPostIds.map(id => allPosts.find(p => p.id === id)).filter(Boolean) as Post[];
+        const unrankedPosts = allPosts.filter(p => !rankedResult.rankedPostIds.includes(p.id));
+        
+        setPosts([...rankedPosts, ...unrankedPosts]);
+
+      } catch (error) {
+        console.error("Failed to get personalized feed:", error);
+        toast({
+          variant: "destructive",
+          title: "Could not load personalized feed",
+          description: "Showing default feed.",
+        });
+        setPosts(mockPosts);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchPosts();
   }, [currentUser, toast]);
 
 
@@ -128,10 +94,6 @@ export default function HomePage() {
               {(index + 1) % adFrequency === 0 && <AdPostCard />}
             </React.Fragment>
           ))}
-          <div ref={loadMoreRef} className="flex justify-center py-4">
-              {isLoadingMore && <Loader2 className="animate-spin" />}
-              {!hasMore && !isLoading && posts.length > 0 && <p className="text-muted-foreground text-sm">You've reached the end.</p>}
-          </div>
         </div>
     )
   }
@@ -145,3 +107,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
