@@ -104,13 +104,17 @@ export default function CreatePostPage() {
 
     if (authorIsSuperAdmin) {
         newPost.isBoosted = true;
+        // The manageBoost flow now handles its own payment logic, so we don't need to pass a "skipPayment" flag
+        // For SuperAdmins, the cost is so high, we assume it's "free" in context, but the flow is called.
         manageBoost({
             postId: newPost.id,
+            userId: newPost.author.id,
             targetReach: 100000000,
-            budget: 50000,
+            budget: 50000000, // 50M Diamonds
             durationDays: 10,
         }).then(result => {
-            console.log(`Super admin boost for ${newPost.id} completed.`, result);
+            if (result.success) console.log(`Super admin boost for ${newPost.id} completed.`, result);
+            else console.error(`Super admin boost for ${newPost.id} failed:`, result.message);
         }).catch(error => {
             console.error(`Super admin boost for ${newPost.id} failed:`, error);
         });
@@ -118,11 +122,13 @@ export default function CreatePostPage() {
         newPost.isBoosted = true;
         manageBoost({
             postId: newPost.id,
+            userId: newPost.author.id,
             targetReach: 50000000,
-            budget: 25000,
-            durationDays: 15,
+            budget: 100000, // 100k Diamonds
+            durationDays: 20,
         }).then(result => {
-            console.log(`Admin boost for ${newPost.id} completed.`, result);
+            if (result.success) console.log(`Admin boost for ${newPost.id} completed.`, result);
+            else console.error(`Admin boost for ${newPost.id} failed:`, result.message);
         }).catch(error => {
             console.error(`Admin boost for ${newPost.id} failed:`, error);
         });

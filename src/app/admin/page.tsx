@@ -1152,8 +1152,9 @@ function AdminRoleManager({ title, description, role, users, setUsers, superAdmi
 
     const handleRemoveAdmin = async (userId: string) => {
         try {
-            await updateUser(userId, { adminRole: undefined });
-            setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, adminRole: undefined } : u));
+            // Remove admin role and verification status
+            await updateUser(userId, { adminRole: undefined, isVerified: false });
+            setUsers(prevUsers => prevUsers.map(u => u.id === userId ? { ...u, adminRole: undefined, isVerified: false } : u));
             const user = users.find(u => u.id === userId);
             toast({ title: "Admin Removed", description: `${user?.name} is no longer a ${role} admin.` });
         } catch (error) {
@@ -1163,9 +1164,10 @@ function AdminRoleManager({ title, description, role, users, setUsers, superAdmi
 
     const handleAddAdmins = async (newAdmins: User[]) => {
         try {
-            await Promise.all(newAdmins.map(admin => updateUser(admin.id, { adminRole: role })));
-            setUsers(prevUsers => prevUsers.map(u => newAdmins.find(na => na.id === u.id) ? { ...u, adminRole: role } : u));
-            toast({ title: "Admin(s) Added", description: `${newAdmins.length} user(s) have been granted ${role} privileges.` });
+            // Grant admin role and free verification
+            await Promise.all(newAdmins.map(admin => updateUser(admin.id, { adminRole: role, isVerified: true })));
+            setUsers(prevUsers => prevUsers.map(u => newAdmins.find(na => na.id === u.id) ? { ...u, adminRole: role, isVerified: true } : u));
+            toast({ title: "Admin(s) Added", description: `${newAdmins.length} user(s) have been granted ${role} privileges and a verification badge.` });
         } catch (error) {
              toast({ variant: 'destructive', title: 'Error', description: 'Could not add admin roles.' });
         }

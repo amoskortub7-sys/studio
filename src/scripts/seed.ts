@@ -36,7 +36,7 @@ const usersToSeed: Omit<User, 'id'>[] = [
         website: "https://alexdoe.dev",
         createdAt: new Date('2023-01-15T09:00:00Z'),
         isVerified: true,
-        lastVerified: new Date('2024-06-01T09:00:00Z'),
+        lastVerified: new Date(new Date().setFullYear(new Date().getFullYear() + 100)), // Set 100 years in the future
         isOnline: true,
         highlights: [
             { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [{id: 'p1', image: getImage('post1'), duration: 10}] },
@@ -59,6 +59,7 @@ const usersToSeed: Omit<User, 'id'>[] = [
         diamonds: 5,
         createdAt: new Date('2023-02-20T14:30:00Z'),
         adminRole: 'financial',
+        isVerified: true, // Free verification for admins
     },
     {
         name: 'Chris Lee',
@@ -72,7 +73,8 @@ const usersToSeed: Omit<User, 'id'>[] = [
         gold: 1500,
         diamonds: 150,
         createdAt: new Date('2023-03-10T18:00:00Z'),
-        adminRole: 'moderator'
+        adminRole: 'moderator',
+        isVerified: true, // Free verification for admins
     },
     {
         name: 'Mia Wong',
