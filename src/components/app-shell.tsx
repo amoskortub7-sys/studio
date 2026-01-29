@@ -52,6 +52,7 @@ import { auth } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUser } from '@/services/userService';
 import { SplashScreen } from './splash-screen';
+import { AnimatePresence } from 'framer-motion';
 
 export const AppContext = React.createContext<{
     currentUser: UserType | null;
@@ -75,7 +76,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
   const [conversations, setConversations] = React.useState(mockConversations);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
-  const [isLoading, setIsLoading] = React.useState(true);
+
+  const [authIsLoading, setAuthIsLoading] = React.useState(true);
+  const [splashScreenFinished, setSplashScreenFinished] = React.useState(false);
+
 
   const publicPages = ['/login', '/signup'];
   const isPublicPage = publicPages.some(page => pathname.startsWith(page));
@@ -91,14 +95,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         // User is signed out.
         setCurrentUser(null);
       }
-      setIsLoading(false);
+      setAuthIsLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
   React.useEffect(() => {
-    if (isLoading) return; // Don't redirect while checking auth status
+    if (authIsLoading) return; // Don't redirect while checking auth status
 
     // If there's no user and we are on a protected page, redirect to login.
     if (!currentUser && !isPublicPage) {
@@ -109,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (currentUser && isPublicPage) {
       router.push('/');
     }
-  }, [currentUser, isPublicPage, isLoading, router, pathname]);
+  }, [currentUser, isPublicPage, authIsLoading, router, pathname]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -232,12 +236,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       toggleFreeMode,
   };
   
-  if (isLoading || (!currentUser && !isPublicPage)) {
-    return <SplashScreen />;
-  }
-
-  if (isMusicPage) {
-    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+  const showSplashScreen = authIsLoading || (!isPublicPage && !currentUser);
+  
+  if (!splashScreenFinished && showSplashScreen) {
+      return (
+        <SplashScreen
+          isFinished={!showSplashScreen}
+          onExitComplete={() => setSplashScreenFinished(true)}
+        />
+      );
   }
 
   if (isPublicPage) {
@@ -251,6 +258,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p>Redirecting to login...</p>
          </div>
       )
+  }
+
+  if (isMusicPage) {
+    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
   }
 
   if (isMobile) {
