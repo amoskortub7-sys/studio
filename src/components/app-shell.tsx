@@ -51,6 +51,7 @@ import { useToast } from '@/hooks/use-toast';
 import { auth } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUser } from '@/services/userService';
+import { SplashScreen } from './splash-screen';
 
 export const AppContext = React.createContext<{
     currentUser: UserType | null;
@@ -77,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = React.useState(true);
 
   const publicPages = ['/login', '/signup'];
-  const isPublicPage = publicPages.includes(pathname);
+  const isPublicPage = publicPages.some(page => pathname.startsWith(page));
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
@@ -112,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup'];
+  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup', '/signup/complete-profile'];
   const isMusicPage = pathname.startsWith('/music');
   
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
@@ -232,11 +233,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
   
   if (isLoading || (!currentUser && !isPublicPage)) {
-      return (
-         <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-10 w-10 animate-spin text-primary" />
-         </div>
-      )
+    return <SplashScreen />;
   }
 
   if (isMusicPage) {
