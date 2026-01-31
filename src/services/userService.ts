@@ -2,11 +2,11 @@
 'use server';
 
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, setDoc } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { auth } from '@/lib/firebase';
-
+import { getImage } from '@/lib/data';
 
 // Helper to convert Firestore doc to User type
 const fromFirestore = (doc: any): User => {
@@ -28,6 +28,7 @@ export async function getUsers(): Promise<User[]> {
 }
 
 export async function getUser(identifier: string, findBy: 'id' | 'username' = 'id'): Promise<User | null> {
+    if (!identifier) return null;
     if (findBy === 'id') {
         const userRef = doc(db, 'users', identifier);
         const userSnap = await getDoc(userRef);
@@ -43,6 +44,31 @@ export async function getUser(identifier: string, findBy: 'id' | 'username' = 'i
     }
     return null;
 }
+
+export async function createUserDocument(user: any, additionalData: Partial<User> = {}) {
+    const userRef = doc(db, "users", user.uid);
+    const userDoc = await getDoc(userRef);
+    if (!userDoc.exists()) {
+        const username = additionalData.username || user.email?.split('@')[0] || `user${Date.now()}`;
+        const userData: Omit<User, 'id'> = {
+            name: additionalData.name || user.displayName || 'New User',
+            username: username,
+            email: user.email,
+            createdAt: new Date(),
+            followers: 0,
+            following: 0,
+            bio: `Welcome to my VIMore profile!`,
+            avatar: user.photoURL ? { id: 'user-avatar', imageUrl: user.photoURL, description: 'User avatar', imageHint: 'profile picture' } : getImage('profile1'),
+            coverPhoto: getImage('cover1'),
+            role: 'user',
+            gold: 100,
+            diamonds: 5,
+            ...additionalData,
+        };
+        await setDoc(userRef, userData);
+    }
+}
+
 
 export async function getFollowers(userId: string): Promise<User[]> {
     // In a real app, this would query a 'followers' subcollection.
@@ -64,27 +90,27 @@ export async function updateUser(
     coverFile?: File | null
 ): Promise<void> {
     const userRef = doc(db, 'users', userId);
-    const dataToUpdate = { ...data };
+    const dataToUpdate: Record<string, any> = { ...data };
 
     if (avatarFile) {
         const storageRef = ref(storage, `avatars/${userId}-${avatarFile.name}`);
         await uploadBytes(storageRef, avatarFile);
         const avatarUrl = await getDownloadURL(storageRef);
-        if (!dataToUpdate.avatar) dataToUpdate.avatar = { id: '', imageUrl: '', description: '', imageHint: '' };
-        dataToUpdate.avatar!.imageUrl = avatarUrl;
+        dataToUpdate.avatar = { ...(data.avatar || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: avatarUrl };
     }
 
     if (coverFile) {
         const storageRef = ref(storage, `covers/${userId}-${coverFile.name}`);
         await uploadBytes(storageRef, coverFile);
         const coverUrl = await getDownloadURL(storageRef);
-        if (!dataToUpdate.coverPhoto) dataToUpdate.coverPhoto = { id: '', imageUrl: '', description: '', imageHint: '' };
-        dataToUpdate.coverPhoto!.imageUrl = coverUrl;
+        dataToUpdate.coverPhoto = { ...(data.coverPhoto || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: coverUrl };
     }
-
+    
     // Firestore doesn't like 'id' in the data
     delete (dataToUpdate as any).id;
-    await updateDoc(userRef, dataToUpdate);
+
+    // Use setDoc with merge to handle creation if document doesn't exist
+    await setDoc(userRef, dataToUpdate, { merge: true });
 }
 
 export async function deleteUserAccount(userId: string): Promise<void> {
