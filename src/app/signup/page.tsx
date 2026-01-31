@@ -8,9 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Calendar as CalendarIcon, ArrowLeft, Eye, EyeOff, AlertCircle } from 'lucide-react';
-import { VIMoreLogo } from '@/components/icons/logo';
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { Loader2, Calendar as CalendarIcon, ArrowLeft, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { auth } from '@/lib/firebase';
 import { createUserDocument } from '@/services/userService';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -28,6 +27,7 @@ const steps = [
   { id: 4, name: "Verification" },
   { id: 5, name: "Password" },
   { id: 6, name: "Confirm" },
+  { id: 7, name: "Done" },
 ];
 
 export default function SignupPage() {
@@ -115,13 +115,13 @@ export default function SignupPage() {
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      await sendEmailVerification(userCredential.user);
       await createUserDocument(userCredential.user, { 
         name: formData.name, 
-        username: formData.email.split('@')[0], // a default username
+        username: formData.email.split('@')[0],
         dob: formData.dob,
       });
-      toast({ title: 'Account Created!', description: "Welcome to VIMore!" });
-      router.push('/');
+      nextStep(); // Go to the final "Check your email" step
     } catch (error: any) {
       setError(error.message.replace('Firebase: ', ''));
     } finally {
@@ -208,6 +208,18 @@ export default function SignupPage() {
                     Sign Up
                 </Button>
             </StepLayout>
+        );
+      case 7:
+        return (
+             <StepLayout title="Verify your email">
+                <div className="text-center space-y-4">
+                    <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
+                    <p className="text-muted-foreground">
+                        We've sent a verification link to <strong>{formData.email}</strong>. Please check your inbox and click the link to activate your account.
+                    </p>
+                     <Button onClick={() => router.push('/login')} className="w-full">Go to Login</Button>
+                </div>
+             </StepLayout>
         )
       default:
         return null;
@@ -217,7 +229,7 @@ export default function SignupPage() {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background p-4">
         <header className="flex h-14 items-center">
-            {currentStep > 1 && (
+            {currentStep > 1 && currentStep < steps.length && (
                  <Button variant="ghost" size="icon" onClick={prevStep}><ArrowLeft/></Button>
             )}
         </header>
@@ -234,9 +246,11 @@ export default function SignupPage() {
             </div>
         </div>
          <footer className="h-14 text-center text-sm">
-            <Link href="/login" className="font-semibold text-primary hover:underline">
-              Already have an account?
-            </Link>
+            {currentStep < steps.length && (
+                 <Link href="/login" className="font-semibold text-primary hover:underline">
+                    Already have an account?
+                </Link>
+            )}
         </footer>
     </div>
   );
@@ -251,4 +265,3 @@ function StepLayout({ title, children }: { title: string, children: React.ReactN
         </div>
     )
 }
-
