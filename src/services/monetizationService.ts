@@ -6,7 +6,6 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, setDoc, serverTimestamp, query, where, orderBy, addDoc } from 'firebase/firestore';
 import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User } from '@/lib/data';
 import { getUser } from './userService';
-import { auth } from '@/lib/firebase-admin';
 
 // --- Configuration Management ---
 
@@ -133,25 +132,36 @@ export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 't
 
 // New function to initiate the verification process for a payout
 export async function initiatePayoutVerification(
-  request: Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'>
+  data: (Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'> & {actionType?: 'confirmWithdrawal'}) | {actionType: 'completeSignup', user: any}
 ): Promise<string> {
   const newActionRef = doc(collection(db, 'pendingActions'));
-  const actionData = {
-    userId: request.user.id,
-    actionType: 'confirmWithdrawal',
-    actionData: {
-        // Store only necessary primitive data, not full user object
-        user: { id: request.user.id, name: request.user.name, username: request.user.username },
-        amount: request.amount,
-        currency: request.currency,
-        platformCurrency: request.platformCurrency,
-        provider: request.provider,
-        accountName: request.accountName,
-        accountNumber: request.accountNumber,
-    },
-    createdAt: serverTimestamp(),
-    status: 'pending',
-  };
+  let actionData;
+
+  if (data.actionType === 'completeSignup') {
+    actionData = {
+      userId: data.user.uid,
+      actionType: 'completeSignup',
+      createdAt: serverTimestamp(),
+      status: 'pending',
+    };
+  } else {
+     actionData = {
+      userId: data.user.id,
+      actionType: 'confirmWithdrawal',
+      actionData: {
+          user: { id: data.user.id, name: data.user.name, username: data.user.username },
+          amount: data.amount,
+          currency: data.currency,
+          platformCurrency: data.platformCurrency,
+          provider: data.provider,
+          accountName: data.accountName,
+          accountNumber: data.accountNumber,
+      },
+      createdAt: serverTimestamp(),
+      status: 'pending',
+    };
+  }
+
   await setDoc(newActionRef, actionData);
   return newActionRef.id;
 }
@@ -192,12 +202,11 @@ export async function addTransaction(transaction: Omit<Transaction, 'id' | 'date
 
 
 // Server-side function to handle subscriptions
-export async function subscribeToCreator(creatorId: string, isCancelling: boolean): Promise<{ success: boolean; message: string; newBalance?: number; }> {
-    const currentUserUID = auth.currentUser?.uid;
-    if (!currentUserUID) throw new Error("Not authenticated");
+export async function subscribeToCreator(currentUserId: string, creatorId: string, isCancelling: boolean): Promise<{ success: boolean; message: string; newBalance?: number; }> {
+    if (!currentUserId) throw new Error("Not authenticated");
 
     const cost = 10;
-    const userRef = doc(db, 'users', currentUserUID);
+    const userRef = doc(db, 'users', currentUserId);
     const userSnap = await getDoc(userRef);
     if (!userSnap.exists()) throw new Error("Current user not found in database.");
 

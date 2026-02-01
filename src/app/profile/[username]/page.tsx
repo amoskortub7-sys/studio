@@ -147,7 +147,7 @@ export default function ProfilePage() {
   };
   
   const handleSubscribe = async () => {
-    if (isCurrentUserProfile || !user.creatorBalance || !appContext) return;
+    if (isCurrentUserProfile || !user.creatorBalance || !appContext || !currentUser) return;
     const { setCurrentUser } = appContext;
     const currentlySubscribed = isSubscribed;
     
@@ -155,7 +155,7 @@ export default function ProfilePage() {
     setIsSubscribed(!currentlySubscribed);
 
     try {
-      const result = await subscribeToCreator(user.id, currentlySubscribed);
+      const result = await subscribeToCreator(currentUser.id, user.id, currentlySubscribed);
       
       if (result.success) {
         setCurrentUser({ ...currentUser!, diamonds: result.newBalance! });
