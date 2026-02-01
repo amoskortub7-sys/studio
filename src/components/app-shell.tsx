@@ -32,7 +32,7 @@ import { UserAvatar } from './user-avatar';
 import { mockConversations, type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from './ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [splashScreenFinished, setSplashScreenFinished] = React.useState(false);
 
 
-  const publicPages = ['/login', '/signup'];
+  const publicPages = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-action'];
   const isPublicPage = publicPages.some(page => pathname.startsWith(page));
 
   // This effect handles redirection based on auth state.
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
-  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup', '/signup/complete-profile'];
+  const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup', '/signup/complete-profile', '/forgot-password', '/reset-password', '/verify-action'];
   const isMusicPage = pathname.startsWith('/music');
   
   const showNav = !noNavOnPages.some((p) => pathname.startsWith(p)) && !isChatView;
@@ -321,7 +321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             </div>
                         </div>
                         <Separator />
-                        <nav className="flex-1 p-2">
+                        <nav className="flex-1 p-2 overflow-y-auto">
                             {installPromptEvent && (
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3" onClick={handleInstallClick}>
                                     <Download /> Install App
@@ -369,7 +369,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             </Link>
                         </nav>
                         <Separator />
-                        <footer className="p-2">
+                        <footer className="p-2 shrink-0">
                             <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <Settings /> Settings
@@ -378,6 +378,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                              <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500" onClick={handleLogout}>
                                 <LogOut /> Log out
                             </Button>
+                            <p className="text-center text-xs text-muted-foreground pt-4">
+                                From Media Tech Liberia
+                            </p>
                         </footer>
                     </div>
                 </SheetContent>
