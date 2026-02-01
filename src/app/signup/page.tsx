@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Calendar as CalendarIcon, ArrowLeft, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
-import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+import { Loader2, Calendar as CalendarIcon, ArrowLeft, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { auth } from '@/lib/firebase';
 import { createUserDocument } from '@/services/userService';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -17,17 +17,16 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
-import crypto from 'crypto';
+import { initiatePayoutVerification } from '@/services/monetizationService';
+import { sendSignInLinkToEmail } from 'firebase/auth';
 
 const steps = [
   { id: 1, name: "Name" },
   { id: 2, name: "Birthday" },
   { id: 3, name: "Email" },
-  { id: 4, name: "Verification" },
-  { id: 5, name: "Password" },
-  { id: 6, name: "Confirm" },
-  { id: 7, name: "Done" },
+  { id: 4, name: "Password" },
+  { id: 5, name: "Confirm" },
+  { id: 6, name: "Done" },
 ];
 
 export default function SignupPage() {
@@ -45,8 +44,6 @@ export default function SignupPage() {
     password: '',
   });
 
-  const [verificationCode, setVerificationCode] = React.useState('');
-  const [generatedCode, setGeneratedCode] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
   
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,45 +53,6 @@ export default function SignupPage() {
 
   const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, steps.length));
   const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
-  
-  const handleSendVerification = () => {
-    if (!formData.email.includes('@')) {
-        setError("Please enter a valid email address.");
-        return;
-    }
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedCode(code);
-    toast({
-        title: "Verification Code Sent",
-        description: `For testing, your verification code is: ${code}`,
-        duration: 10000,
-    });
-    nextStep();
-  }
-
-  const handleVerifyCode = () => {
-    if (verificationCode === generatedCode) {
-        nextStep();
-    } else {
-        setError("The code you entered is incorrect. Please try again.");
-    }
-  }
-
-  const checkPwnedPassword = async (password: string) => {
-    try {
-        const hash = crypto.createHash('sha1').update(password).digest('hex').toUpperCase();
-        const prefix = hash.substring(0, 5);
-        const suffix = hash.substring(5);
-        
-        const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
-        const text = await response.text();
-        
-        return text.split('\n').some(line => line.split(':')[0] === suffix);
-    } catch (e) {
-        console.error("Could not check pwned passwords:", e);
-        return false;
-    }
-  };
 
   const handleFinalSubmit = async () => {
     setIsLoading(true);
@@ -105,37 +63,85 @@ export default function SignupPage() {
       setIsLoading(false);
       return;
     }
-    
-    const isPwned = await checkPwnedPassword(formData.password);
-    if (isPwned) {
-        setError(`This password has appeared in a data breach. Please choose a stronger password.`);
-        setIsLoading(false);
-        return;
-    }
 
     try {
+      // 1. Create the user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-      await sendEmailVerification(userCredential.user);
+      
+      // 2. Create the user document in Firestore
       await createUserDocument(userCredential.user, { 
         name: formData.name, 
         username: formData.email.split('@')[0],
         dob: formData.dob,
       });
-      nextStep(); // Go to the final "Check your email" step
+
+      // 3. Initiate email verification process
+      const actionId = await initiatePayoutVerification({
+          user: userCredential.user as any, // Cast needed for temp user object
+          actionType: 'completeSignup',
+      });
+      
+      const actionCodeSettings = {
+        url: `${window.location.origin}/verify-action?actionId=${actionId}`,
+        handleCodeInApp: true,
+      };
+
+      await sendSignInLinkToEmail(auth, formData.email, actionCodeSettings);
+
+      // Store email for sign-in link flow
+      window.localStorage.setItem('emailForSignIn', formData.email);
+
+      // 4. Move to the final step
+      nextStep();
     } catch (error: any) {
       setError(error.message.replace('Firebase: ', ''));
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+        const provider = new GoogleAuthProvider();
+        const userCredential = await signInWithPopup(auth, provider);
+        const userProfile = await createUserDocument(userCredential.user);
+
+        if (userProfile && !userProfile.dob) {
+            router.push('/signup/complete-profile');
+        } else {
+            toast({ title: 'Sign-in Successful!'});
+            router.push('/');
+        }
+    } catch (error: any) {
+        setError(error.message.replace('Firebase: ', ''));
+    } finally {
+        setIsLoading(false);
+    }
+  }
   
   const renderStepContent = () => {
     switch (currentStep) {
       case 1:
         return (
           <StepLayout title="What's your name?">
-            <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="Full Name" required />
+            <Input id="name" name="name" value={formData.name} onChange={handleInputChange} placeholder="Full Name" required autoFocus/>
             <Button onClick={nextStep} disabled={!formData.name.trim()} className="w-full">Next</Button>
+             <div className="relative my-4">
+                <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">
+                    OR
+                    </span>
+                </div>
+            </div>
+             <Button variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={isLoading}>
+                <svg className="mr-2 h-4 w-4" role="img" viewBox="0 0 24 24"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" /><path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" /><path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" /><path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" /></svg>
+                Continue with Google
+            </Button>
           </StepLayout>
         );
       case 2:
@@ -160,29 +166,10 @@ export default function SignupPage() {
         return (
             <StepLayout title="What's your email?">
                 <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="name@example.com" required />
-                <Button onClick={handleSendVerification} disabled={!formData.email.trim()} className="w-full">Next</Button>
+                <Button onClick={nextStep} disabled={!formData.email.includes('@')} className="w-full">Next</Button>
             </StepLayout>
         );
-       case 4:
-        return (
-            <StepLayout title="Enter confirmation code">
-                <p className="text-sm text-center text-muted-foreground">Enter the 6-digit code we sent to {formData.email}.</p>
-                <div className="flex justify-center">
-                    <InputOTP maxLength={6} value={verificationCode} onChange={setVerificationCode}>
-                        <InputOTPGroup>
-                        <InputOTPSlot index={0} />
-                        <InputOTPSlot index={1} />
-                        <InputOTPSlot index={2} />
-                        <InputOTPSlot index={3} />
-                        <InputOTPSlot index={4} />
-                        <InputOTPSlot index={5} />
-                        </InputOTPGroup>
-                    </InputOTP>
-                </div>
-                 <Button onClick={handleVerifyCode} disabled={verificationCode.length < 6} className="w-full">Next</Button>
-            </StepLayout>
-        );
-      case 5:
+      case 4:
         return (
             <StepLayout title="Create a password">
                 <div className="relative">
@@ -195,7 +182,7 @@ export default function SignupPage() {
                 <Button onClick={nextStep} disabled={formData.password.length < 8} className="w-full">Next</Button>
             </StepLayout>
         );
-      case 6:
+      case 5:
         return (
             <StepLayout title="Finish signing up">
                 <p className="text-sm text-muted-foreground text-center px-4">
@@ -209,11 +196,10 @@ export default function SignupPage() {
                 </Button>
             </StepLayout>
         );
-      case 7:
+      case 6:
         return (
              <StepLayout title="Verify your email">
                 <div className="text-center space-y-4">
-                    <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
                     <p className="text-muted-foreground">
                         We've sent a verification link to <strong>{formData.email}</strong>. Please check your inbox and click the link to activate your account.
                     </p>

@@ -114,7 +114,7 @@ export default function ProfilePage() {
   }
 
   const handleFollowToggle = async () => {
-    if (isCurrentUserProfile) return;
+    if (isCurrentUserProfile || !currentUser) return;
     
     // Optimistic UI update
     const currentlyFollowing = isFollowing;
@@ -122,7 +122,7 @@ export default function ProfilePage() {
     setFollowersCount(prev => currentlyFollowing ? prev - 1 : prev + 1);
 
     try {
-        await toggleFollow(user.id, currentlyFollowing);
+        await toggleFollow(currentUser.id, user.id, currentlyFollowing);
         toast({ title: currentlyFollowing ? `Unfollowed ${user.name}` : `You are now following ${user.name}` });
     } catch (error) {
         // Revert UI on error

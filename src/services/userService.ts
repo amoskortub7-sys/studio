@@ -5,7 +5,6 @@ import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, setDoc } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { auth } from '@/lib/firebase';
 import { getImage } from '@/lib/data';
 
 // Helper to convert Firestore doc to User type
@@ -45,15 +44,19 @@ export async function getUser(identifier: string, findBy: 'id' | 'username' = 'i
     return null;
 }
 
-export async function createUserDocument(user: any, additionalData: Partial<User> = {}) {
+export async function createUserDocument(user: any, additionalData: Partial<User> = {}): Promise<User | null> {
     const userRef = doc(db, "users", user.uid);
     const userDoc = await getDoc(userRef);
+    
     if (!userDoc.exists()) {
         const username = additionalData.username || user.email?.split('@')[0] || `user${Date.now()}`;
+        const emailVerified = user.emailVerified || false;
+
         const userData: Omit<User, 'id'> = {
             name: additionalData.name || user.displayName || 'New User',
             username: username,
             email: user.email,
+            emailVerified: emailVerified,
             createdAt: new Date(),
             followers: 0,
             following: 0,
@@ -65,8 +68,14 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             diamonds: 5,
             ...additionalData,
         };
-        await setDoc(userRef, userData);
+        await setDoc(userRef, userData, { merge: true });
     }
+
+    const finalUserDoc = await getDoc(userRef);
+    if (finalUserDoc.exists()) {
+        return fromFirestore(finalUserDoc);
+    }
+    return null;
 }
 
 
@@ -119,11 +128,8 @@ export async function deleteUserAccount(userId: string): Promise<void> {
 }
 
 
-export async function toggleFollow(targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error("Not authenticated");
-    
-    const currentUserId = currentUser.uid;
+export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
+    if (!currentUserId) throw new Error("Not authenticated");
 
     const batch = writeBatch(db);
     const currentUserRef = doc(db, 'users', currentUserId);

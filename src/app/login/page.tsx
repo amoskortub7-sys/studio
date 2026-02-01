@@ -89,8 +89,15 @@ export default function LoginPage() {
     try {
         const provider = new GoogleAuthProvider();
         const userCredential = await signInWithPopup(auth, provider);
-        await createUserDocument(userCredential.user);
-        toast({ title: 'Sign-in Successful!'});
+        const userProfile = await createUserDocument(userCredential.user);
+
+        // If the user is new and doesn't have a DOB, redirect to complete profile
+        if (userProfile && !userProfile.dob) {
+            router.push('/signup/complete-profile');
+        } else {
+            toast({ title: 'Sign-in Successful!'});
+            // Main AppShell logic will handle redirect to '/'
+        }
     } catch (error: any) {
         setError(error.message.replace('Firebase: ', ''));
     } finally {
