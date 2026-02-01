@@ -32,6 +32,15 @@ export function SplashScreen({ isFinished, onExitComplete }: SplashScreenProps) 
       transition: { duration: 0.5, ease: "easeOut" },
     },
   };
+  
+  const textVariants = {
+    initial: { opacity: 0, y: -10 },
+    animate: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.5, delay: 0.2, ease: "easeOut" },
+    },
+  };
 
   const dotContainerVariants = {
     animate: {
@@ -71,11 +80,21 @@ export function SplashScreen({ isFinished, onExitComplete }: SplashScreenProps) 
           <motion.div
             variants={contentVariants}
             exit="exit"
-            className="flex flex-col items-center justify-center gap-6"
+            className="flex flex-col items-center justify-center gap-4"
           >
             <motion.div variants={logoVariants} initial="initial" animate="animate">
               <VIMoreLogo className="h-24 w-24" />
             </motion.div>
+
+            <motion.h1 
+              className="font-headline text-5xl font-bold tracking-tighter text-primary"
+              variants={textVariants}
+              initial="initial"
+              animate="animate"
+            >
+              VIMore
+            </motion.h1>
+
             <motion.div
               className="flex gap-2"
               variants={dotContainerVariants}
