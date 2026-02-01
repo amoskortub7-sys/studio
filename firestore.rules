@@ -45,15 +45,11 @@ service cloud.firestore {
       allow create: if isOwner(userId);
       
       // Admins can update any field.
-      // Users can update their own profiles, but CANNOT update ANY balance or status fields directly.
+      // Users can update their own profiles, but CANNOT update ANY balance, verification, or role fields directly.
       // All currency/status transactions must be processed by a secure server-side flow.
-      allow update: if isSuperAdmin() || isFinancialAdmin() || 
+      allow update: if isSuperAdmin() || 
                       (isOwner(userId) && 
-                       !('gold' in request.resource.data) &&
-                       !('diamonds' in request.resource.data) &&
-                       !('creatorBalance' in request.resource.data) &&
-                       !('isVerified' in request.resource.data) &&
-                       !('lastVerified' in request.resource.data)
+                       !(request.resource.data.keys().hasAny(['gold', 'diamonds', 'creatorBalance', 'isVerified', 'lastVerified', 'adminRole', 'emailVerified']))
                       );
       
       // Only the user or a super admin can delete an account
@@ -68,8 +64,8 @@ service cloud.firestore {
       // Users can only create posts as themselves
       allow create: if isSignedIn() && request.resource.data.author.id == request.auth.uid;
       
-      // Only the post owner can update or delete it
-      allow update, delete: if isOwner(resource.data.author.id) || isModeratorAdmin() || isSuperAdmin();
+      // Only the post owner can update or delete it. Admins can update isBoosted.
+      allow update: if isOwner(resource.data.author.id) || isModeratorAdmin() || isSuperAdmin();
     }
     
     // Purchase Requests
@@ -86,6 +82,14 @@ service cloud.firestore {
        allow create: if isSignedIn() && request.resource.data.user.id == request.auth.uid;
        // Only admins can read or update them
        allow read, update: if isFinancialAdmin() || isSuperAdmin();
+    }
+
+    // Pending Actions for email verification
+    match /pendingActions/{actionId} {
+      // Users can create their own pending actions
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Only the user who created it can read, update, or delete it
+      allow read, update, delete: if isSignedIn() && isOwner(resource.data.userId);
     }
     
     // Transactions

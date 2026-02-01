@@ -1,10 +1,12 @@
 
+
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, updateDoc, setDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, setDoc, serverTimestamp, query, where, orderBy, addDoc } from 'firebase/firestore';
 import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User } from '@/lib/data';
 import { getUser } from './userService';
+import { auth } from '@/lib/firebase-admin';
 
 // --- Configuration Management ---
 
@@ -97,6 +99,7 @@ export async function getPayoutRequests(status: 'pending' | 'completed' | 'rejec
   return Promise.all(snapshot.docs.map(doc => requestFromFirestore(doc)));
 }
 
+// This function is now called *after* email verification.
 export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'>): Promise<string> {
     const userRef = doc(db, 'users', request.user.id);
     const userSnap = await getDoc(userRef);
@@ -127,6 +130,32 @@ export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 't
     
     return newRequestRef.id;
 }
+
+// New function to initiate the verification process for a payout
+export async function initiatePayoutVerification(
+  request: Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'>
+): Promise<string> {
+  const newActionRef = doc(collection(db, 'pendingActions'));
+  const actionData = {
+    userId: request.user.id,
+    actionType: 'confirmWithdrawal',
+    actionData: {
+        // Store only necessary primitive data, not full user object
+        user: { id: request.user.id, name: request.user.name, username: request.user.username },
+        amount: request.amount,
+        currency: request.currency,
+        platformCurrency: request.platformCurrency,
+        provider: request.provider,
+        accountName: request.accountName,
+        accountNumber: request.accountNumber,
+    },
+    createdAt: serverTimestamp(),
+    status: 'pending',
+  };
+  await setDoc(newActionRef, actionData);
+  return newActionRef.id;
+}
+
 
 export async function updatePayoutRequestStatus(id: string, status: 'completed' | 'rejected' | 'cancelled'): Promise<void> {
     const requestRef = doc(db, 'payoutRequests', id);
@@ -164,11 +193,11 @@ export async function addTransaction(transaction: Omit<Transaction, 'id' | 'date
 
 // Server-side function to handle subscriptions
 export async function subscribeToCreator(creatorId: string, isCancelling: boolean): Promise<{ success: boolean; message: string; newBalance?: number; }> {
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error("Not authenticated");
+    const currentUserUID = auth.currentUser?.uid;
+    if (!currentUserUID) throw new Error("Not authenticated");
 
     const cost = 10;
-    const userRef = doc(db, 'users', currentUser.uid);
+    const userRef = doc(db, 'users', currentUserUID);
     const userSnap = await getDoc(userRef);
     if (!userSnap.exists()) throw new Error("Current user not found in database.");
 

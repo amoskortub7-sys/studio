@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,13 +15,13 @@ import { useToast } from '@/hooks/use-toast';
 import { mockUsers, User, Earning } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/components/app-shell';
-import { createPayoutRequest, getPayoutRequests as fetchPayoutHistory } from '@/services/monetizationService';
+import { getPayoutRequests as fetchPayoutHistory, initiatePayoutVerification } from '@/services/monetizationService';
+import { auth } from '@/lib/firebase';
+import { sendSignInLinkToEmail } from "firebase/auth";
 
 
 const minWithdrawal = {
@@ -74,12 +74,7 @@ export default function CashOutPage() {
   
   const [realCurrency, setRealCurrency] = React.useState<RealCurrency | null>(null);
 
-  // 2FA State
-  const [showVerification, setShowVerification] = React.useState(false);
-  const [verificationCode, setVerificationCode] = React.useState('');
-  const [generatedCode, setGeneratedCode] = React.useState('');
-  const [isVerifying, setIsVerifying] = React.useState(false);
-  const [countdown, setCountdown] = React.useState(120); // 2 minutes
+  const [submissionState, setSubmissionState] = React.useState<'idle' | 'loading' | 'submitted'>('idle');
   
   if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   const { currentUser } = appContext;
@@ -133,94 +128,49 @@ export default function CashOutPage() {
       setWithdrawAmount('');
       setRealCurrency(null);
       setSaveAccount(true);
-      setShowVerification(false);
-      setVerificationCode('');
-      setGeneratedCode('');
+      setSubmissionState('idle');
   }
 
-  const handleInitiatePayout = () => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedCode(code);
-    setShowVerification(true);
-    setCountdown(120);
-    // In a real app, you'd send an email here.
-    toast({
-        title: "Verification Code Sent",
-        description: `A code has been sent to your email. For testing, the code is ${code}.`,
-    });
-  }
-  
-  React.useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (showVerification && countdown > 0) {
-      timer = setTimeout(() => setCountdown(c => c - 1), 1000);
-    } else if (countdown === 0 && showVerification) {
-        setShowVerification(false);
-        toast({
-            variant: "destructive",
-            title: "Verification timed out",
-            description: "Please try again.",
-        });
-    }
-    return () => clearTimeout(timer);
-  }, [showVerification, countdown, toast]);
-
-  const handleVerifyAndSubmit = async () => {
-    setIsVerifying(true);
-
-    if (verificationCode !== generatedCode) {
-        toast({ variant: 'destructive', title: "Invalid verification code." });
-        setIsVerifying(false);
-        return;
+  const handleSubmit = async () => {
+    if (!realCurrency || finalAmount <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please select a currency and ensure the final amount is greater than zero.' });
+      return;
     }
     
-    if(!platformCurrency || !realCurrency || !provider || !accountName || !accountNumber || !currentUser) {
-        toast({ variant: 'destructive', title: "Missing information." });
-        setIsVerifying(false);
-        return;
+    if (!platformCurrency || !provider || !currentUser?.email) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Missing required information to process request.' });
+      return;
     }
 
+    setSubmissionState('loading');
     try {
-        const newRequestId = await createPayoutRequest({
-            user: currentUser,
-            amount: parseFloat(withdrawAmount),
-            currency: realCurrency,
-            platformCurrency: platformCurrency,
-            provider,
-            accountName,
-            accountNumber,
-        });
+      const actionId = await initiatePayoutVerification({
+        user: currentUser,
+        amount: parseFloat(withdrawAmount),
+        currency: realCurrency,
+        platformCurrency: platformCurrency,
+        provider: provider,
+        accountName,
+        accountNumber,
+      });
 
-        const newRequest: PayoutRequest = {
-            id: newRequestId,
-            timestamp: new Date(),
-            amount: parseFloat(withdrawAmount),
-            platformCurrency,
-            realCurrency,
-            finalAmount,
-            provider,
-            status: 'processing'
-        };
-      
-        setPayoutHistory(prev => [newRequest, ...prev]);
+      const actionCodeSettings = {
+        url: `${window.location.origin}/verify-action?actionId=${actionId}`,
+        handleCodeInApp: true,
+      };
 
-        if (saveAccount && !savedAccounts.some(acc => acc.accountNumber === accountNumber)) {
-            const newSavedAccount: SavedAccount = { id: `saved-${Date.now()}`, provider, name: accountName, accountNumber };
-            setSavedAccounts(prev => [...prev, newSavedAccount]);
-        }
-
-        toast({
-            title: "Payout Request Submitted!",
-            description: `Your request for ${finalAmount.toFixed(2)} ${realCurrency} has been received and is being processed.`,
-        });
-        resetForm();
+      await sendSignInLinkToEmail(auth, currentUser.email, actionCodeSettings);
+      setSubmissionState('submitted');
 
     } catch (error: any) {
-        toast({ variant: 'destructive', title: "Submission Failed", description: error.message });
-    } finally {
-        setIsVerifying(false);
+      toast({
+        variant: 'destructive',
+        title: 'Submission Failed',
+        description: error.message || 'Could not start the verification process.',
+      });
+      setSubmissionState('idle');
     }
-  }
+  };
   
   const handleCancelRequest = (requestId: string) => {
     setPayoutHistory(prev => prev.map(p => p.id === requestId ? {...p, status: 'cancelled'} : p));
@@ -240,6 +190,27 @@ export default function CashOutPage() {
           setAccountName(account.name);
           setAccountNumber(account.accountNumber);
       }
+  }
+  
+  if (submissionState === 'submitted') {
+    return (
+      <div className="container mx-auto max-w-2xl py-4 sm:py-6">
+        <header className="mb-6 flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard')}>
+            <ArrowLeft />
+          </Button>
+          <h1 className="font-headline text-3xl font-bold">Cash Out</h1>
+        </header>
+        <Card>
+          <CardContent className="p-6 text-center space-y-4">
+            <MailCheck className="mx-auto h-16 w-16 text-green-500" />
+            <h2 className="text-2xl font-bold">Check Your Email</h2>
+            <p className="text-muted-foreground">We've sent a secure link to <strong>{currentUser.email}</strong> to confirm your withdrawal request. Please click the link to proceed.</p>
+            <Button className="mt-2" onClick={() => router.push('/dashboard')}>Back to Dashboard</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   const renderStep = () => {
@@ -415,8 +386,9 @@ export default function CashOutPage() {
                 </CardContent>
                 <CardContent className="flex gap-2">
                      <Button variant="outline" onClick={() => setStep(2)}>Back</Button>
-                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0} onClick={handleInitiatePayout}>
-                        <Check className="mr-2 h-4 w-4"/> Verify & Submit
+                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0 || submissionState === 'loading'} onClick={handleSubmit}>
+                        {submissionState === 'loading' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Check className="mr-2 h-4 w-4"/> Submit Request
                     </Button>
                 </CardContent>
              </>
@@ -427,7 +399,6 @@ export default function CashOutPage() {
   };
 
   return (
-    <>
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <header className="mb-6 flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard')}>
@@ -463,37 +434,6 @@ export default function CashOutPage() {
 
       <RecentPayouts history={payoutHistory} onCancel={handleCancelRequest} />
     </div>
-
-    <Dialog open={showVerification} onOpenChange={setShowVerification}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Verify Your Payout Request</DialogTitle>
-                <DialogDescription>
-                    For your security, please enter the 6-digit code sent to your registered email. This code will expire in {formatTime(countdown)}.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-center py-4">
-                 <InputOTP maxLength={6} value={verificationCode} onChange={setVerificationCode}>
-                    <InputOTPGroup>
-                        <InputOTPSlot index={0} />
-                        <InputOTPSlot index={1} />
-                        <InputOTPSlot index={2} />
-                        <InputOTPSlot index={3} />
-                        <InputOTPSlot index={4} />
-                        <InputOTPSlot index={5} />
-                    </InputOTPGroup>
-                </InputOTP>
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setShowVerification(false)}>Cancel</Button>
-                <Button onClick={handleVerifyAndSubmit} disabled={isVerifying || verificationCode.length < 6}>
-                    {isVerifying && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                    Submit
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
-    </>
   );
 }
 
