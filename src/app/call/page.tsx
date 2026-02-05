@@ -11,12 +11,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { formatTime } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
+import { generateAgoraToken } from '@/app/actions/agora';
 
 // --- IMPORTANT ---
 // Replace with your Agora App ID.
 const AGORA_APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID || '';
-// For production, you should generate a token from your server. For testing, you can use a temporary token or null.
-const AGORA_TOKEN = process.env.NEXT_PUBLIC_AGORA_TOKEN || null;
 
 const client: IAgoraRTCClient = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
 
@@ -84,7 +83,9 @@ export default function CallPage() {
 
     const joinChannel = async () => {
       try {
-        await client.join(AGORA_APP_ID, channelName, AGORA_TOKEN, uid);
+        const token = await generateAgoraToken(channelName, uid);
+
+        await client.join(AGORA_APP_ID, channelName, token, uid);
         
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         let videoTrack: ICameraVideoTrack | null = null;
@@ -110,7 +111,7 @@ export default function CallPage() {
         toast({
             variant: 'destructive',
             title: 'Call Failed',
-            description: 'Could not connect to the call service.',
+            description: 'Could not connect to the call service. Ensure all API keys and certificates are set correctly.',
         });
       }
     };
@@ -180,7 +181,7 @@ export default function CallPage() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Call Failed</AlertTitle>
             <AlertDescription>
-                Could not establish a connection. Please check your permissions and network. If you haven't already, make sure to add your Agora App ID to the .env.local file.
+                Could not establish a connection. Please check your permissions and network. If you haven't already, make sure to add your Agora App ID and Certificate to the .env file.
             </AlertDescription>
         </Alert>
         <Button onClick={() => router.push('/messages')}>Back to Messages</Button>
