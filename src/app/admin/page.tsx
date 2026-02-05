@@ -93,7 +93,6 @@ import { getPosts, createPost } from '@/services/postService';
 import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
 import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
 import { AppContext } from '@/components/app-shell';
-import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 
 
 export default function AdminDashboardPage() {
@@ -734,59 +733,27 @@ function UserManagementCard({ allUsers }: { allUsers: User[] }) {
 }
 
 function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { children: React.ReactNode, screenshotUrl: string, transactionCode?: string }) {
-    const [isOpen, setIsOpen] = React.useState(false);
-    const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
-    const [isAnalyzing, setIsAnalyzing] = React.useState(false);
-
-    React.useEffect(() => {
-        if (isOpen && screenshotUrl && !analysisResult) {
-            const analyze = async () => {
-                setIsAnalyzing(true);
-                try {
-                    const result = await analyzePaymentScreenshot({ photoDataUri: screenshotUrl });
-                    setAnalysisResult(result);
-                } catch (error) {
-                    console.error("AI Analysis failed:", error);
-                    setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis failed." });
-                } finally {
-                    setIsAnalyzing(false);
-                }
-            };
-            analyze();
-        }
-    }, [isOpen, screenshotUrl, analysisResult]);
-    
-    const getAnalysisColor = () => {
-        if (!analysisResult || !analysisResult.isPaymentScreenshot) return 'destructive';
-        if (analysisResult.transactionCode !== transactionCode) return 'destructive';
-        return 'success';
-    }
-
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Payment Screenshot Verification</DialogTitle>
-                    <DialogDescription>AI analysis of the submitted payment proof.</DialogDescription>
+                    <DialogTitle>Payment Screenshot</DialogTitle>
+                    <DialogDescription>
+                        Manually verify the transaction code against the user's payment proof.
+                    </DialogDescription>
                 </DialogHeader>
-                
-                {isAnalyzing ? (
-                    <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/>Analyzing screenshot...</div>
-                ) : analysisResult && (
-                    <Alert variant={getAnalysisColor()}>
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>
-                            {getAnalysisColor() === 'success' ? 'AI Verification Matched' : 'AI Verification Mismatch'}
-                        </AlertTitle>
-                        <AlertDescription className="space-y-1 mt-2">
-                             <div className="flex justify-between"><span>Payment Method:</span> <Badge variant="secondary">{analysisResult.paymentMethod || 'Not Found'}</Badge></div>
-                             <div className="flex justify-between"><span>Amount Detected:</span> <Badge variant="secondary">{analysisResult.amountSent || 'Not Found'}</Badge></div>
-                             <div className="flex justify-between"><span>Code Detected:</span> <Badge variant="secondary">{analysisResult.transactionCode || 'Not Found'}</Badge></div>
-                             <div className="flex justify-between font-bold"><span>Code Required:</span> <Badge>{transactionCode}</Badge></div>
-                        </AlertDescription>
-                    </Alert>
-                )}
+
+                <Alert>
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Required Code</AlertTitle>
+                    <AlertDescription>
+                        Please confirm the code below is visible in the screenshot's reference/note section.
+                        <div className="mt-2 font-mono text-lg font-bold p-2 bg-secondary rounded-md text-center">
+                            {transactionCode}
+                        </div>
+                    </AlertDescription>
+                </Alert>
 
                 <div className="mt-4 rounded-lg overflow-hidden border">
                     <Image src={screenshotUrl} alt="Payment Screenshot" width={600} height={800} className="w-full h-auto" />

@@ -9,6 +9,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
 const GenerateChatBackgroundInputSchema = z.object({
   themeName: z.string().describe('The name of the theme to generate a background for (e.g., "Love", "Football", "City").'),
@@ -34,7 +35,7 @@ const generateChatBackgroundFlow = ai.defineFlow(
   },
   async (input) => {
     const { media } = await ai.generate({
-        model: 'googleai/imagen-4.0-fast-generate-001',
+        model: googleAI.model('imagen-2'),
         prompt: `Generate a subtle, high-quality, and artistic chat background wallpaper with a "${input.themeName}" theme. The design should be visually pleasing but not distracting, suitable for a messaging app. Avoid text and complex objects. Focus on mood, color, and texture.`,
     });
 
