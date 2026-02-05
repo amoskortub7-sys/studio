@@ -5,7 +5,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Gift, Wallet } from 'lucide-react';
-import { mockGoldGifts, mockDiamondGifts, type User, type Gift as GiftType } from '@/lib/data';
+import { type User, type Gift as GiftType } from '@/lib/data';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
@@ -17,6 +17,27 @@ import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from './ui/separator';
 import { AppContext } from './app-shell';
 import { processTransaction } from '@/ai/flows/process-transaction';
+
+const mockGoldGifts: GiftType[] = [
+  { id: 'g1', name: 'Rose', icon: '🌹', price: 1, currency: 'gold' },
+  { id: 'g2', name: 'Lollipop', icon: '🍭', price: 5, currency: 'gold' },
+  { id: 'g3', name: 'Donut', icon: '🍩', price: 10, currency: 'gold' },
+  { id: 'g4', name: 'Perfume', icon: '✨', price: 50, currency: 'gold' },
+  { id: 'g5', name: 'Handbag', icon: '👜', price: 100, currency: 'gold' },
+  { id: 'g6', name: 'Diamond Ring', icon: '💍', price: 500, currency: 'gold' },
+  { id: 'g7', name: 'Kiss', icon: '😘', price: 1000, currency: 'gold' },
+];
+
+const mockDiamondGifts: GiftType[] = [
+  { id: 'd1', name: 'Money Gun', icon: '💸', price: 1, currency: 'diamond' },
+  { id: 'd2', name: 'Heart', icon: '❤️', price: 5, currency: 'diamond' },
+  { id: 'd3', name: 'Bouquet', icon: '💐', price: 10, currency: 'diamond' },
+  { id: 'd4', name: 'Confetti', icon: '🎉', price: 50, currency: 'diamond' },
+  { id: 'd5', name: 'VIMore', icon: '💎', price: 100, currency: 'diamond' },
+  { id: 'd6', name: 'Car', icon: '🚗', price: 500, currency: 'diamond' },
+  { id: 'd7', name: 'Jet', icon: '✈️', price: 1000, currency: 'diamond' },
+];
+
 
 interface GiftingDialogProps {
   creator: User;

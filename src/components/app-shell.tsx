@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -50,6 +51,7 @@ import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { account } from '@/lib/appwrite';
 import { getUser, createUserDocument } from '@/services/userService';
+import { getNotifications } from '@/services/notificationService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
 
@@ -170,9 +172,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // --- Notification State ---
   const [notifications, setNotifications] = React.useState({
-    home: 0,
-    music: 0,
-    reels: 0,
     messages: 0,
     notifications: 0,
   });
@@ -180,15 +179,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!currentUser) return;
     
-    // This is a placeholder for real-time listeners.
-    const interval = setInterval(() => {
-      setNotifications(prev => ({
-        ...prev,
-        messages: Math.floor(Math.random() * 3),
-        notifications: Math.floor(Math.random() * 10),
-      }))
-    }, 5000);
+    const fetchNotifs = async () => {
+        try {
+            const userNotifications = await getNotifications(currentUser.id);
+            const unreadCount = userNotifications.filter(n => !n.read).length;
+            setNotifications(prev => ({ ...prev, notifications: unreadCount }));
 
+            // Simulate unread messages
+            const unreadMessages = Math.floor(Math.random() * 3);
+            setNotifications(prev => ({...prev, messages: unreadMessages}));
+        } catch (error) {
+            console.error("Failed to fetch notifications count", error);
+        }
+    }
+    
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 30000); // Poll every 30 seconds
+    
     return () => clearInterval(interval);
 
   }, [currentUser]);
@@ -456,7 +463,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </header>
           <nav className="flex-1 space-y-2">
             {desktopNavItems.map((item) => (
-              <DesktopNavItem key={item.href} {...item} />
+              <DesktopNavItem key={item.href} {...item} notifications={notifications} />
             ))}
              <Link href={`/profile/${currentUser.username}`}>
                 <Button
@@ -555,39 +562,42 @@ const mobileNavItems = [
 ];
 
 const desktopNavItems = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/reels', label: 'Reels', icon: Video },
-  { href: '/friends', label: 'Friends', icon: Users },
-  { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
-  { href: '/music', label: 'Music', icon: Music },
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/', label: 'Home', icon: Home, key: 'home' },
+  { href: '/reels', label: 'Reels', icon: Video, key: 'reels' },
+  { href: '/friends', label: 'Friends', icon: Users, key: 'friends' },
+  { href: '/messages', label: 'Messages', icon: MessageCircle, key: 'messages' },
+  { href: '/notifications', label: 'Notifications', icon: Bell, key: 'notifications' },
+  { href: '/music', label: 'Music', icon: Music, key: 'music' },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, key: 'dashboard' },
 ];
 
-function DesktopNavItem({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType; }) {
+function DesktopNavItem({ href, label, icon: Icon, notifications }: { href: string; label: string; icon: React.ElementType, notifications: { messages: number, notifications: number } }) {
   const pathname = usePathname();
   const isActive = pathname === '/' ? href === '/' : pathname.startsWith(href);
+  const notifKey = href.substring(1) as keyof typeof notifications;
+  const notifCount = (notifKey && notifications[notifKey]) ? notifications[notifKey] : 0;
 
   return (
     <Link href={href}>
       <Button
         variant={isActive ? 'secondary' : 'ghost'}
-        className="w-full justify-start gap-3 px-4 py-6 text-base"
+        className="w-full justify-start gap-3 px-4 py-6 text-base relative"
       >
         <Icon className="h-5 w-5" />
         <span>{label}</span>
+        {notifCount > 0 && <NotificationBadge count={notifCount} className="absolute right-4 top-1/2 -translate-y-1/2 !-translate-x-0 !-translate-y-0" />}
       </Button>
     </Link>
   );
 }
 
-function NotificationBadge({ count }: { count: number }) {
+function NotificationBadge({ count, className }: { count: number, className?: string }) {
   if (count === 0) return null;
   
   const displayCount = count > 9 ? '9+' : count;
 
   return (
-    <div className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+    <div className={cn("absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white", className)}>
       {displayCount}
     </div>
   );

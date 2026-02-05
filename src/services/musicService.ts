@@ -1,7 +1,8 @@
 
 'use server';
 
-import { databases, ID, Query } from '@/lib/appwrite';
+import { databases, ID } from '@/lib/appwrite';
+import { Query } from 'appwrite';
 import type { Album, Song, User, Playlist, MusicFeedItem } from '@/lib/data';
 import { getFollowing, getUser } from './userService';
 

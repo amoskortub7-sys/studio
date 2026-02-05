@@ -49,7 +49,6 @@ export function VideoPost({ post }: { post: Post }) {
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [showControls, setShowControls] = React.useState(false);
   const [isLiked, setIsLiked] = React.useState(false);
-  const [likeCount, setLikeCount] = React.useState(post.likedBy.length);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [showDownloadDialog, setShowDownloadDialog] = React.useState(false);
   const [isDownloading, setIsDownloading] = React.useState(false);
@@ -60,6 +59,7 @@ export function VideoPost({ post }: { post: Post }) {
   const isOwnPost = post.author.id === currentUser?.id;
   
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
+  const likeCount = post.likedBy?.length ?? 0;
 
   const observer = React.useRef<IntersectionObserver>();
 
@@ -106,7 +106,8 @@ export function VideoPost({ post }: { post: Post }) {
   };
   
   const handleLike = () => {
-    setLikeCount(prev => isLiked ? prev - 1 : prev + 1);
+    // In a real app, this would call a service.
+    // For now, we just toggle the state locally.
     setIsLiked(!isLiked);
   };
 
@@ -255,7 +256,7 @@ export function VideoPost({ post }: { post: Post }) {
 
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-4">
-                <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
+                <ActionButton icon={Heart} label={formatNumber(likeCount + (isLiked ? 1 : 0))} onClick={handleLike} isLiked={isLiked} />
                 <CommentsSheet post={post} currentUser={currentUser}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label={formatNumber(post.comments.length)} />

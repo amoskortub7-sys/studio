@@ -1,7 +1,8 @@
 
 'use server';
 
-import { databases, Query } from '@/lib/appwrite';
+import { databases } from '@/lib/appwrite';
+import { Query } from 'appwrite';
 import type { User, Post, Song, Album } from '@/lib/data';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;

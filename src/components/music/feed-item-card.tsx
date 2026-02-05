@@ -12,7 +12,8 @@ import { PlaylistCard } from './playlist-card';
 import { AlbumCard } from './album-card';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '../verified-badge';
-import { mockUsers } from '@/lib/data';
+import React from 'react';
+import { AppContext } from '../app-shell';
 
 interface FeedItemCardProps {
     item: MusicFeedItem;
@@ -43,7 +44,8 @@ interface FeedItemHeaderProps {
 function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowToggle }: FeedItemHeaderProps) {
     const { toast } = useToast();
     const isFollowing = followedUsers.some(u => u.id === user.id);
-    const currentUser = mockUsers[0];
+    const appContext = React.useContext(AppContext);
+    const currentUser = appContext?.currentUser;
 
     const handleFollowClick = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -52,6 +54,8 @@ function FeedItemHeader({ user, timestamp, children, followedUsers, onFollowTogg
             title: isFollowing ? `Unfollowed ${user.name}` : `Followed ${user.name}`,
         });
     }
+
+    if (!currentUser) return null;
 
     return (
         <CardHeader className="flex-row items-center gap-4 space-y-0">

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
-import { mockUsers, type SupportTicket, type User } from '@/lib/data';
+import { type SupportTicket, type User } from '@/lib/data';
 import type { Transaction, PurchaseRequest } from '@/lib/data';
 import { format } from 'date-fns';
 import {
@@ -36,12 +36,6 @@ import { AppContext } from '@/components/app-shell';
 
 type Currency = 'gold' | 'diamond';
 type PaymentMethod = 'USD' | 'LD';
-
-const testimonials = [
-    { user: mockUsers[1], text: "The VIP package is great value!" },
-    { user: mockUsers[2], text: "Fast and easy process." },
-    { user: mockUsers[3], text: "Got my diamonds instantly after review." },
-]
 
 
 export default function BuyCurrencyPage() {
@@ -110,8 +104,6 @@ export default function BuyCurrencyPage() {
             <TransactionHistory userId={currentUser.id} />
         </TabsContent>
       </Tabs>
-      
-      <Testimonials />
     </div>
   );
 }
@@ -434,7 +426,7 @@ function TransactionHistory({ userId }: { userId: string }) {
                                         {tx.currency === 'gold' ? '🪙' : '💎'}
                                     </div>
                                     <div>
-                                        <p className="font-bold">{tx.package} Package ({tx.amount} {tx.currency})</p>
+                                        <p className="font-bold">{tx.package} Package ({tx.amount})</p>
                                         <p className="text-xs text-muted-foreground">
                                             {format(tx.date, 'MMM d, yyyy')} • {tx.price}
                                         </p>
@@ -452,29 +444,4 @@ function TransactionHistory({ userId }: { userId: string }) {
             </CardContent>
         </Card>
     );
-}
-
-function Testimonials() {
-  const [current, setCurrent] = React.useState(0);
-
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrent(prev => (prev + 1) % testimonials.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="mt-8 text-center">
-      <Card className="bg-transparent border-0 shadow-none">
-        <CardContent className="p-4">
-          <p className="italic text-muted-foreground">"{testimonials[current].text}"</p>
-          <div className="flex items-center justify-center gap-2 mt-2">
-            <UserAvatar user={testimonials[current].user} className="w-6 h-6"/>
-            <span className="text-sm font-semibold">@{testimonials[current].user.username}</span>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
 }
