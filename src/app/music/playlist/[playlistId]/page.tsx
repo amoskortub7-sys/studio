@@ -1,10 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
-import { mockPlaylists, mockUsers, allMockSongs } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift, Download, Heart } from 'lucide-react';
+import { notFound, useRouter } from 'next/navigation';
+import { PlayCircle, Shuffle, Gift, Download, Heart, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -12,15 +12,45 @@ import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
 import { isTippingEligible } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { getPlaylistById } from '@/services/musicService';
+import { getUser } from '@/services/userService';
+import type { Playlist, User } from '@/lib/data';
+import { allMockSongs } from '@/lib/data';
+import { AppContext } from '@/components/app-shell';
 
-export default function PlaylistPage({ params }: { params: Promise<{ playlistId: string }> }) {
+
+export default function PlaylistPage({ params }: { params: { playlistId: string } }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
-  const { playlistId } = React.use(params);
-  const currentUser = mockUsers[0];
-  const playlist = mockPlaylists.find((p) => p.id === playlistId);
+  const { playlistId } = params;
+  
+  const [playlist, setPlaylist] = React.useState<Playlist | null>(null);
+  const [creator, setCreator] = React.useState<User | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
-  if (!playlist) {
-    notFound();
+  React.useEffect(() => {
+    const fetchPlaylist = async () => {
+        setIsLoading(true);
+        const fetchedPlaylist = await getPlaylistById(playlistId);
+        if (fetchedPlaylist) {
+            setPlaylist(fetchedPlaylist);
+            if(fetchedPlaylist.createdBy) {
+                const fetchedCreator = await getUser(fetchedPlaylist.createdBy);
+                setCreator(fetchedCreator);
+            }
+        } else {
+            notFound();
+        }
+        setIsLoading(false);
+    };
+    fetchPlaylist();
+  }, [playlistId]);
+
+
+  if (isLoading || !playlist || !currentUser) {
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
   
   const handlePlayPlaylist = () => {
@@ -35,7 +65,6 @@ export default function PlaylistPage({ params }: { params: Promise<{ playlistId:
     }
   }
   
-  const creator = mockUsers.find(u => u.id === playlist.createdBy);
   const isOwnPlaylist = creator?.id === currentUser.id;
   const canBeTipped = creator ? isTippingEligible(creator, allMockSongs) : false;
 

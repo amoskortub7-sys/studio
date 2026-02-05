@@ -4,8 +4,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { mockAlbums, mockUsers, allMockSongs, type Post } from '@/lib/data';
-import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -15,16 +14,37 @@ import { isTippingEligible } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { BoostPostDialog } from '@/components/boost-post-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { getAlbumById } from '@/services/musicService';
+import { mockUsers, allMockSongs, type Post, type Album } from '@/lib/data';
+import { AppContext } from '@/components/app-shell';
 
-export default function AlbumPage({ params }: { params: Promise<{ albumId: string }> }) {
+export default function AlbumPage({ params }: { params: { albumId: string } }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
-  const { albumId } = React.use(params);
+  const { albumId } = params;
   const { toast } = useToast();
-  const currentUser = mockUsers[0];
-  const album = mockAlbums.find((a) => a.id === albumId);
+  
+  const [album, setAlbum] = React.useState<Album | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
-  if (!album) {
-    notFound();
+  React.useEffect(() => {
+    const fetchAlbum = async () => {
+      setIsLoading(true);
+      const fetchedAlbum = await getAlbumById(albumId);
+      if (fetchedAlbum) {
+        setAlbum(fetchedAlbum);
+      } else {
+        notFound();
+      }
+      setIsLoading(false);
+    }
+    fetchAlbum();
+  }, [albumId]);
+  
+  if (isLoading || !album || !currentUser) {
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
   
   // Create a mock post object for the boost dialog

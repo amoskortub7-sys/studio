@@ -1,29 +1,29 @@
+
 'use client';
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Search as SearchIcon, X } from 'lucide-react';
+import { ArrowLeft, Search as SearchIcon, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { allMockSongs, mockAlbums, mockArtists, mockPosts, mockUsers } from '@/lib/data';
-import type { Song, Album, Artist, Post, User } from '@/lib/data';
+import { searchAll } from '@/services/searchService';
+import type { Song, Album, User, Post } from '@/lib/data';
 import { PostCard } from '@/components/post-card';
 import Link from 'next/link';
 import { UserAvatar } from '@/components/user-avatar';
 import Image from 'next/image';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
-import { Separator } from '@/components/ui/separator';
 import { VerifiedBadge } from '@/components/verified-badge';
 
 type SearchResults = {
-  top: (User | Post | Song | Album | Artist)[];
+  top: (User | Post | Song | Album)[];
   users: User[];
   posts: Post[];
   songs: Song[];
   albums: Album[];
-  artists: Artist[];
+  artists: User[];
 };
 
 export default function SearchPage() {
@@ -32,50 +32,47 @@ export default function SearchPage() {
   const initialQuery = searchParams.get('q') || '';
   
   const [query, setQuery] = React.useState(initialQuery);
-  const [results, setResults] = React.useState<SearchResults>({ top: [], users: [], posts: [], songs: [], albums: [], artists: [] });
+  const [results, setResults] = React.useState<SearchResults | null>(null);
   const [activeTab, setActiveTab] = React.useState('top');
+  const [isLoading, setIsLoading] = React.useState(false);
 
   React.useEffect(() => {
-    if (query.length > 1) {
-      performSearch(query);
-    } else {
-      setResults({ top: [], users: [], posts: [], songs: [], albums: [], artists: [] });
-    }
+    const handler = setTimeout(() => {
+      if (query.length > 1) {
+        setIsLoading(true);
+        searchAll(query).then(res => {
+          const topResults = [
+            ...res.users.slice(0, 1),
+            ...res.posts.slice(0, 1),
+            ...res.songs.slice(0, 1),
+            ...res.albums.slice(0, 1),
+            ...res.artists.slice(0, 1),
+          ];
+          setResults({ top: topResults, ...res });
+          setIsLoading(false);
+        });
+      } else {
+        setResults(null);
+      }
+    }, 500); // Debounce search
+
+    return () => clearTimeout(handler);
   }, [query]);
-  
-  const performSearch = (searchTerm: string) => {
-    const lowerCaseQuery = searchTerm.toLowerCase();
-    
-    const users = mockUsers.filter(u => u.name.toLowerCase().includes(lowerCaseQuery) || u.username.toLowerCase().includes(lowerCaseQuery));
-    const posts = mockPosts.filter(p => p.content.toLowerCase().includes(lowerCaseQuery));
-    const songs = allMockSongs.filter(s => s.title.toLowerCase().includes(lowerCaseQuery));
-    const albums = mockAlbums.filter(a => a.title.toLowerCase().includes(lowerCaseQuery));
-    const artists = mockArtists.filter(a => a.name.toLowerCase().includes(lowerCaseQuery));
-
-    const top = [
-      ...users.slice(0, 1),
-      ...posts.slice(0, 1),
-      ...songs.slice(0, 1),
-      ...albums.slice(0, 1),
-      ...artists.slice(0, 1),
-    ];
-
-    setResults({ top, users, posts, songs, albums, artists });
-  };
   
   const handleTabChange = (value: string) => {
     setActiveTab(value);
   }
 
   const renderTopResults = () => {
-    if (results.top.length === 0) return <EmptyState />;
+    if (!results || results.top.length === 0) return <EmptyState />;
     
     return results.top.map((item, index) => {
+        if (!item) return null;
         if ('username' in item) return <UserResult key={`top-user-${item.id}`} user={item as User} />;
         if ('content' in item) return <PostCard key={`top-post-${item.id}`} post={item as Post} onBoostPost={()=>{}} />;
         if ('album' in item) return <SongResult key={`top-song-${item.id}`} song={item as Song} />;
         if ('cover' in item) return <AlbumResult key={`top-album-${item.id}`} album={item as Album} />;
-        if ('monthlyListeners' in item) return <ArtistResult key={`top-artist-${item.id}`} artist={item as Artist} />;
+        // 'artist' type is just a User, so it's caught by the first condition.
         return null;
     });
   }
@@ -103,7 +100,11 @@ export default function SearchPage() {
         </div>
       </header>
       
-      {query.length > 1 ? (
+      {isLoading ? (
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : query.length > 1 && results ? (
         <Tabs value={activeTab} onValueChange={handleTabChange} className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="grid w-full grid-cols-4 shrink-0">
                 <TabsTrigger value="top">Top</TabsTrigger>
@@ -199,10 +200,10 @@ function AlbumResult({ album }: { album: Album }) {
     )
 }
 
-function ArtistResult({ artist }: { artist: Artist }) {
+function ArtistResult({ artist }: { artist: User }) {
     return (
-        <Link href={`/profile/${artist.name.toLowerCase().replace(' ', '')}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent -m-2">
-            <UserAvatar user={{...artist, username: artist.name.toLowerCase().replace(' ', '')}} className="w-10 h-10" />
+        <Link href={`/profile/${artist.username}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent -m-2">
+            <UserAvatar user={artist} className="w-10 h-10" />
             <div className="flex-1">
                 <p className="font-semibold inline-flex items-center">
                   {artist.name}
