@@ -57,7 +57,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from './ui/label';
 import { AppContext } from './app-shell';
 import { createPost } from '@/services/postService';
-import { uploadFile } from '@/services/cloudinaryService';
+import { uploadFile } from '@/services/storageService';
 import { getUsers } from '@/services/userService';
 import { Skeleton } from './ui/skeleton';
 
@@ -181,7 +181,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
     try {
       const uploadedImageUrls = await Promise.all(
-        imageFiles.map(file => uploadFile(file, 'images'))
+        imageFiles.map(file => uploadFile(file))
       );
       
       const newPostData = {
