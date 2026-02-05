@@ -13,8 +13,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { uploadToCloudinary } from '@/lib/cloudinary';
 
 export default function CreatePhotoPage() {
   const router = useRouter();
@@ -71,12 +70,7 @@ export default function CreatePhotoPage() {
     
     setIsUploading(true);
     try {
-        const uploadPromises = imageFiles.map(async (file) => {
-            const storageRef = ref(storage, `images/${Date.now()}-${file.name}`);
-            await uploadBytes(storageRef, file);
-            return await getDownloadURL(storageRef);
-        });
-
+        const uploadPromises = imageFiles.map(file => uploadToCloudinary(file, 'images'));
         const urls = await Promise.all(uploadPromises);
         
         const params = new URLSearchParams();

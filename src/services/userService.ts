@@ -1,10 +1,10 @@
 
 'use server';
 
-import { db, storage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, setDoc } from 'firebase/firestore';
 import type { User } from '@/lib/data';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { uploadToCloudinary } from '@/lib/cloudinary';
 import { getImage } from '@/lib/data';
 
 // Helper to convert Firestore doc to User type
@@ -102,16 +102,12 @@ export async function updateUser(
     const dataToUpdate: Record<string, any> = { ...data };
 
     if (avatarFile) {
-        const storageRef = ref(storage, `avatars/${userId}-${avatarFile.name}`);
-        await uploadBytes(storageRef, avatarFile);
-        const avatarUrl = await getDownloadURL(storageRef);
+        const avatarUrl = await uploadToCloudinary(avatarFile, 'avatars');
         dataToUpdate.avatar = { ...(data.avatar || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: avatarUrl };
     }
 
     if (coverFile) {
-        const storageRef = ref(storage, `covers/${userId}-${coverFile.name}`);
-        await uploadBytes(storageRef, coverFile);
-        const coverUrl = await getDownloadURL(storageRef);
+        const coverUrl = await uploadToCloudinary(coverFile, 'covers');
         dataToUpdate.coverPhoto = { ...(data.coverPhoto || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: coverUrl };
     }
     

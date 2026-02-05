@@ -31,7 +31,23 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
+  },
+  webpack: (config) => {
+    // This prevents the Next.js dev server from restarting when Genkit
+    // writes to its internal .genkit directory.
+    const ignored = config.watchOptions.ignored ?? [];
+    config.watchOptions.ignored = [
+      ...(Array.isArray(ignored) ? ignored : [ignored]),
+      '**/.genkit/**',
+    ];
+    return config;
   },
 };
 

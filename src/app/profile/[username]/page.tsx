@@ -41,8 +41,6 @@ import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@
 import { createPayoutRequest, subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
-import { storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { processTransaction } from '@/ai/flows/process-transaction';
 
 
@@ -155,7 +153,7 @@ export default function ProfilePage() {
     setIsSubscribed(!currentlySubscribed);
 
     try {
-      const result = await subscribeToCreator(currentUser.id, user.id, currentlySubscribed);
+      const result = await subscribeToCreator(currentUser, creatorId: user.id, currentlySubscribed);
       
       if (result.success) {
         setCurrentUser({ ...currentUser!, diamonds: result.newBalance! });
@@ -220,31 +218,25 @@ export default function ProfilePage() {
   };
 
   const handleProfileUpdate = async (updatedData: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => {
-    
-    let avatarUrl = user.avatar.imageUrl;
-    let coverUrl = user.coverPhoto.imageUrl;
+    try {
+      await updateUser(user.id, updatedData, avatarFile, coverFile);
 
-    if (avatarFile) {
-        const storageRef = ref(storage, `avatars/${user.id}-${avatarFile.name}`);
-        await uploadBytes(storageRef, avatarFile);
-        avatarUrl = await getDownloadURL(storageRef);
+      // Create temporary local URLs for optimistic update
+      const newAvatarUrl = avatarFile ? URL.createObjectURL(avatarFile) : user.avatar.imageUrl;
+      const newCoverUrl = coverFile ? URL.createObjectURL(coverFile) : user.coverPhoto.imageUrl;
+
+      setUser(prevUser => ({
+        ...prevUser!,
+        ...updatedData,
+        avatar: { ...prevUser!.avatar, imageUrl: newAvatarUrl },
+        coverPhoto: { ...prevUser!.coverPhoto, imageUrl: newCoverUrl },
+      }));
+
+      toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
+    } catch (error) {
+      console.error("Failed to update profile:", error);
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not save your changes.' });
     }
-    if (coverFile) {
-        const storageRef = ref(storage, `covers/${user.id}-${coverFile.name}`);
-        await uploadBytes(storageRef, coverFile);
-        coverUrl = await getDownloadURL(storageRef);
-    }
-
-    const finalData = { 
-        ...updatedData, 
-        avatar: { ...user.avatar, imageUrl: avatarUrl },
-        coverPhoto: { ...user.coverPhoto, imageUrl: coverUrl },
-    };
-
-    const updatedUser = { ...user, ...finalData };
-    setUser(updatedUser);
-    await updateUser(user.id, finalData);
-    toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
   };
   
   const isEligibleForSubscription = user.followers > 50000;
