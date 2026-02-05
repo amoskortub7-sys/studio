@@ -1,7 +1,8 @@
 
+
 'use server';
 
-import { databases, ID, Query } from 'appwrite';
+import { databases, ID, Query } from '@/lib/appwrite';
 import type { Album, Song, User, Playlist } from '@/lib/data';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
@@ -85,4 +86,38 @@ export async function getPlaylistById(playlistId: string): Promise<Playlist | nu
         console.error(`Failed to get playlist ${playlistId}`, error);
         return null;
     }
+}
+
+export async function createAlbum(albumData: Omit<Album, 'id' | 'songs' | 'streams'>): Promise<string> {
+    const docData = {
+        ...albumData,
+        artist: { // Store a snapshot of the artist
+            id: albumData.artist.id,
+            name: albumData.artist.name,
+            username: albumData.artist.username,
+        },
+        streams: 0,
+    };
+    const doc = await databases.createDocument(DATABASE_ID, ALBUMS_COLLECTION_ID, ID.unique(), docData);
+    return doc.$id;
+}
+
+export async function createSong(songData: Omit<Song, 'id' | 'streams' | 'downloads'>): Promise<string> {
+    const docData = {
+        ...songData,
+        artist: {
+            id: songData.artist.id,
+            name: songData.artist.name,
+            username: songData.artist.username,
+        },
+        album: { // Store a snapshot of album info
+            id: songData.album.id,
+            title: songData.album.title,
+            cover: songData.album.cover,
+        },
+        streams: 0,
+        downloads: 0,
+    };
+    const doc = await databases.createDocument(DATABASE_ID, SONGS_COLLECTION_ID, ID.unique(), docData);
+    return doc.$id;
 }

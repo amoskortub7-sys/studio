@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -13,10 +14,12 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { mockAlbums, mockArtists, allMockSongs } from '@/lib/data';
+import { AppContext } from '@/components/app-shell';
+import { uploadFile } from '@/services/cloudinaryService';
+import { createAlbum, createSong } from '@/services/musicService';
 
 const MAX_FILES = 12;
-const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/mp3'];
+const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/mp3', 'audio/mp4', 'audio/x-m4a'];
 
 type Track = {
   file: File;
@@ -26,6 +29,7 @@ type Track = {
 export default function UploadPage() {
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const appContext = React.useContext(AppContext);
 
   const [tracks, setTracks] = React.useState<Track[]>([]);
   const [albumName, setAlbumName] = React.useState('');
@@ -69,7 +73,7 @@ export default function UploadPage() {
     const audioFiles = Array.from(files).filter(file => ACCEPTED_AUDIO_TYPES.includes(file.type));
 
     if (audioFiles.length !== files.length) {
-        toast({ variant: 'destructive', title: 'Invalid file type', description: 'Please upload only audio files (MP3, WAV).' });
+        toast({ variant: 'destructive', title: 'Invalid file type', description: 'Please upload only audio files (MP3, WAV, M4A).' });
     }
 
     setTracks(audioFiles.map(file => ({ file, name: file.name.replace(/\.[^/.]+$/, "") })));
@@ -91,49 +95,61 @@ export default function UploadPage() {
     }
   };
   
-  const handlePublish = () => {
+  const handlePublish = async () => {
+    if (!appContext?.currentUser) {
+        toast({ variant: 'destructive', title: 'You must be logged in to upload music.' });
+        return;
+    }
     setIsUploading(true);
 
-    // Simulate upload and data creation
-    setTimeout(() => {
-        // In a real app, you would upload files to a service like Firebase Storage
-        // and get back URLs. For now, we'll use local object URLs.
-        const coverArtUrl = coverArt ? URL.createObjectURL(coverArt) : 'https://picsum.photos/seed/default/400/400';
-        
-        // Use a generic artist or create a new one
-        const artist = mockArtists[0]; 
+    try {
+        let coverArtUrl = 'https://picsum.photos/seed/default/400/400';
+        if (coverArt) {
+            coverArtUrl = await uploadFile(coverArt, 'images');
+        }
 
-        const newAlbum: Omit<import('@/lib/data').Album, 'songs'> = {
-            id: `album-${Date.now()}`,
+        const albumData = {
             title: isAlbum ? albumName : tracks[0].name,
-            artist,
+            artist: appContext.currentUser,
             cover: { id: `cover-${Date.now()}`, imageUrl: coverArtUrl, description: 'Uploaded cover', imageHint: 'album cover' },
         };
         
-        const newSongs = tracks.map((track, i) => ({
-            id: `song-${Date.now()}-${i}`,
-            title: track.name,
-            artist,
-            album: newAlbum,
-            duration: '3:00', // Mock duration
-            src: URL.createObjectURL(track.file),
-            isUsableAsSound: allowAsSound,
-        }));
+        const newAlbumId = await createAlbum(albumData);
 
-        const fullNewAlbum = { ...newAlbum, songs: newSongs };
+        for (const track of tracks) {
+            const audioUrl = await uploadFile(track.file, 'audio');
+            
+            // This is a mock duration. In a real app, you'd use a library 
+            // to read audio metadata on the client or server.
+            const newSongData = {
+                title: track.name,
+                artist: appContext.currentUser,
+                album: { id: newAlbumId, ...albumData },
+                duration: '3:00', 
+                src: audioUrl,
+                isUsableAsSound: allowAsSound,
+            };
+            await createSong(newSongData);
+        }
 
-        // Add to our mock data
-        mockAlbums.unshift(fullNewAlbum);
-        newSongs.forEach(song => allMockSongs.unshift(song));
-        
         setIsUploading(false);
         toast({
             title: 'Upload Successful!',
             description: `${isAlbum ? 'Your album' : 'Your song'} has been published.`,
         });
         resetState();
-    }, 2000);
+
+    } catch (error: any) {
+        console.error("Upload failed:", error);
+        setIsUploading(false);
+        toast({
+            variant: 'destructive',
+            title: 'Upload Failed',
+            description: error.message || 'Could not publish your music. Please try again.',
+        });
+    }
   }
+
 
   const canPublish = coverArt && tracks.every(t => t.name.trim() !== '') && (isAlbum ? albumName.trim() !== '' : true);
 
@@ -261,7 +277,7 @@ export default function UploadPage() {
       >
         <UploadCloud className="h-16 w-16 text-muted-foreground" />
         <p className="mt-4 text-lg font-semibold">Drag & drop your audio files here</p>
-        <p className="text-muted-foreground">Up to {MAX_FILES} files (MP3, WAV)</p>
+        <p className="text-muted-foreground">Up to {MAX_FILES} files (MP3, WAV, M4A)</p>
         <Button className="mt-6" variant="outline">Or Select Files</Button>
       </div>
     </div>

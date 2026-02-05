@@ -24,10 +24,11 @@ import {
   Pencil,
   Wallet,
   Unlock,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { mockUsers, mockPosts, Post, LinkPreview as LinkPreviewType, mockTrendingItems, isSuperAdmin } from '@/lib/data';
+import { Post, LinkPreview as LinkPreviewType, isSuperAdmin } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -44,6 +45,9 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { manageBoost } from '@/ai/flows/manage-boost-flow';
 import { Badge } from '@/components/ui/badge';
+import { AppContext } from '@/components/app-shell';
+import { createPost } from '@/services/postService';
+import { uploadFile } from '@/services/cloudinaryService';
 
 
 const audienceOptions = [
@@ -52,12 +56,33 @@ const audienceOptions = [
   { value: 'private', label: 'Only me', icon: Lock },
 ];
 
+function dataURLtoFile(dataurl: string, filename: string): File {
+    const arr = dataurl.split(',');
+    if (arr.length < 2) {
+        throw new Error('Invalid data URL');
+    }
+    const mimeMatch = arr[0].match(/:(.*?);/);
+    if (!mimeMatch) {
+        throw new Error('Invalid data URL: mime type not found');
+    }
+    const mime = mimeMatch[1];
+    const bstr = atob(arr[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+    }
+    return new File([u8arr], filename, { type: mime });
+}
+
+
 export default function CreatePostPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
   const mediaUrls = searchParams.getAll('mediaUrl');
   const mediaType = searchParams.get('mediaType');
@@ -71,8 +96,9 @@ export default function CreatePostPage() {
   const [allowComments, setAllowComments] = React.useState(true);
   const [saveToDevice, setSaveToDevice] = React.useState(false);
   const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
+  const [isPosting, setIsPosting] = React.useState(false);
   
-  const isEligibleForLock = currentUser.followers > 10000;
+  const isEligibleForLock = currentUser ? currentUser.followers > 10000 : false;
 
 
   React.useEffect(() => {
@@ -82,66 +108,73 @@ export default function CreatePostPage() {
     }
   }, [mediaUrls, router]);
 
-  const handlePost = () => {
-    if (mediaUrls.length === 0) return;
+  const handlePost = async () => {
+    if (!currentUser || mediaUrls.length === 0) return;
+    setIsPosting(true);
 
-    const newPost: Post = {
-        id: `post-${Date.now()}`,
-        author: currentUser,
-        content: content,
-        video: mediaType === 'video' ? mediaUrl : undefined,
-        images: mediaType === 'image' ? mediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
-        linkPreview: linkPreview,
-        reactions: [],
-        comments: [],
-        shares: 0,
-        createdAt: 'Just now',
-        unlockPrice: unlockPrice ?? undefined,
-    };
-    
-    const authorIsSuperAdmin = isSuperAdmin(newPost.author);
-    const authorIsAdmin = !!newPost.author.adminRole;
+    try {
+        let uploadedMediaUrls: string[] = [];
 
-    if (authorIsSuperAdmin) {
-        newPost.isBoosted = true;
-        // The manageBoost flow now handles its own payment logic, so we don't need to pass a "skipPayment" flag
-        // For SuperAdmins, the cost is so high, we assume it's "free" in context, but the flow is called.
-        manageBoost({
-            postId: newPost.id,
-            userId: newPost.author.id,
-            targetReach: 100000000,
-            budget: 50000000, // 50M Diamonds
-            durationDays: 10,
-        }).then(result => {
-            if (result.success) console.log(`Super admin boost for ${newPost.id} completed.`, result);
-            else console.error(`Super admin boost for ${newPost.id} failed:`, result.message);
-        }).catch(error => {
-            console.error(`Super admin boost for ${newPost.id} failed:`, error);
+        if (mediaType === 'image') {
+            const uploadPromises = mediaUrls.map((dataUrl, index) => {
+                const file = dataURLtoFile(dataUrl, `post-image-${Date.now()}-${index}.jpg`);
+                return uploadFile(file, 'images');
+            });
+            uploadedMediaUrls = await Promise.all(uploadPromises);
+        } else if (mediaType === 'video') {
+            // Assuming video is also passed as a data URI for consistency
+            const file = dataURLtoFile(mediaUrl, `post-video-${Date.now()}.webm`);
+            const uploadedUrl = await uploadFile(file, 'videos');
+            uploadedMediaUrls = [uploadedUrl];
+        }
+
+        const newPost: Omit<Post, 'id' | 'createdAt' | 'shares' | 'comments' | 'reactions' | 'likedBy'> = {
+            author: currentUser,
+            content: content,
+            video: mediaType === 'video' ? uploadedMediaUrls[0] : undefined,
+            images: mediaType === 'image' ? uploadedMediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
+            linkPreview: linkPreview,
+            unlockPrice: unlockPrice ?? undefined,
+        };
+        
+        const newPostId = await createPost(newPost);
+        
+        const authorIsSuperAdmin = isSuperAdmin(currentUser);
+        const authorIsAdmin = !!currentUser.adminRole;
+
+        if (authorIsSuperAdmin || authorIsAdmin) {
+             const boostConfig = authorIsSuperAdmin 
+              ? { targetReach: 100000000, budget: 50000000, durationDays: 10 }
+              : { targetReach: 50000000, budget: 100000, durationDays: 20 };
+            
+            manageBoost({
+                postId: newPostId,
+                userId: currentUser.id,
+                ...boostConfig,
+            }).then(result => {
+                if (result.success) console.log(`Admin/Super-admin boost for ${newPostId} completed.`, result);
+                else console.error(`Admin/Super-admin boost for ${newPostId} failed:`, result.message);
+            }).catch(error => {
+                console.error(`Admin/Super-admin boost for ${newPostId} failed:`, error);
+            });
+        }
+        
+        toast({
+            title: "Post Published!",
+            description: `Your post is now live for: ${audience.label}.`,
         });
-    } else if (authorIsAdmin) {
-        newPost.isBoosted = true;
-        manageBoost({
-            postId: newPost.id,
-            userId: newPost.author.id,
-            targetReach: 50000000,
-            budget: 100000, // 100k Diamonds
-            durationDays: 20,
-        }).then(result => {
-            if (result.success) console.log(`Admin boost for ${newPost.id} completed.`, result);
-            else console.error(`Admin boost for ${newPost.id} failed:`, result.message);
-        }).catch(error => {
-            console.error(`Admin boost for ${newPost.id} failed:`, error);
+
+        router.push('/');
+    } catch (error) {
+        console.error("Failed to create post:", error);
+        toast({
+            variant: "destructive",
+            title: "Failed to publish post",
+            description: "There was an error uploading your media or saving your post. Please try again."
         });
+    } finally {
+        setIsPosting(false);
     }
-
-    mockPosts.unshift(newPost);
-    
-    toast({
-        title: "Post Published!",
-        description: `Your post is now live for: ${audience.label}.`,
-    });
-
-    router.push('/');
   }
 
   const handleSaveDraft = () => {
@@ -170,7 +203,7 @@ export default function CreatePostPage() {
     setContent(prev => prev ? `${prev} ${text}` : text);
   }
 
-  if (mediaUrls.length === 0) {
+  if (mediaUrls.length === 0 || !currentUser) {
     // Render a loading state or null while redirecting
     return null;
   }
@@ -349,8 +382,8 @@ export default function CreatePostPage() {
             <Folder className="mr-2 h-5 w-5" />
             Drafts
           </Button>
-          <Button size="lg" onClick={handlePost} className="bg-red-500 hover:bg-red-600">
-            <Sparkles className="mr-2 h-5 w-5" />
+          <Button size="lg" onClick={handlePost} disabled={isPosting} className="bg-red-500 hover:bg-red-600">
+            {isPosting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
             Post
           </Button>
         </div>

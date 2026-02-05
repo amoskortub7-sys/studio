@@ -46,7 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input } from './ui/input';
-import { mockUsers, mockPosts } from '@/lib/data';
+import { mockUsers, mockTrendingItems } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -57,6 +57,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from './ui/label';
 import { AppContext } from './app-shell';
 import { createPost } from '@/services/postService';
+import { uploadFile } from '@/services/cloudinaryService';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -89,7 +90,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
   const [content, setContent] = React.useState(initialContent);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
+  
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
+  
   const { toast } = useToast();
   const [audience, setAudience] = React.useState(audienceOptions[0]);
 
@@ -132,8 +137,23 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       clearTimeout(handler);
     };
   }, [content]);
+  
+  const handleFileSelect = (files: FileList | null) => {
+    if (!files) return;
+    const newFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+
+    setImageFiles(prev => [...prev, ...newFiles]);
+    newFiles.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setImagePreviews(prev => [...prev, reader.result as string]);
+        };
+        reader.readAsDataURL(file);
+    });
+  }
 
   const removeImage = (index: number) => {
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(previews => previews.filter((_, i) => i !== index));
   }
 
@@ -148,7 +168,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && imagePreviews.length === 0 && !poll) {
+    if (!content.trim() && imageFiles.length === 0 && !poll) {
       toast({
         variant: "destructive",
         title: "Nothing to post",
@@ -157,18 +177,20 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       return;
     }
 
-    // In a real app, you would upload images and get URLs first.
-    // For now, we'll use the base64 previews which is not ideal for production.
-    const newPostData = {
-      author: user,
-      content,
-      images: imagePreviews.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
-      poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
-      background: hasBackground ? background : undefined,
-      unlockPrice: unlockPrice ?? undefined,
-    };
-
     try {
+      const uploadedImageUrls = await Promise.all(
+        imageFiles.map(file => uploadFile(file, 'images'))
+      );
+      
+      const newPostData = {
+        author: user,
+        content,
+        images: uploadedImageUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })),
+        poll: poll ? { ...poll, totalVotes: 0, options: poll.options.map(opt => ({ text: opt, votes: 0 })) } : undefined,
+        background: hasBackground ? background : undefined,
+        unlockPrice: unlockPrice ?? undefined,
+      };
+
       await createPost(newPostData);
       
       if (onPostCreated) onPostCreated();
@@ -177,7 +199,6 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         title: "Post Published!",
         description: "Your post is now live.",
       });
-      // Force a page reload to see the new post from the database
       router.refresh();
 
     } catch (error) {
@@ -269,11 +290,9 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
                         </div>
                     ))}
                     {imagePreviews.length < 5 && (
-                        <Link href="/create/photo" passHref onClick={onAction}>
-                          <Button variant="outline" className="aspect-square w-full h-full">
-                              <Plus className="h-6 w-6" />
-                          </Button>
-                        </Link>
+                        <Button variant="outline" className="aspect-square w-full h-full" onClick={() => fileInputRef.current?.click()}>
+                            <Plus className="h-6 w-6" />
+                        </Button>
                     )}
                 </div>
             )}
@@ -284,10 +303,11 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       
       <div className="mt-auto flex flex-col gap-2">
          <Card className="p-2">
+            <input type="file" ref={fileInputRef} onChange={(e) => handleFileSelect(e.target.files)} multiple accept="image/*" className="hidden" />
             <div className="flex items-center justify-between">
                 <p className="font-semibold text-sm px-2">Add to your post</p>
                 <div className="flex items-center text-primary">
-                    <Link href="/create/photo" passHref onClick={onAction}><IconButton icon={ImageIcon} tooltip="Photo" /></Link>
+                    <IconButton icon={ImageIcon} tooltip="Photo" onClick={() => fileInputRef.current?.click()} />
                     {!isFreeMode && <Link href="/create/video" passHref onClick={onAction}><IconButton icon={Video} tooltip="Video" /></Link>}
                      {isTextOnlyPost && (
                         <BackgroundSelectorButton onSelect={setBackground} current={background} isOpen={isBackgroundSelectorOpen} onOpenChange={setIsBackgroundSelectorOpen}>
