@@ -96,16 +96,29 @@ export async function createUserDocument(user: any, additionalData: Partial<User
 
 
 export async function getFollowers(userId: string): Promise<User[]> {
-    // In a real app, this would query a 'followers' relationship or subcollection.
-    // For now, we simulate this by filtering all users.
-    const allUsers = await getUsers();
-    return allUsers.filter(u => u.id !== userId).slice(0, 5); // Mocked
+    const user = await getUser(userId);
+    if (!user || !user.followerIds || user.followerIds.length === 0) {
+        return [];
+    }
+    const response = await databases.listDocuments(
+        DATABASE_ID,
+        USERS_COLLECTION_ID,
+        [Query.equal('$id', user.followerIds)]
+    );
+    return response.documents.map(doc => fromAppwrite(doc));
 }
 
 export async function getFollowing(userId: string): Promise<User[]> {
-    // In a real app, this would query a 'following' relationship.
-    const allUsers = await getUsers();
-    return allUsers.filter(u => u.id !== userId).slice(5, 10); // Mocked
+    const user = await getUser(userId);
+    if (!user || !user.followingIds || user.followingIds.length === 0) {
+        return [];
+    }
+    const response = await databases.listDocuments(
+        DATABASE_ID,
+        USERS_COLLECTION_ID,
+        [Query.equal('$id', user.followingIds)]
+    );
+    return response.documents.map(doc => fromAppwrite(doc));
 }
 
 export async function updateUser(
@@ -149,12 +162,39 @@ export async function toggleFollow(currentUserId: string, targetUserId: string, 
         throw new Error("User not found");
     }
 
-    const newFollowingCount = (currentUserDoc.following || 0) + (isCurrentlyFollowing ? -1 : 1);
-    const newFollowersCount = (targetUserDoc.followers || 0) + (isCurrentlyFollowing ? -1 : 1);
+    // Prepare arrays, defaulting to empty if they don't exist
+    const currentUserFollowingIds: string[] = currentUserDoc.followingIds || [];
+    const targetUserFollowerIds: string[] = targetUserDoc.followerIds || [];
 
-    // Update both documents
-    await Promise.all([
-        databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, { following: newFollowingCount }),
-        databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, targetUserId, { followers: newFollowersCount })
-    ]);
+    if (isCurrentlyFollowing) {
+        // --- Unfollow logic ---
+        const updatedFollowingIds = currentUserFollowingIds.filter(id => id !== targetUserId);
+        const updatedFollowerIds = targetUserFollowerIds.filter(id => id !== currentUserId);
+
+        await Promise.all([
+            databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, {
+                followingIds: updatedFollowingIds,
+                following: updatedFollowingIds.length,
+            }),
+            databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, targetUserId, {
+                followerIds: updatedFollowerIds,
+                followers: updatedFollowerIds.length,
+            })
+        ]);
+    } else {
+        // --- Follow logic ---
+        const updatedFollowingIds = [...currentUserFollowingIds, targetUserId];
+        const updatedFollowerIds = [...targetUserFollowerIds, currentUserId];
+
+        await Promise.all([
+            databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, {
+                followingIds: updatedFollowingIds,
+                following: updatedFollowingIds.length,
+            }),
+            databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, targetUserId, {
+                followerIds: updatedFollowerIds,
+                followers: updatedFollowerIds.length,
+            })
+        ]);
+    }
 }

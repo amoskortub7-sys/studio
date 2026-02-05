@@ -27,6 +27,8 @@ export type User = {
   relationshipStatus?: string;
   followers: number;
   following: number;
+  followerIds?: string[];
+  followingIds?: string[];
   highlights?: StoryHighlight[];
   gold: number;
   diamonds: number;
