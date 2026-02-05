@@ -46,7 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input } from './ui/input';
-import { mockUsers, mockTrendingItems } from '@/lib/data';
+import { mockTrendingItems } from '@/lib/data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -58,6 +58,8 @@ import { Label } from './ui/label';
 import { AppContext } from './app-shell';
 import { createPost } from '@/services/postService';
 import { uploadFile } from '@/services/cloudinaryService';
+import { getUsers } from '@/services/userService';
+import { Skeleton } from './ui/skeleton';
 
 const audienceOptions = [
   { value: 'public', label: 'Public', icon: Globe },
@@ -413,13 +415,22 @@ function PostMetadata({ a_taggedUsers, a_location, a_feeling, a_scheduledAt, isI
 
 function TagPeopleButton({ children, a_taggedUsers, setTaggedUsers }: { children: React.ReactNode, a_taggedUsers: User[], setTaggedUsers: (users: User[]) => void }) {
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [allUsers, setAllUsers] = React.useState<User[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [selectedUsers, setSelectedUsers] = React.useState<User[]>(a_taggedUsers);
+
+  React.useEffect(() => {
+    getUsers().then(users => {
+      setAllUsers(users);
+      setIsLoading(false);
+    });
+  }, []);
 
   React.useEffect(() => {
     setSelectedUsers(a_taggedUsers);
   }, [a_taggedUsers]);
   
-  const filteredUsers = mockUsers.filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()));
+  const filteredUsers = allUsers.filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   const handleSelectUser = (user: User) => {
     setSelectedUsers(prev => 
@@ -447,19 +458,29 @@ function TagPeopleButton({ children, a_taggedUsers, setTaggedUsers }: { children
             </div>
             <ScrollArea className="h-64">
                 <div className="flex flex-col gap-2 p-1">
-                    {filteredUsers.map(user => (
-                        <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" >
-                            <Checkbox 
-                                id={`user-${user.id}`} 
-                                checked={selectedUsers.some(u => u.id === user.id)}
-                                onCheckedChange={() => handleSelectUser(user)}
-                            />
-                            <label htmlFor={`user-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
-                                <UserAvatar user={user} />
-                                <span className="font-medium">{user.name}</span>
-                            </label>
+                    {isLoading ? (
+                      Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="flex items-center gap-3 p-2">
+                          <Skeleton className="h-4 w-4" />
+                          <Skeleton className="h-8 w-8 rounded-full" />
+                          <Skeleton className="h-4 w-32" />
                         </div>
-                    ))}
+                      ))
+                    ) : (
+                      filteredUsers.map(user => (
+                          <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" >
+                              <Checkbox 
+                                  id={`user-${user.id}`} 
+                                  checked={selectedUsers.some(u => u.id === user.id)}
+                                  onCheckedChange={() => handleSelectUser(user)}
+                              />
+                              <label htmlFor={`user-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                  <UserAvatar user={user} />
+                                  <span className="font-medium">{user.name}</span>
+                              </label>
+                          </div>
+                      ))
+                    )}
                 </div>
             </ScrollArea>
         </div>

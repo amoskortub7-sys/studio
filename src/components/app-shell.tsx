@@ -49,7 +49,7 @@ import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { account } from '@/lib/appwrite';
-import { getUser } from '@/services/userService';
+import { getUser, createUserDocument } from '@/services/userService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
 
@@ -88,8 +88,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const checkSession = async () => {
       try {
         const session = await account.get();
-        const userProfile = await getUser(session.$id);
+        let userProfile = await getUser(session.$id);
+        
+        if (!userProfile) {
+            // This is likely a new user from OAuth. Create their profile.
+            userProfile = await createUserDocument(session, { name: session.name });
+        }
+
         setCurrentUser(userProfile);
+
+        // Redirect to complete profile if needed
+        if (userProfile && !userProfile.dob && pathname !== '/signup/complete-profile') {
+            router.push('/signup/complete-profile');
+        }
+
       } catch (error) {
         setCurrentUser(null);
       } finally {
@@ -97,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     };
     checkSession();
-  }, []);
+  }, [pathname, router]);
 
   React.useEffect(() => {
     if (authIsLoading) return; // Don't redirect while checking auth status

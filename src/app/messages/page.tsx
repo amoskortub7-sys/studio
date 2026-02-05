@@ -73,6 +73,8 @@ import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/components/app-shell';
+import { getUsers } from '@/services/userService';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 export default function MessagesPage() {
@@ -1180,7 +1182,18 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
 
 function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: User[], onAddMembers: (newMembers: User[]) => void }) {
     const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
-    const nonMemberFriends = mockUsers.filter(u => u.role !== 'artist' && !currentMembers.some(cm => cm.id === u.id));
+    const [allUsers, setAllUsers] = React.useState<User[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+    const appContext = React.useContext(AppContext);
+
+    React.useEffect(() => {
+        getUsers().then(users => {
+            setAllUsers(users);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const nonMemberFriends = allUsers.filter(u => u.id !== appContext?.currentUser?.id && !currentMembers.some(cm => cm.id === u.id));
 
     const handleToggleUser = (user: User) => {
         setSelectedUsers(prev => 
@@ -1194,18 +1207,33 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
         <div className="flex flex-col gap-4">
              <ScrollArea className="h-96 mt-4 -mx-4">
                     <div className="flex flex-col gap-2 px-4">
-                        {nonMemberFriends.map(user => (
-                            <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent cursor-pointer" onClick={() => handleToggleUser(user)}>
-                                <Checkbox checked={selectedUsers.some(su => su.id === user.id)} />
-                                <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
-                                    <UserAvatar user={user} />
-                                    <div>
-                                        <p className="font-semibold">{user.name}</p>
-                                        <p className="text-sm text-muted-foreground">@{user.username}</p>
+                        {isLoading ? (
+                            Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 p-2">
+                                    <Skeleton className="h-4 w-4" />
+                                    <Skeleton className="h-10 w-10 rounded-full" />
+                                    <div className="flex-1 space-y-2">
+                                        <Skeleton className="h-4 w-3/4" />
+                                        <Skeleton className="h-3 w-1/2" />
                                     </div>
-                                </label>
-                            </div>
-                        ))}
+                                </div>
+                            ))
+                        ) : nonMemberFriends.length > 0 ? (
+                            nonMemberFriends.map(user => (
+                                <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent cursor-pointer" onClick={() => handleToggleUser(user)}>
+                                    <Checkbox checked={selectedUsers.some(su => su.id === user.id)} />
+                                    <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                        <UserAvatar user={user} />
+                                        <div>
+                                            <p className="font-semibold">{user.name}</p>
+                                            <p className="text-sm text-muted-foreground">@{user.username}</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            ))
+                        ) : (
+                             <p className="text-center text-muted-foreground py-8">No other users to add.</p>
+                        )}
                     </div>
             </ScrollArea>
             <Button onClick={() => onAddMembers(selectedUsers)} disabled={selectedUsers.length === 0}>Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Members</Button>
@@ -1217,7 +1245,7 @@ function MentionPopover({ query, onSelect, participants }: { query: string, onSe
   const filteredUsers = participants.filter(
     (user) =>
       user.name.toLowerCase().includes(query.toLowerCase()) ||
-      user.username.toLowerCase().includes(query.toLowerCase())
+      (user.username && user.username.toLowerCase().includes(query.toLowerCase()))
   );
   
   if (filteredUsers.length === 0) {
@@ -1266,12 +1294,26 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
 function NewMessageDialog({ onCreateConversation, children }: { onCreateConversation: (conversation: Conversation) => void, children: React.ReactNode }) {
     const [search, setSearch] = React.useState('');
     const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
-    const currentUser = mockUsers[0];
-    const friends = mockUsers.filter(u => u.id !== currentUser.id);
+    const [allUsers, setAllUsers] = React.useState<User[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+    const appContext = React.useContext(AppContext);
+    
+    React.useEffect(() => {
+        getUsers().then(users => {
+            setAllUsers(users);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const currentUser = appContext?.currentUser;
+
+    if (!currentUser) return null;
+
+    const friends = allUsers.filter(u => u.id !== currentUser.id);
 
     const filteredFriends = friends.filter(friend => 
         friend.name.toLowerCase().includes(search.toLowerCase()) ||
-        friend.username.toLowerCase().includes(search.toLowerCase())
+        (friend.username && friend.username.toLowerCase().includes(search.toLowerCase()))
     );
 
     const handleToggleUser = (user: User) => {
@@ -1322,7 +1364,7 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                  <div className="relative mt-4">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
-                        placeholder="Search friends..." 
+                        placeholder="Search users..." 
                         className="pl-9"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -1330,24 +1372,36 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                 </div>
                  <ScrollArea className="h-96 mt-4">
                     <div className="flex flex-col gap-2 p-1">
-                        {filteredFriends.map(user => (
-                           <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" onClick={() => handleToggleUser(user)}>
-                              <Checkbox 
-                                id={`user-select-${user.id}`}
-                                checked={selectedUsers.some(u => u.id === user.id)}
-                              />
-                              <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
-                                  <UserAvatar user={user} isOnline={user.isOnline}/>
-                                  <div className="text-left">
-                                      <p className="font-semibold">{user.name}</p>
-                                      <p className="text-sm text-gray-400">@{user.username}</p>
-                                  </div>
-                              </label>
-                           </div>
-                        ))}
-                         {filteredFriends.length === 0 && (
+                        {isLoading ? (
+                            Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 p-2">
+                                    <Skeleton className="h-4 w-4" />
+                                    <Skeleton className="h-10 w-10 rounded-full" />
+                                    <div className="flex-1 space-y-2">
+                                        <Skeleton className="h-4 w-3/4" />
+                                        <Skeleton className="h-3 w-1/2" />
+                                    </div>
+                                </div>
+                            ))
+                        ) : filteredFriends.length > 0 ? (
+                           filteredFriends.map(user => (
+                               <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent" onClick={() => handleToggleUser(user)}>
+                                  <Checkbox 
+                                    id={`user-select-${user.id}`}
+                                    checked={selectedUsers.some(u => u.id === user.id)}
+                                  />
+                                  <label htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 cursor-pointer flex-1">
+                                      <UserAvatar user={user} isOnline={user.isOnline}/>
+                                      <div className="text-left">
+                                          <p className="font-semibold">{user.name}</p>
+                                          <p className="text-sm text-gray-400">@{user.username}</p>
+                                      </div>
+                                  </label>
+                               </div>
+                            ))
+                        ) : (
                             <div className="text-center text-muted-foreground py-10">
-                                <p>No friends found.</p>
+                                <p>No users found.</p>
                             </div>
                         )}
                     </div>
