@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -7,22 +6,9 @@ import { useRouter } from 'next/navigation';
 import { 
     X, 
     Music, 
-    Sparkles, 
     RotateCcw,
     Zap,
     ZapOff,
-    Camera,
-    Palette,
-    Smile,
-    Wind,
-    Sun,
-    Star,
-    Heart,
-    Ghost,
-    Drama,
-    Bot,
-    Plus,
-    FilterX,
     Loader2,
     Check,
     Search,
@@ -37,16 +23,6 @@ import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
-
-const effects = [
-  { name: 'Bling Effect', icon: Star },
-  { name: 'Vintage Cam', icon: Camera },
-  { name: 'Color Filters', icon: Sun },
-  { name: 'Wacky Mirror', icon: Wind },
-  { name: 'Rain Effect', icon: Wind },
-];
-
-type Effect = (typeof effects)[number];
 
 
 export default function CreateVideoPage() {
@@ -65,8 +41,6 @@ export default function CreateVideoPage() {
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('user');
   const [isFlashOn, setIsFlashOn] = React.useState(false);
   const [recordedBlob, setRecordedBlob] = React.useState<Blob | null>(null);
-  const [activeEffect, setActiveEffect] = React.useState<Effect | null>(null);
-  const [isProcessing, setIsProcessing] = React.useState(false);
   const [selectedSong, setSelectedSong] = React.useState<Song | null>(null);
   
   const appContext = React.useContext(AppContext);
@@ -347,17 +321,11 @@ export default function CreateVideoPage() {
       <div className="relative flex-1 flex items-center justify-center overflow-hidden">
         <video 
             ref={videoRef} 
-            className={cn("w-full h-full object-cover transition-transform duration-300", {
-                'sepia contrast-125': activeEffect?.name === 'Vintage Cam',
-                'animate-hue-rotate': activeEffect?.name === 'Color Filters',
-                'animate-skew': activeEffect?.name === 'Wacky Mirror',
-            })}
+            className="w-full h-full object-cover"
             autoPlay 
             playsInline 
             muted
         />
-        {activeEffect?.name === 'Bling Effect' && <BlingOverlay />}
-        {activeEffect?.name === 'Rain Effect' && <RainOverlay />}
 
          { !hasCameraPermission && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
@@ -375,21 +343,12 @@ export default function CreateVideoPage() {
                 {formatTime(elapsedTime)}
             </div>
         )}
-        {isProcessing && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="mt-4 text-lg">Applying effect...</p>
-            </div>
-        )}
       </div>
 
       {/* Right Sidebar Controls */}
        <aside className="absolute top-1/2 -translate-y-1/2 right-4 z-10 flex flex-col gap-6">
             <IconButton icon={RotateCcw} label="Flip" onClick={handleFlipCamera} disabled={recordingStatus !== 'idle'} />
             <IconButton icon={isFlashOn ? Zap : ZapOff} label="Flash" onClick={handleToggleFlash} />
-            <EffectsButton onSelectEffect={setActiveEffect} activeEffect={activeEffect}>
-                <IconButton icon={Sparkles} label="Effects" />
-            </EffectsButton>
        </aside>
 
       {/* Footer */}
@@ -658,97 +617,4 @@ function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; })
             </ScrollArea>
         </div>
     )
-}
-
-function EffectsButton({ children, onSelectEffect, activeEffect }: { children: React.ReactNode; onSelectEffect: (effect: Effect | null) => void; activeEffect: Effect | null }) {
-    const isEffectActive = !!activeEffect;
-    
-    return (
-        <Dialog>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="bg-black/80 border-gray-700 text-white max-w-sm">
-                <DialogHeader className="flex-row items-center justify-between pr-10">
-                    <DialogTitle>Effects</DialogTitle>
-                    {isEffectActive && (
-                        <DialogClose asChild>
-                            <Button variant="ghost" size="icon" className="rounded-full" onClick={() => onSelectEffect(null)}>
-                                <FilterX className="w-5 h-5" />
-                            </Button>
-                        </DialogClose>
-                    )}
-                </DialogHeader>
-                <ScrollArea className="h-96">
-                    <div className="grid grid-cols-3 gap-4 p-4 text-center">
-                        {effects.map((effect) => (
-                            <DialogClose key={effect.name} asChild>
-                                <button 
-                                    onClick={() => onSelectEffect(effect)} 
-                                    className={cn(
-                                        "flex flex-col items-center gap-2 text-xs hover:scale-105 transition-transform",
-                                        activeEffect?.name === effect.name && "scale-105"
-                                    )}
-                                >
-                                    <div className={cn(
-                                        "w-16 h-16 rounded-md bg-gray-700 flex items-center justify-center relative",
-                                        activeEffect?.name === effect.name && "border-2 border-primary"
-                                    )}>
-                                        <effect.icon className="w-8 h-8 text-primary" />
-                                    </div>
-                                    <span>{effect.name}</span>
-                                </button>
-                            </DialogClose>
-                        ))}
-                    </div>
-                </ScrollArea>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-
-// --- Effect Overlays ---
-
-// Simple Bling Effect Overlay
-function BlingOverlay() {
-  const sparkles = Array.from({ length: 15 });
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {sparkles.map((_, i) => (
-        <div
-          key={i}
-          className="absolute bg-white rounded-full animate-sparkle"
-          style={{
-            top: `${Math.random() * 100}%`,
-            left: `${Math.random() * 100}%`,
-            width: `${Math.random() * 2 + 1}px`,
-            height: `${Math.random() * 2 + 1}px`,
-            animationDelay: `${Math.random() * 2}s`,
-            animationDuration: `${Math.random() * 2 + 1}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-// Simple Rain Effect Overlay
-function RainOverlay() {
-  const drops = Array.from({ length: 50 });
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {drops.map((_, i) => (
-        <div
-          key={i}
-          className="absolute bg-white/50 animate-rain"
-          style={{
-            left: `${Math.random() * 100}%`,
-            width: '1px',
-            height: `${Math.random() * 20 + 10}px`,
-            animationDelay: `${Math.random() * 2}s`,
-            animationDuration: `${Math.random() * 1 + 0.5}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
 }

@@ -27,7 +27,6 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { Separator } from '@/components/ui/separator';
-import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 import { ContactSupportDialog } from '@/app/settings/page';
 import type { CurrencyPackage, MobileMoneyAccount } from '@/lib/data';
 import { getMonetizationConfig, getPaymentDetails, createPurchaseRequest, getTransactions } from '@/services/monetizationService';
@@ -168,11 +167,9 @@ function PackageCard({ pkg, currencyType, paymentDetails }: { pkg: CurrencyPacka
 
 function PaymentDialog({ pkg, price, paymentDetails, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, paymentDetails: any, children: React.ReactNode }) {
     const { toast } = useToast();
-    const [step, setStep] = React.useState(1);
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
     const [screenshotPreview, setScreenshotPreview] = React.useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
     const appContext = React.useContext(AppContext);
 
     const transactionCode = React.useMemo(() => {
@@ -188,25 +185,6 @@ function PaymentDialog({ pkg, price, paymentDetails, children }: { pkg: Currency
             reader.readAsDataURL(file);
         }
     };
-
-    const handleInitialSubmit = async () => {
-        if (!screenshot || !screenshotPreview) {
-            toast({ variant: 'destructive', title: "Screenshot is required" });
-            return;
-        }
-
-        setIsSubmitting(true);
-        try {
-            const result = await analyzePaymentScreenshot({ photoDataUri: screenshotPreview });
-            setAnalysisResult(result);
-        } catch (error) {
-            console.error("AI Analysis failed:", error);
-            setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis failed. Please verify details manually." });
-        } finally {
-            setIsSubmitting(false);
-            setStep(2);
-        }
-    }
     
     const handleFinalSubmit = async () => {
         if (!screenshotPreview || !appContext?.currentUser) return;
@@ -248,141 +226,90 @@ function PaymentDialog({ pkg, price, paymentDetails, children }: { pkg: Currency
             <DialogContent className="max-w-lg p-0">
                  <DialogHeader className="p-6 pb-0">
                     <DialogTitle>Complete Your Purchase</DialogTitle>
-                    {step === 1 && (
-                        <DialogDescription>
-                            You are purchasing the {pkg.name} package for {price.display}.
-                        </DialogDescription>
-                    )}
-                     {step === 2 && (
-                        <DialogDescription>
-                            Please confirm the details detected by our AI.
-                        </DialogDescription>
-                    )}
+                    <DialogDescription>
+                        You are purchasing the {pkg.name} package for {price.display}.
+                    </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="max-h-[80vh] sm:max-h-none">
-                    {step === 1 && (
-                        <div className="space-y-6 px-6 py-4">
-                            <div>
-                                <h3 className="font-semibold mb-2">1. Send Payment</h3>
-                                <p className="text-sm text-muted-foreground mb-4">
-                                    Choose one of the mobile money accounts below and send the exact amount.
-                                </p>
-                                <Alert variant="destructive" className="mb-4">
-                                    <AlertTriangle className="h-4 w-4" />
-                                    <AlertTitle>Important: Use Your Transaction Code</AlertTitle>
-                                    <AlertDescription>
-                                    To ensure your purchase is approved quickly, please include your unique Transaction Code in the payment reference/note.
-                                    </AlertDescription>
-                                </Alert>
-                                <Card className="bg-blue-500/10 border-blue-500/30 text-center mb-4">
-                                    <CardHeader className="p-3">
-                                        <CardTitle className="text-base text-blue-800 dark:text-blue-300">Your Transaction Code</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="p-3 pt-0">
-                                        <p className="text-2xl font-mono font-bold tracking-widest text-blue-900 dark:text-blue-200">{transactionCode}</p>
-                                    </CardContent>
-                                </Card>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                    <Card className="bg-secondary/50">
-                                        <CardHeader>
-                                            <CardTitle className="text-base text-orange-500">Orange Money (Liberia)</CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> {paymentDetails.orange.name}</p>
-                                            <p><strong>Number:</strong> {paymentDetails.orange.number}</p>
-                                        </CardContent>
-                                    </Card>
-                                    <Card className="bg-secondary/50">
-                                        <CardHeader>
-                                            <CardTitle className="text-base text-yellow-500">Lonestar Cell MTN Momo</CardTitle>
-                                            <CardDescription>For Liberia, Rwanda, Uganda, Zambia, South Africa, Cameroon, Ivory Coast, Ghana, Benin, Congo Brazzaville, Congo DRC, Gambia, Malawi, Sierra Leone & Togo.</CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
-                                            <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
-                                        </CardContent>
-                                    </Card>
-                                    <Card className="bg-secondary/50 sm:col-span-2">
-                                        <CardHeader>
-                                            <CardTitle className="text-base text-green-500">Momo PSB (for 🇳🇬 users)</CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="space-y-1">
-                                            <p><strong>Name:</strong> {paymentDetails.momoPSB.name}</p>
-                                            <p><strong>Number:</strong> {paymentDetails.momoPSB.number}</p>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            </div>
-                            <div>
-                                <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
-                                <p className="text-sm text-muted-foreground mb-2">
-                                Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
-                                </p>
-                                <Input type="file" accept="image/*" onChange={handleFileChange} />
-                                {screenshotPreview && (
-                                    <div className="mt-4 p-2 border rounded-lg">
-                                        <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
-                                        <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
-                                    </div>
-                                )}
-                            </div>
-                            <div className="text-center text-xs text-muted-foreground">
-                                <ContactSupportDialog user={appContext.currentUser}>
-                                    <button className="hover:underline">Having an issue? Contact Support</button>
-                                </ContactSupportDialog>
-                            </div>
-                        </div>
-                    )}
-                    {step === 2 && analysisResult && (
-                        <div className="space-y-4 px-6 py-4">
-                             <Alert variant={analysisResult.isPaymentScreenshot ? "default" : "destructive"} className="bg-secondary">
+                    <div className="space-y-6 px-6 py-4">
+                        <div>
+                            <h3 className="font-semibold mb-2">1. Send Payment</h3>
+                            <p className="text-sm text-muted-foreground mb-4">
+                                Choose one of the mobile money accounts below and send the exact amount.
+                            </p>
+                            <Alert variant="destructive" className="mb-4">
                                 <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>AI Analysis Complete</AlertTitle>
+                                <AlertTitle>Important: Use Your Transaction Code</AlertTitle>
                                 <AlertDescription>
-                                    {analysisResult.isPaymentScreenshot 
-                                        ? "Our AI has extracted the following details from your screenshot. Please confirm they are correct."
-                                        : `Our AI could not confirm this is a valid payment screenshot. Reason: ${analysisResult.reason}. You can still submit for manual review.`
-                                    }
+                                To ensure your purchase is approved quickly, please include your unique Transaction Code in the payment reference/note.
                                 </AlertDescription>
                             </Alert>
-                             <Card>
-                                <CardContent className="p-4 space-y-3 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Payment Method:</span>
-                                        <span className="font-semibold">{analysisResult.paymentMethod || 'Not found'}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Amount Detected:</span>
-                                        <span className="font-semibold">{analysisResult.amountSent || 'Not found'}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Transaction Code:</span>
-                                        <span className="font-semibold">{analysisResult.transactionCode || 'Not found'}</span>
-                                    </div>
+                            <Card className="bg-blue-500/10 border-blue-500/30 text-center mb-4">
+                                <CardHeader className="p-3">
+                                    <CardTitle className="text-base text-blue-800 dark:text-blue-300">Your Transaction Code</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-3 pt-0">
+                                    <p className="text-2xl font-mono font-bold tracking-widest text-blue-900 dark:text-blue-200">{transactionCode}</p>
                                 </CardContent>
                             </Card>
-                             <div className="p-2 border rounded-lg">
-                                <p className="text-xs text-muted-foreground mb-2">Your Uploaded Screenshot:</p>
-                                <img src={screenshotPreview!} alt="Screenshot preview" className="max-w-full rounded-md" />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                <Card className="bg-secondary/50">
+                                    <CardHeader>
+                                        <CardTitle className="text-base text-orange-500">Orange Money (Liberia)</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-1">
+                                        <p><strong>Name:</strong> {paymentDetails.orange.name}</p>
+                                        <p><strong>Number:</strong> {paymentDetails.orange.number}</p>
+                                    </CardContent>
+                                </Card>
+                                <Card className="bg-secondary/50">
+                                    <CardHeader>
+                                        <CardTitle className="text-base text-yellow-500">Lonestar Cell MTN Momo</CardTitle>
+                                        <CardDescription>For Liberia, Rwanda, Uganda, Zambia, South Africa, Cameroon, Ivory Coast, Ghana, Benin, Congo Brazzaville, Congo DRC, Gambia, Malawi, Sierra Leone & Togo.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-1">
+                                        <p><strong>Name:</strong> {paymentDetails.mtn.name}</p>
+                                        <p><strong>Number:</strong> {paymentDetails.mtn.number}</p>
+                                    </CardContent>
+                                </Card>
+                                <Card className="bg-secondary/50 sm:col-span-2">
+                                    <CardHeader>
+                                        <CardTitle className="text-base text-green-500">Momo PSB (for 🇳🇬 users)</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-1">
+                                        <p><strong>Name:</strong> {paymentDetails.momoPSB.name}</p>
+                                        <p><strong>Number:</strong> {paymentDetails.momoPSB.number}</p>
+                                    </CardContent>
+                                </Card>
                             </div>
                         </div>
-                    )}
+                        <div>
+                            <h3 className="font-semibold mb-2">2. Submit Proof of Payment</h3>
+                            <p className="text-sm text-muted-foreground mb-2">
+                            Upload a screenshot of your payment confirmation. Make sure the date, time, and payment ID are clearly visible.
+                            </p>
+                            <Input type="file" accept="image/*" onChange={handleFileChange} />
+                            {screenshotPreview && (
+                                <div className="mt-4 p-2 border rounded-lg">
+                                    <p className="text-xs text-muted-foreground mb-2">Screenshot Preview:</p>
+                                    <img src={screenshotPreview} alt="Screenshot preview" className="max-w-full rounded-md" />
+                                </div>
+                            )}
+                        </div>
+                        <div className="text-center text-xs text-muted-foreground">
+                            <ContactSupportDialog user={appContext.currentUser}>
+                                <button className="hover:underline">Having an issue? Contact Support</button>
+                            </ContactSupportDialog>
+                        </div>
+                    </div>
                 </ScrollArea>
                 <div className="p-6 pt-0">
-                    {step === 1 && (
-                        <Button onClick={handleInitialSubmit} disabled={!screenshot || isSubmitting} className="w-full">
+                    <DialogClose asChild>
+                        <Button onClick={handleFinalSubmit} disabled={!screenshot || isSubmitting} className="w-full">
                             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
-                            {isSubmitting ? 'Analyzing...' : 'Submit for Review'}
+                            {isSubmitting ? 'Submitting...' : 'Submit for Review'}
                         </Button>
-                    )}
-                    {step === 2 && (
-                         <DialogClose asChild>
-                            <Button onClick={handleFinalSubmit} className="w-full" disabled={isSubmitting}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle className="mr-2 h-4 w-4" />}
-                                {isSubmitting ? 'Submitting...' : 'Confirm and Submit'}
-                            </Button>
-                        </DialogClose>
-                    )}
+                    </DialogClose>
                  </div>
             </DialogContent>
         </Dialog>

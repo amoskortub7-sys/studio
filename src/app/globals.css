@@ -97,42 +97,6 @@
   }
 }
 
-@layer utilities {
-  @keyframes sparkle {
-    0%, 100% { opacity: 0; transform: scale(0.5); }
-    50% { opacity: 1; transform: scale(1.2); }
-  }
-  .animate-sparkle {
-    animation: sparkle 1.5s infinite;
-  }
-
-  @keyframes rain {
-    0% { transform: translateY(-100px); opacity: 0; }
-    50% { opacity: 1; }
-    100% { transform: translateY(calc(100vh + 100px)); opacity: 0; }
-  }
-  .animate-rain {
-    animation: rain 1s linear infinite;
-  }
-  
-  @keyframes hue-rotate {
-    0% { filter: hue-rotate(0deg); }
-    100% { filter: hue-rotate(360deg); }
-  }
-  .animate-hue-rotate {
-    animation: hue-rotate 5s linear infinite;
-  }
-
-  @keyframes skew {
-    0%, 100% { transform: skew(0deg, 0deg); }
-    25% { transform: skew(5deg, 5deg); }
-    75% { transform: skew(-5deg, -5deg); }
-  }
-  .animate-skew {
-    animation: skew 3s ease-in-out infinite;
-  }
-}
-
 /* Custom NProgress styles */
 #nprogress .bar {
   background: hsl(var(--primary)) !important;
