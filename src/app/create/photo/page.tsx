@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { uploadFile } from '@/services/cloudinaryService';
 
 export default function CreatePhotoPage() {
   const router = useRouter();
@@ -23,7 +22,6 @@ export default function CreatePhotoPage() {
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   const [isDragOver, setIsDragOver] = React.useState(false);
-  const [isUploading, setIsUploading] = React.useState(false);
 
 
   const handleFileSelect = (files: FileList | null) => {
@@ -58,7 +56,7 @@ export default function CreatePhotoPage() {
       setImagePreviews(prev => prev.filter((_, i) => i !== index));
   }
   
-  const handleNext = async () => {
+  const handleNext = () => {
     if (imageFiles.length === 0) {
         toast({
             variant: "destructive",
@@ -68,27 +66,14 @@ export default function CreatePhotoPage() {
         return;
     }
     
-    setIsUploading(true);
-    try {
-        const uploadPromises = imageFiles.map(file => uploadFile(file, 'images'));
-        const urls = await Promise.all(uploadPromises);
-        
-        const params = new URLSearchParams();
-        urls.forEach(url => params.append('mediaUrl', url));
-        params.set('mediaType', 'image');
+    // The `imagePreviews` state already holds the base64 data URIs.
+    const urls = imagePreviews;
+    
+    const params = new URLSearchParams();
+    urls.forEach(url => params.append('mediaUrl', url));
+    params.set('mediaType', 'image');
 
-        router.push(`/create/post?${params.toString()}`);
-
-    } catch (error) {
-        console.error("Error uploading images:", error);
-        toast({
-            variant: "destructive",
-            title: "Upload failed",
-            description: "Could not upload images. Please try again."
-        });
-    } finally {
-        setIsUploading(false);
-    }
+    router.push(`/create/post?${params.toString()}`);
   }
 
   const handleDragEvents = (e: React.DragEvent<HTMLDivElement>, isOver: boolean) => {
@@ -121,9 +106,8 @@ export default function CreatePhotoPage() {
           <X />
         </Button>
         <h1 className="font-semibold">Upload Photos</h1>
-        <Button disabled={imageFiles.length === 0 || isUploading} onClick={handleNext}>
-            {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isUploading ? 'Uploading...' : 'Next'}
+        <Button disabled={imageFiles.length === 0} onClick={handleNext}>
+            Next
         </Button>
       </header>
       

@@ -38,7 +38,6 @@ import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
-import { uploadFile } from '@/services/cloudinaryService';
 
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
@@ -223,7 +222,7 @@ export default function CreateVideoPage() {
     }
   }
   
-  const handleNext = async () => {
+  const handleNext = () => {
     if (!recordedBlob) {
         toast({
             variant: "destructive",
@@ -233,20 +232,8 @@ export default function CreateVideoPage() {
         return;
     }
     
-    setIsProcessing(true);
-    try {
-        const url = await uploadFile(recordedBlob as File, 'videos');
-        router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
-    } catch (error) {
-        console.error("Error uploading video:", error);
-        toast({
-            variant: "destructive",
-            title: "Upload Failed",
-            description: "Could not upload your video. Please try again."
-        });
-    } finally {
-        setIsProcessing(false);
-    }
+    const objectUrl = URL.createObjectURL(recordedBlob);
+    router.push(`/create/preview?videoUrl=${encodeURIComponent(objectUrl)}`);
   }
 
   const handleUploadClick = () => {
@@ -382,7 +369,7 @@ export default function CreateVideoPage() {
   }
 
   if (recordingStatus === 'recorded') {
-    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={handleNext} isProcessing={isProcessing}/>;
+    return <VideoEditor blob={recordedBlob!} onRetake={handleRetake} onNext={handleNext} />;
   }
 
   return (
@@ -508,7 +495,7 @@ export default function CreateVideoPage() {
 }
 
 
-function VideoEditor({ blob, onRetake, onNext, isProcessing }: { blob: Blob; onRetake: () => void; onNext: () => void, isProcessing: boolean }) {
+function VideoEditor({ blob, onRetake, onNext }: { blob: Blob; onRetake: () => void; onNext: () => void }) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const [duration, setDuration] = React.useState(0);
@@ -622,8 +609,8 @@ function VideoEditor({ blob, onRetake, onNext, isProcessing }: { blob: Blob; onR
           <X />
         </Button>
         <p className="font-semibold">Trim Video</p>
-        <Button variant="ghost" size="icon" className="rounded-full bg-primary/80" onClick={handleNext} disabled={isProcessing}>
-          {isProcessing ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check />}
+        <Button variant="ghost" size="icon" className="rounded-full bg-primary/80" onClick={handleNext}>
+          <Check />
         </Button>
       </header>
 
