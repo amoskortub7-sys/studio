@@ -1,63 +1,75 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, setDoc } from 'firebase/firestore';
+import { databases, ID, Query } from '@/lib/appwrite';
 import type { User } from '@/lib/data';
 import { uploadFile } from './cloudinaryService';
 import { getImage } from '@/lib/data';
 
-// Helper to convert Firestore doc to User type
-const fromFirestore = (doc: any): User => {
-    const data = doc.data();
+const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
+const USERS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID!;
+
+// Helper to convert Appwrite doc to User type
+const fromAppwrite = (doc: any): User => {
+    // Appwrite stores document ID as $id
+    const { $id, $createdAt, $updatedAt, ...data } = doc;
     return {
-        id: doc.id,
+        id: $id,
         ...data,
-        createdAt: data.createdAt?.toDate(),
-        lastVerified: data.lastVerified?.toDate(),
-        dob: data.dob?.toDate(),
+        createdAt: new Date($createdAt),
+        // Handle other date fields if they exist
+        lastVerified: data.lastVerified ? new Date(data.lastVerified) : undefined,
+        dob: data.dob ? new Date(data.dob) : undefined,
     } as User;
 }
 
 export async function getUsers(): Promise<User[]> {
-  const usersCol = collection(db, 'users');
-  const userSnapshot = await getDocs(usersCol);
-  const userList = userSnapshot.docs.map(doc => fromFirestore(doc));
-  return userList;
+  try {
+    const response = await databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID);
+    return response.documents.map(doc => fromAppwrite(doc));
+  } catch (error) {
+    console.error("Failed to get users:", error);
+    return [];
+  }
 }
 
 export async function getUser(identifier: string, findBy: 'id' | 'username' = 'id'): Promise<User | null> {
     if (!identifier) return null;
-    if (findBy === 'id') {
-        const userRef = doc(db, 'users', identifier);
-        const userSnap = await getDoc(userRef);
-        if (userSnap.exists()) {
-            return fromFirestore(userSnap);
+    try {
+        if (findBy === 'id') {
+            const doc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, identifier);
+            return fromAppwrite(doc);
+        } else {
+            const response = await databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [
+                Query.equal('username', identifier)
+            ]);
+            if (response.documents.length > 0) {
+                return fromAppwrite(response.documents[0]);
+            }
         }
-    } else {
-        const q = query(collection(db, 'users'), where('username', '==', identifier));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-            return fromFirestore(querySnapshot.docs[0]);
-        }
+    } catch (error) {
+        // Appwrite throws an error if the document is not found, so we catch it and return null.
+        console.warn(`Could not find user with ${findBy}: ${identifier}`, error);
+        return null;
     }
     return null;
 }
 
 export async function createUserDocument(user: any, additionalData: Partial<User> = {}): Promise<User | null> {
-    const userRef = doc(db, "users", user.uid);
-    const userDoc = await getDoc(userRef);
-    
-    if (!userDoc.exists()) {
-        const username = additionalData.username || user.email?.split('@')[0] || `user${Date.now()}`;
-        const emailVerified = user.emailVerified || false;
+    const userId = user.$id;
+    try {
+        const existingUser = await getUser(userId);
+        if (existingUser) {
+            return existingUser;
+        }
 
+        const username = additionalData.username || user.name.toLowerCase().replace(/ /g, '') || `user${Date.now()}`;
+        
         const userData = {
-            name: additionalData.name || user.displayName || 'New User',
+            name: additionalData.name || user.name || 'New User',
             username: username,
             email: user.email,
-            emailVerified: emailVerified,
-            createdAt: new Date(),
+            emailVerified: user.emailVerification,
             followers: 0,
             following: 0,
             bio: `Welcome to my VIMore profile!`,
@@ -68,26 +80,29 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             diamonds: 5,
             ...additionalData,
         };
-        await setDoc(userRef, userData, { merge: true });
-    }
+        
+        // In Appwrite, we use the user's auth ID as the document ID
+        await databases.createDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, userData);
 
-    const finalUserDoc = await getDoc(userRef);
-    if (finalUserDoc.exists()) {
-        return fromFirestore(finalUserDoc);
+        const newUserDoc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, userId);
+        return fromAppwrite(newUserDoc);
+
+    } catch (error) {
+        console.error("Failed to create user document:", error);
+        return null;
     }
-    return null;
 }
 
 
 export async function getFollowers(userId: string): Promise<User[]> {
-    // In a real app, this would query a 'followers' subcollection.
+    // In a real app, this would query a 'followers' relationship or subcollection.
     // For now, we simulate this by filtering all users.
     const allUsers = await getUsers();
     return allUsers.filter(u => u.id !== userId).slice(0, 5); // Mocked
 }
 
 export async function getFollowing(userId: string): Promise<User[]> {
-    // In a real app, this would query a 'following' subcollection.
+    // In a real app, this would query a 'following' relationship.
     const allUsers = await getUsers();
     return allUsers.filter(u => u.id !== userId).slice(5, 10); // Mocked
 }
@@ -98,7 +113,6 @@ export async function updateUser(
     avatarFile?: File | null, 
     coverFile?: File | null
 ): Promise<void> {
-    const userRef = doc(db, 'users', userId);
     const dataToUpdate: Record<string, any> = { ...data };
 
     if (avatarFile) {
@@ -111,47 +125,35 @@ export async function updateUser(
         dataToUpdate.coverPhoto = { ...(data.coverPhoto || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: coverUrl };
     }
     
-    // Firestore doesn't like 'id' in the data
-    delete (dataToUpdate as any).id;
+    // Remove fields that can't be updated directly or are handled by Appwrite
+    delete dataToUpdate.id;
+    delete dataToUpdate.createdAt;
 
-    // Use setDoc with merge to handle creation if document doesn't exist
-    await setDoc(userRef, dataToUpdate, { merge: true });
+    await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, dataToUpdate);
 }
 
 export async function deleteUserAccount(userId: string): Promise<void> {
-    const userRef = doc(db, 'users', userId);
-    await deleteDoc(userRef);
+    await databases.deleteDocument(DATABASE_ID, USERS_COLLECTION_ID, userId);
+    // In a real app, you would also need to delete the user from Appwrite Auth, likely via a server function.
 }
 
 
 export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
     if (!currentUserId) throw new Error("Not authenticated");
 
-    const batch = writeBatch(db);
-    const currentUserRef = doc(db, 'users', currentUserId);
-    const targetUserRef = doc(db, 'users', targetUserId);
-    
-    // In a real app, you would use FieldValue.increment()
-    // but we will fetch and update for this simulation.
-    const currentUserSnap = await getDoc(currentUserRef);
-    const targetUserSnap = await getDoc(targetUserRef);
+    const currentUserDoc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId);
+    const targetUserDoc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, targetUserId);
 
-    if (!currentUserSnap.exists() || !targetUserSnap.exists()) {
+    if (!currentUserDoc || !targetUserDoc) {
         throw new Error("User not found");
     }
 
-    const currentUserData = currentUserSnap.data();
-    const targetUserData = targetUserSnap.data();
+    const newFollowingCount = (currentUserDoc.following || 0) + (isCurrentlyFollowing ? -1 : 1);
+    const newFollowersCount = (targetUserDoc.followers || 0) + (isCurrentlyFollowing ? -1 : 1);
 
-    if (isCurrentlyFollowing) {
-        // Unfollow
-        batch.update(currentUserRef, { following: (currentUserData.following || 0) - 1 });
-        batch.update(targetUserRef, { followers: (targetUserData.followers || 0) - 1 });
-    } else {
-        // Follow
-        batch.update(currentUserRef, { following: (currentUserData.following || 0) + 1 });
-        batch.update(targetUserRef, { followers: (targetUserData.followers || 0) + 1 });
-    }
-    
-    await batch.commit();
+    // Update both documents
+    await Promise.all([
+        databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, { following: newFollowingCount }),
+        databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, targetUserId, { followers: newFollowersCount })
+    ]);
 }

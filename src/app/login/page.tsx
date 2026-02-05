@@ -10,8 +10,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { signInWithEmailAndPassword, sendEmailVerification, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { auth } from '@/lib/firebase';
+import { account } from '@/lib/appwrite';
+import { AppwriteException } from 'appwrite';
 import { createUserDocument } from '@/services/userService';
 
 export default function LoginPage() {
@@ -31,20 +31,22 @@ export default function LoginPage() {
     setShowResend(false);
 
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      
-      if (!userCredential.user.emailVerified) {
-        await auth.signOut();
-        setError("Please verify your email before logging in.");
-        setShowResend(true);
-        setIsLoading(false);
-        return;
-      }
+      await account.createEmailPasswordSession(email, password);
       
       toast({ title: 'Login Successful', description: 'Welcome back!' });
       // The AppShell will handle redirection for logged-in users.
+      router.push('/'); // Force refresh
     } catch (error: any) {
-      setError(error.message.replace('Firebase: Error ', '').replace(/ \(.+/, ''));
+      if (error instanceof AppwriteException) {
+        if (error.code === 401 && error.message.includes('Please verify your email')) {
+            setError("Please verify your email before logging in.");
+            setShowResend(true);
+        } else {
+            setError(error.message);
+        }
+      } else {
+        setError("An unknown error occurred.");
+      }
       setPassword('');
     } finally {
       setIsLoading(false);
@@ -52,30 +54,12 @@ export default function LoginPage() {
   };
 
   const handleResendVerification = async () => {
-    if (!email) {
-      setError("Please enter your email address first.");
-      return;
-    }
     setIsLoading(true);
     try {
-      // We need a temporary user object to call sendEmailVerification.
-      // A common trick is to try logging in again to get the user object,
-      // even if we know it will fail the verification check.
-      const userCredential = await signInWithEmailAndPassword(auth, email, password || 'dummy_password_for_user_lookup').catch(() => {
-        // If login fails for other reasons, we might not get a user object.
-        // A more robust solution might involve a Cloud Function.
-        // For client-side, we can ask user to re-enter email on a separate page.
-        // But let's try this.
-        if (auth.currentUser) return { user: auth.currentUser };
-        throw new Error("Could not find user to send verification.");
-      });
-      
-      if (userCredential.user) {
-        await sendEmailVerification(userCredential.user);
-        await auth.signOut();
-        toast({ title: 'Verification Email Sent', description: 'Please check your inbox.' });
-        setError("Verification email sent. Please check your inbox (and spam folder).");
-      }
+      const verificationUrl = `${window.location.origin}/verify-action`;
+      await account.createVerification(verificationUrl);
+      toast({ title: 'Verification Email Sent', description: 'Please check your inbox.' });
+      setError("Verification email sent. Please check your inbox (and spam folder).");
     } catch (e: any) {
         setError(e.message || "Failed to resend verification email.");
     } finally {
@@ -87,20 +71,13 @@ export default function LoginPage() {
     setIsLoading(true);
     setError(null);
     try {
-        const provider = new GoogleAuthProvider();
-        const userCredential = await signInWithPopup(auth, provider);
-        const userProfile = await createUserDocument(userCredential.user);
-
-        // If the user is new and doesn't have a DOB, redirect to complete profile
-        if (userProfile && !userProfile.dob) {
-            router.push('/signup/complete-profile');
-        } else {
-            toast({ title: 'Sign-in Successful!'});
-            // Main AppShell logic will handle redirect to '/'
-        }
+        const successUrl = `${window.location.origin}`;
+        const failureUrl = `${window.location.origin}/login`;
+        account.createOAuth2Session('google', successUrl, failureUrl);
+        // Appwrite handles the redirect. After login, the AppShell will
+        // detect the new session and user profile.
     } catch (error: any) {
-        setError(error.message.replace('Firebase: ', ''));
-    } finally {
+        setError(error.message.replace('Appwrite: ', ''));
         setIsLoading(false);
     }
   }

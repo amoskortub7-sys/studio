@@ -48,8 +48,7 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { auth } from '@/lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { account } from '@/lib/appwrite';
 import { getUser } from '@/services/userService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
@@ -86,19 +85,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        // User is signed in.
-        const userProfile = await getUser(user.uid);
+    const checkSession = async () => {
+      try {
+        const session = await account.get();
+        const userProfile = await getUser(session.$id);
         setCurrentUser(userProfile);
-      } else {
-        // User is signed out.
+      } catch (error) {
         setCurrentUser(null);
+      } finally {
+        setAuthIsLoading(false);
       }
-      setAuthIsLoading(false);
-    });
-
-    return () => unsubscribe();
+    };
+    checkSession();
   }, []);
 
   React.useEffect(() => {
@@ -150,7 +148,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await auth.signOut();
+    await account.deleteSession('current');
+    setCurrentUser(null);
     toast({ title: "Logged out successfully" });
     router.push('/login');
     if (isMobileMenuOpen) setIsMobileMenuOpen(false);

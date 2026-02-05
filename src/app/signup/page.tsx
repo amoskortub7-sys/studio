@@ -9,16 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Calendar as CalendarIcon, ArrowLeft, Eye, EyeOff, AlertCircle } from 'lucide-react';
-import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { auth } from '@/lib/firebase';
+import { account, ID } from '@/lib/appwrite';
 import { createUserDocument } from '@/services/userService';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import { initiatePayoutVerification } from '@/services/monetizationService';
-import { sendSignInLinkToEmail } from 'firebase/auth';
 
 const steps = [
   { id: 1, name: "Name" },
@@ -65,36 +62,23 @@ export default function SignupPage() {
     }
 
     try {
-      // 1. Create the user in Firebase Auth
-      const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      // 1. Create the user in Appwrite Auth
+      const newAppwriteUser = await account.create(ID.unique(), formData.email, formData.password, formData.name);
       
-      // 2. Create the user document in Firestore
-      await createUserDocument(userCredential.user, { 
+      // 2. Create the user document in the database
+      await createUserDocument(newAppwriteUser, { 
         name: formData.name, 
-        username: formData.email.split('@')[0],
         dob: formData.dob,
       });
 
-      // 3. Initiate email verification process
-      const actionId = await initiatePayoutVerification({
-          user: userCredential.user as any, // Cast needed for temp user object
-          actionType: 'completeSignup',
-      });
-      
-      const actionCodeSettings = {
-        url: `${window.location.origin}/verify-action?actionId=${actionId}`,
-        handleCodeInApp: true,
-      };
+      // 3. Initiate email verification
+      const verificationUrl = `${window.location.origin}/login`; // Redirect to login after verification
+      await account.createVerification(verificationUrl);
 
-      await sendSignInLinkToEmail(auth, formData.email, actionCodeSettings);
-
-      // Store email for sign-in link flow
-      window.localStorage.setItem('emailForSignIn', formData.email);
-
-      // 4. Move to the final step
+      // 4. Move to the final step to instruct user to check email
       nextStep();
     } catch (error: any) {
-      setError(error.message.replace('Firebase: ', ''));
+      setError(error.message);
     } finally {
       setIsLoading(false);
     }
@@ -104,19 +88,13 @@ export default function SignupPage() {
     setIsLoading(true);
     setError(null);
     try {
-        const provider = new GoogleAuthProvider();
-        const userCredential = await signInWithPopup(auth, provider);
-        const userProfile = await createUserDocument(userCredential.user);
-
-        if (userProfile && !userProfile.dob) {
-            router.push('/signup/complete-profile');
-        } else {
-            toast({ title: 'Sign-in Successful!'});
-            router.push('/');
-        }
+        const successUrl = `${window.location.origin}`;
+        const failureUrl = `${window.location.origin}/signup`;
+        account.createOAuth2Session('google', successUrl, failureUrl);
+        // Appwrite handles the redirect. After login, AppShell will
+        // create the user document if it doesn't exist.
     } catch (error: any) {
-        setError(error.message.replace('Firebase: ', ''));
-    } finally {
+        setError(error.message);
         setIsLoading(false);
     }
   }

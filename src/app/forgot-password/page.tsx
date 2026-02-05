@@ -9,8 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowLeft, MailCheck } from 'lucide-react';
-import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from '@/lib/firebase';
+import { account } from '@/lib/appwrite';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -23,13 +22,14 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setIsLoading(true);
     try {
-      await sendPasswordResetEmail(auth, email);
+      const resetUrl = `${window.location.origin}/reset-password`;
+      await account.createRecovery(email, resetUrl);
       setIsSubmitted(true);
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: error.message.replace('Firebase: ', ''),
+        description: error.message,
       });
     } finally {
       setIsLoading(false);

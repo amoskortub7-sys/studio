@@ -1,6 +1,4 @@
-{
-  "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
-  }
-}
+
+// This file is now obsolete as the project has been migrated to Appwrite.
+// Firebase configuration is no longer needed.
+{}
