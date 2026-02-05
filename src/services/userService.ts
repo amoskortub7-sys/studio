@@ -1,7 +1,8 @@
 
 'use server';
 
-import { databases, ID, Query } from '@/lib/appwrite';
+import { databases, ID } from '@/lib/appwrite';
+import { Query } from 'appwrite';
 import type { User } from '@/lib/data';
 import { uploadFile } from './cloudinaryService';
 import { getImage } from '@/lib/data';

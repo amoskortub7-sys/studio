@@ -33,8 +33,7 @@ import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
 import { VerifiedBadge } from './verified-badge';
 import { AppContext } from './app-shell';
-import { db } from '@/lib/firebase';
-import { doc, onSnapshot, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { updatePost } from '@/services/postService';
 import { summarizePost } from '@/ai/flows/summarize-post';
 import { Alert, AlertDescription } from './ui/alert';
 import { LinkPreviewCard } from './link-preview-card';
@@ -93,16 +92,10 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [summary, setSummary] = React.useState<string | null>(null);
   const [isSummarizing, setIsSummarizing] = React.useState(false);
   
+  // Real-time listener is removed, component now manages its own state from initial props
   React.useEffect(() => {
-    const postRef = doc(db, 'posts', initialPost.id);
-    const unsubscribe = onSnapshot(postRef, (doc) => {
-      if (doc.exists()) {
-        const postData = { ...doc.data(), id: doc.id } as Post;
-        setPost(postData);
-      }
-    });
-    return () => unsubscribe();
-  }, [initialPost.id]);
+    setPost(initialPost);
+  }, [initialPost]);
 
   const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
     if (!currentUser) return null;
@@ -137,22 +130,34 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
   const handleReaction = async (type: PostReaction['type']) => {
-    const postRef = doc(db, 'posts', post.id);
     const existingReaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
+    let newReactions: PostReaction[];
 
-    // If toggling off the current reaction
+    // Optimistically update UI
     if (existingReaction && existingReaction.type === type) {
-        await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
-        setUserReaction(null);
+      newReactions = (post.reactions || []).filter(r => r.user.id !== currentUser.id);
+      setUserReaction(null);
     } else {
-        const newReaction = { user: currentUser, type };
-        // If changing reaction, first remove the old one
-        if (existingReaction) {
-            await updateDoc(postRef, { reactions: arrayRemove(existingReaction) });
-        }
-        await updateDoc(postRef, { reactions: arrayUnion(newReaction) });
-        setUserReaction(type);
+      const otherReactions = (post.reactions || []).filter(r => r.user.id !== currentUser.id);
+      newReactions = [...otherReactions, { user: currentUser, type }];
+      setUserReaction(type);
     }
+    
+    const oldPostState = post;
+    setPost(prevPost => ({ ...prevPost, reactions: newReactions }));
+
+    try {
+      await updatePost(post.id, { reactions: newReactions });
+    } catch (error) {
+      // Revert UI on error
+      setPost(oldPostState);
+      setUserReaction(existingReaction ? existingReaction.type : null);
+      toast({
+        variant: 'destructive',
+        title: 'Could not save reaction.',
+      });
+    }
+
     setIsPopoverOpen(false);
   };
   

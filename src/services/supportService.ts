@@ -1,53 +1,46 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, setDoc, serverTimestamp, query, where, updateDoc } from 'firebase/firestore';
+import { databases, ID, Query } from '@/lib/appwrite';
 import type { SupportTicket, User } from '@/lib/data';
 import { getUser } from './userService';
 
-const fromFirestore = async (docSnap: any): Promise<SupportTicket> => {
-    const data = docSnap.data();
+const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
+const SUPPORT_TICKETS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_SUPPORT_TICKETS_COLLECTION_ID!;
+
+const fromAppwrite = async (doc: any): Promise<SupportTicket> => {
+    const { $id, $createdAt, ...data } = doc;
     const user = await getUser(data.user.id) as User; // User must exist for a ticket
     return {
-        id: docSnap.id,
+        id: $id,
         ...data,
         user,
-        timestamp: data.timestamp.toDate(),
-        resolvedAt: data.resolvedAt?.toDate(),
+        timestamp: new Date($createdAt),
+        resolvedAt: data.resolvedAt ? new Date(data.resolvedAt) : undefined,
     } as SupportTicket;
 };
 
 
 export async function getSupportTickets(status: 'open' | 'in_progress' | 'resolved' | 'all' = 'all'): Promise<SupportTicket[]> {
-  const ticketsCol = collection(db, 'supportTickets');
-  let q;
-  if (status === 'all') {
-      q = ticketsCol;
-  } else {
-      q = query(ticketsCol, where('status', '==', status));
-  }
-  const snapshot = await getDocs(q);
-  return Promise.all(snapshot.docs.map(doc => fromFirestore(doc)));
+  const queries = status !== 'all' ? [Query.equal('status', status)] : [];
+  const response = await databases.listDocuments(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, queries);
+  return Promise.all(response.documents.map(doc => fromAppwrite(doc)));
 }
 
 export async function createSupportTicket(ticket: Omit<SupportTicket, 'id' | 'timestamp' | 'status'>): Promise<string> {
-    const newTicketRef = doc(collection(db, 'supportTickets'));
     const ticketData = {
         ...ticket,
         user: { id: ticket.user.id, name: ticket.user.name, username: ticket.user.username }, // Snapshot user info
-        timestamp: serverTimestamp(),
         status: 'open'
     };
-    await setDoc(newTicketRef, ticketData);
-    return newTicketRef.id;
+    const doc = await databases.createDocument(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, ID.unique(), ticketData);
+    return doc.$id;
 }
 
 export async function resolveSupportTicket(id: string, response: string): Promise<void> {
-    const ticketRef = doc(db, 'supportTickets', id);
-    await updateDoc(ticketRef, {
+    await databases.updateDocument(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, id, {
         status: 'resolved',
         response: response,
-        resolvedAt: serverTimestamp()
+        resolvedAt: new Date().toISOString()
     });
 }

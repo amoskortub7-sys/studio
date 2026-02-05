@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import Image from 'next/image';
@@ -38,7 +36,7 @@ import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 import { isUserVerified } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
 import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
-import { createPayoutRequest, subscribeToCreator } from '@/services/monetizationService';
+import { subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
 import { getPosts } from '@/services/postService';
 import { processTransaction } from '@/ai/flows/process-transaction';
@@ -153,7 +151,7 @@ export default function ProfilePage() {
     setIsSubscribed(!currentlySubscribed);
 
     try {
-      const result = await subscribeToCreator(currentUser, creatorId: user.id, currentlySubscribed);
+      const result = await subscribeToCreator(currentUser.id, user.id, currentlySubscribed);
       
       if (result.success) {
         setCurrentUser({ ...currentUser!, diamonds: result.newBalance! });
