@@ -19,7 +19,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { GiftingDialog } from '@/components/gifting-dialog';
 import { AppContext } from '@/components/app-shell';
-import { mockUsers } from '@/lib/data';
 
 
 export default function StoryViewerPage() {
@@ -298,7 +297,7 @@ export default function StoryViewerPage() {
         {/* Footer */}
         <div className="mt-auto flex items-center gap-2" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
             {isOwner ? (
-                <ViewersDialog viewers={mockUsers.slice(1, 5)} count={viewCount}>
+                <ViewersDialog viewers={[]} count={viewCount}>
                     <button className="flex items-center gap-2 text-sm font-semibold">
                         <Eye className="w-5 h-5"/>
                         <span>{viewCount}</span>
@@ -353,21 +352,27 @@ function ViewersDialog({ viewers, count, children }: { viewers: User[], count: n
                     <DialogTitle>{count} Views</DialogTitle>
                 </DialogHeader>
                  <ScrollArea className="h-96">
-                    <div className="flex flex-col gap-4 p-4">
-                        {viewers.map(user => (
-                            <div key={user.id} className="flex items-center gap-4">
-                                <Link href={`/profile/${user.username}`}>
-                                    <UserAvatar user={user} />
-                                </Link>
-                                <div className="flex-1">
-                                    <Link href={`/profile/${user.username}`} className="hover:underline">
-                                        <p className="font-semibold">{user.name}</p>
+                    {viewers.length === 0 ? (
+                        <div className="flex items-center justify-center h-full text-muted-foreground">
+                            <p>No viewers to show.</p>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-4 p-4">
+                            {viewers.map(user => (
+                                <div key={user.id} className="flex items-center gap-4">
+                                    <Link href={`/profile/${user.username}`}>
+                                        <UserAvatar user={user} />
                                     </Link>
-                                    <p className="text-sm text-gray-400">@{user.username}</p>
+                                    <div className="flex-1">
+                                        <Link href={`/profile/${user.username}`} className="hover:underline">
+                                            <p className="font-semibold">{user.name}</p>
+                                        </Link>
+                                        <p className="text-sm text-gray-400">@{user.username}</p>
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
+                            ))}
+                        </div>
+                    )}
                 </ScrollArea>
             </DialogContent>
         </Dialog>

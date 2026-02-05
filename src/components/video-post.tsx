@@ -36,10 +36,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
-import { mockUsers } from '@/lib/data';
 import { GiftingDialog } from './gifting-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { BoostPostDialog } from './boost-post-dialog';
+import { AppContext } from './app-shell';
 
 
 const CONTENT_LENGTH_THRESHOLD = 100;
@@ -55,8 +55,9 @@ export function VideoPost({ post }: { post: Post }) {
   const [isDownloading, setIsDownloading] = React.useState(false);
 
   const { toast } = useToast();
-  const currentUser = mockUsers[0];
-  const isOwnPost = post.author.id === currentUser.id;
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
+  const isOwnPost = post.author.id === currentUser?.id;
   
   const postUrl = typeof window !== 'undefined' ? `${window.location.origin}/post/${post.id}` : '';
 
@@ -66,6 +67,10 @@ export function VideoPost({ post }: { post: Post }) {
     observer.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
+          if (!videoRef.current) {
+            // Video element might have been unmounted
+            return;
+          }
           if (entry.isIntersecting) {
             videoRef.current?.play();
             setIsPlaying(true);
@@ -196,7 +201,7 @@ export function VideoPost({ post }: { post: Post }) {
 
   const canGift = post.author.followers > 1000;
 
-  return (
+  return currentUser ? (
     <>
     <div className="relative h-full w-full bg-black flex items-center justify-center" onClick={handleVideoTap}>
       <video
@@ -251,7 +256,7 @@ export function VideoPost({ post }: { post: Post }) {
             {/* Right side: Action buttons */}
             <div className="flex flex-col items-center space-y-4">
                 <ActionButton icon={Heart} label={formatNumber(likeCount)} onClick={handleLike} isLiked={isLiked} />
-                <CommentsSheet post={post}>
+                <CommentsSheet post={post} currentUser={currentUser}>
                     <div role="button" className="w-full">
                         <ActionButton icon={MessageCircle} label={formatNumber(post.comments.length)} />
                     </div>
@@ -326,7 +331,7 @@ export function VideoPost({ post }: { post: Post }) {
       </div>
     )}
     </>
-  );
+  ) : null;
 }
 
 

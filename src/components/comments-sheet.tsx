@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -21,11 +22,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { UserAvatar } from '@/components/user-avatar';
 import { useIsMobile } from '@/hooks/use-mobile';
-import type { Post, Comment } from '@/lib/data';
-import { mockUsers } from '@/lib/data';
+import type { Post, Comment, User } from '@/lib/data';
 import { VerifiedBadge } from './verified-badge';
 
-export function CommentsSheet({ post, children }: { post: Post; children: React.ReactNode }) {
+export function CommentsSheet({ post, children, currentUser }: { post: Post; children: React.ReactNode, currentUser: User }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
 
@@ -37,7 +37,7 @@ export function CommentsSheet({ post, children }: { post: Post; children: React.
           <SheetHeader className="p-4">
             <SheetTitle>Comments</SheetTitle>
           </SheetHeader>
-          <CommentSection post={post} />
+          <CommentSection post={post} currentUser={currentUser} />
         </SheetContent>
       </Sheet>
     );
@@ -50,14 +50,13 @@ export function CommentsSheet({ post, children }: { post: Post; children: React.
         <DialogHeader>
           <DialogTitle>Comments</DialogTitle>
         </DialogHeader>
-        <CommentSection post={post} />
+        <CommentSection post={post} currentUser={currentUser} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function CommentSection({ post }: { post: Post }) {
-  const currentUser = mockUsers[0];
+function CommentSection({ post, currentUser }: { post: Post, currentUser: User }) {
   const [comments, setComments] = React.useState<Comment[]>(post.comments);
   const [newComment, setNewComment] = React.useState('');
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);

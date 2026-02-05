@@ -570,7 +570,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                     </ReactionsDialog>
                 </div>
                  <div className="flex items-center gap-4">
-                    <CommentsSheet post={post}>
+                    <CommentsSheet post={post} currentUser={currentUser!}>
                       <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
                     </CommentsSheet>
                     <ShareDialog post={post} postUrl={postUrl}>
@@ -603,7 +603,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                         </div>
                     </PopoverContent>
                   </Popover>
-                  <CommentsSheet post={post}>
+                  <CommentsSheet post={post} currentUser={currentUser!}>
                     <div role="button" className="w-full">
                        <ActionButton icon={MessageCircle} />
                     </div>
