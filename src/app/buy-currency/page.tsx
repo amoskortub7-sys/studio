@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -10,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
-import { mockUsers, type SupportTicket } from '@/lib/data';
+import { mockUsers, type SupportTicket, type User } from '@/lib/data';
 import type { Transaction, PurchaseRequest } from '@/lib/data';
 import { format } from 'date-fns';
 import {
@@ -96,14 +95,14 @@ export default function BuyCurrencyPage() {
         <TabsContent value="gold" className="mt-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {goldPackages.map((pkg) => (
-              <PackageCard key={pkg.id} pkg={pkg} currencyType="gold" user={currentUser} paymentDetails={paymentDetails} />
+              <PackageCard key={pkg.id} pkg={pkg} currencyType="gold" paymentDetails={paymentDetails} />
             ))}
           </div>
         </TabsContent>
         <TabsContent value="diamond" className="mt-6">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {diamondPackages.map((pkg) => (
-              <PackageCard key={pkg.id} pkg={pkg} currencyType="diamond" user={currentUser} paymentDetails={paymentDetails} />
+              <PackageCard key={pkg.id} pkg={pkg} currencyType="diamond" paymentDetails={paymentDetails} />
             ))}
           </div>
         </TabsContent>
@@ -117,7 +116,7 @@ export default function BuyCurrencyPage() {
   );
 }
 
-function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
+function WalletStatus({ user }: { user: User }) {
     return (
         <Card className="mb-6">
             <CardHeader className="flex-row items-center justify-between">
@@ -138,7 +137,7 @@ function WalletStatus({ user }: { user: (typeof mockUsers)[0] }) {
 }
 
 
-function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: CurrencyPackage; currencyType: Currency; user: (typeof mockUsers)[0]; paymentDetails: any; }) {
+function PackageCard({ pkg, currencyType, paymentDetails }: { pkg: CurrencyPackage; currencyType: Currency; paymentDetails: any; }) {
   // Only use USD prices
   const usdPrice = pkg.prices.find(p => p.currency === 'USD');
 
@@ -166,7 +165,7 @@ function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: Currenc
         </p>
       </CardContent>
       <CardFooter>
-        <PaymentDialog pkg={pkg} price={usdPrice} user={currentUser} paymentDetails={paymentDetails}>
+        <PaymentDialog pkg={pkg} price={usdPrice} paymentDetails={paymentDetails}>
             <Button className="w-full" variant={pkg.isVIP ? 'default' : 'secondary'}>Purchase</Button>
         </PaymentDialog>
       </CardFooter>
@@ -175,7 +174,7 @@ function PackageCard({ pkg, currencyType, user, paymentDetails }: { pkg: Currenc
 }
 
 
-function PaymentDialog({ pkg, price, user, paymentDetails, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, user: (typeof mockUsers)[0], paymentDetails: any, children: React.ReactNode }) {
+function PaymentDialog({ pkg, price, paymentDetails, children }: { pkg: CurrencyPackage, price: { currency: PaymentMethod; value: number; display: string; }, paymentDetails: any, children: React.ReactNode }) {
     const { toast } = useToast();
     const [step, setStep] = React.useState(1);
     const [screenshot, setScreenshot] = React.useState<File | null>(null);
