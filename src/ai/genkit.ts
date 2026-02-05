@@ -1,9 +1,9 @@
 import {genkit} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
 import { config } from 'dotenv';
 
 config();
 
+// AI functionality is temporarily disabled to resolve installation issues.
 export const ai = genkit({
-  plugins: [googleAI()],
+  plugins: [],
 });

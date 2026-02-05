@@ -126,6 +126,7 @@ const adjustAdCampaign = ai.defineTool(
 
 const campaignManagerPrompt = ai.definePrompt({
   name: 'campaignManagerPrompt',
+  model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
   tools: [getPostPerformance, analyzeAudienceSegments, adjustAdCampaign],
   system: `You are an expert AI Ad Campaign Manager. Your goal is to manage a boosted post to achieve a specific target reach within a set duration and budget.
   

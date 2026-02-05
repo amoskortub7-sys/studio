@@ -30,6 +30,7 @@ export async function moderatePost(input: ModeratePostInput): Promise<ModeratePo
 
 const prompt = ai.definePrompt({
     name: 'moderatePostPrompt',
+    model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
     input: { schema: ModeratePostInputSchema },
     output: { schema: ModeratePostOutputSchema },
     prompt: `You are an AI content moderator for a social media platform. Your task is to review the following post content and determine if it violates the community guidelines.

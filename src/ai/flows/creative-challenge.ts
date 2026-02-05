@@ -28,6 +28,7 @@ export async function generateCreativeChallenge(input: GenerateCreativeChallenge
 
 const prompt = ai.definePrompt({
     name: 'creativeChallengePrompt',
+    model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
     input: { schema: GenerateCreativeChallengeInputSchema },
     output: { schema: GenerateCreativeChallengeOutputSchema },
     prompt: `You are a creative coach for social media content creators. 

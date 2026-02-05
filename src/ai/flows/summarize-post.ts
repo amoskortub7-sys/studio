@@ -27,6 +27,7 @@ export async function summarizePost(input: SummarizePostInput): Promise<Summariz
 
 const prompt = ai.definePrompt({
   name: 'summarizePostPrompt',
+  model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
   input: {schema: SummarizePostInputSchema},
   output: {schema: SummarizePostOutputSchema},
   prompt: `You are a helpful AI assistant. Your task is to summarize the following text in a clear and concise manner, capturing the main points.
