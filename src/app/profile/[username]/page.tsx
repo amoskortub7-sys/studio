@@ -41,6 +41,7 @@ import { subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
 import { getPosts, updatePost } from '@/services/postService';
 import { processTransaction } from '@/ai/flows/process-transaction';
+import { canUserReceiveSubscriptions } from '@/lib/monetization-rules';
 
 
 export default function ProfilePage() {
@@ -281,7 +282,7 @@ export default function ProfilePage() {
     }
   };
   
-  const isEligibleForSubscription = user.followers > 50000;
+  const isEligibleForSubscription = canUserReceiveSubscriptions(user);
 
   return (
     <>

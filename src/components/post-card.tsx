@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -37,6 +38,7 @@ import { updatePost } from '@/services/postService';
 import { summarizePost } from '@/ai/flows/summarize-post';
 import { Alert, AlertDescription } from './ui/alert';
 import { LinkPreviewCard } from './link-preview-card';
+import { canUserReceiveGifts } from '@/lib/monetization-rules';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -534,7 +536,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
     if (!appContext) return null;
     const { currentUser } = appContext;
     
-    const canGift = post.author.followers > 1000 && !isOwnPost;
+    const canGift = canUserReceiveGifts(post.author) && !isOwnPost;
     
     let gridCols = 'grid-cols-4';
     if (canGift && isOwnPost) gridCols = 'grid-cols-5';

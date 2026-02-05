@@ -49,6 +49,8 @@ import { AppContext } from '@/components/app-shell';
 import { createPost } from '@/services/postService';
 import { uploadFile } from '@/services/storageService';
 import { getUsers } from '@/services/userService';
+import { canUserLockContent, CONTENT_LOCK_ELIGIBILITY_FOLLOWERS } from '@/lib/monetization-rules';
+import { formatNumber } from '@/lib/utils';
 
 
 const audienceOptions = [
@@ -99,7 +101,8 @@ export default function CreatePostPage() {
   const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
   const [isPosting, setIsPosting] = React.useState(false);
   
-  const isEligibleForLock = currentUser ? currentUser.followers > 10000 : false;
+  if (!currentUser) return null; // Should be handled by AppShell
+  const isEligibleForLock = canUserLockContent(currentUser);
 
 
   React.useEffect(() => {
@@ -317,18 +320,26 @@ export default function CreatePostPage() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {isEligibleForLock && (
-                <LockPostButton onSetPrice={setUnlockPrice}>
-                    <button className="w-full">
+            <div className="w-full">
+                {isEligibleForLock ? (
+                    <LockPostButton onSetPrice={setUnlockPrice} isLocked={!!unlockPrice}>
                         <SettingsRow 
                             icon={unlockPrice ? Unlock : Lock} 
                             title="Lock Post"
                             subtitle={unlockPrice ? `Unlock for ${unlockPrice} 🪙` : 'Set an unlock price'}
                             hasChevron 
                         />
-                    </button>
-                </LockPostButton>
-            )}
+                    </LockPostButton>
+                ) : (
+                    <div className="flex w-full items-center gap-3 py-3 text-left opacity-50 cursor-not-allowed">
+                        <Lock className="h-5 w-5 text-muted-foreground" />
+                        <div className="flex-1">
+                            <p className="font-medium">Lock Post</p>
+                            <p className="text-xs text-muted-foreground">Requires {formatNumber(CONTENT_LOCK_ELIGIBILITY_FOLLOWERS)}+ followers to use</p>
+                        </div>
+                    </div>
+                )}
+            </div>
 
             {isMobile ? (
                 <Sheet>
@@ -489,7 +500,7 @@ function MentionPeopleDialog({ children, onMention }: { children: React.ReactNod
   );
 }
 
-function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number | null) => void; children: React.ReactNode }) {
+function LockPostButton({ onSetPrice, children, isLocked }: { onSetPrice: (price: number | null) => void; children: React.ReactNode; isLocked: boolean }) {
     const [price, setPrice] = React.useState('');
     
     const handleSave = () => {
@@ -519,11 +530,13 @@ function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number |
                     <span className="text-xl">🪙</span>
                 </div>
                 <DialogFooter className="gap-2 sm:gap-0">
-                     <DialogClose asChild>
-                        <Button variant="outline" onClick={() => onSetPrice(null)}>
-                            <Unlock className="mr-2 h-4 w-4"/> Remove Lock
-                        </Button>
-                    </DialogClose>
+                     {isLocked && (
+                        <DialogClose asChild>
+                            <Button variant="outline" onClick={() => onSetPrice(null)}>
+                                <Unlock className="mr-2 h-4 w-4"/> Remove Lock
+                            </Button>
+                        </DialogClose>
+                     )}
                     <DialogClose asChild>
                         <Button onClick={handleSave} disabled={!price}>Set Price</Button>
                     </DialogClose>
