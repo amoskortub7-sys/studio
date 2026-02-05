@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { PlusCircle } from 'lucide-react';
-import { mockStories, mockUsers } from '@/lib/data';
+import { mockStories } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,19 +14,7 @@ import * as React from 'react';
 import { AppContext } from './app-shell';
 
 export function Stories() {
-  const [stories, setStories] = React.useState(mockStories);
   const appContext = React.useContext(AppContext);
-  
-  // This is a bit of a hack to force a re-render when the mock data changes
-  // In a real app, this would be handled by a state management library
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      if (stories.length !== mockStories.length) {
-        setStories([...mockStories]);
-      }
-    }, 500);
-    return () => clearInterval(interval);
-  }, [stories]);
 
   if (!appContext) {
     return null;
@@ -37,6 +25,10 @@ export function Stories() {
   if (isFreeMode || !currentUser) {
     return null;
   }
+
+  // In a real app, you would fetch stories from a service.
+  // For now, we use the (currently empty) mock data.
+  const stories = mockStories;
 
   return (
     <section>

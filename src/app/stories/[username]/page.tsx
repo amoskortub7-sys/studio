@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { X, ChevronLeft, ChevronRight, Send, Eye, Gift } from 'lucide-react';
-import { mockStories, mockUsers } from '@/lib/data';
+import { mockStories } from '@/lib/data';
 import type { Story, StoryPage, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Progress } from '@/components/ui/progress';
@@ -18,17 +18,22 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { GiftingDialog } from '@/components/gifting-dialog';
+import { AppContext } from '@/components/app-shell';
+import { mockUsers } from '@/lib/data';
+
 
 export default function StoryViewerPage() {
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
   const username = params.username as string;
-  const currentUser = mockUsers[0];
+  
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
   const storyIndex = mockStories.findIndex((s) => s.user.username === username);
 
-  const [currentStory, setCurrentStory] = React.useState<Story | undefined>(mockStories[storyIndex]);
+  const [currentStory, setCurrentStory] = React.useState<Story | undefined>(storyIndex > -1 ? mockStories[storyIndex] : undefined);
   const [currentPageIndex, setCurrentPageIndex] = React.useState(0);
   const [progress, setProgress] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);
@@ -41,7 +46,7 @@ export default function StoryViewerPage() {
 
 
   const currentPage = currentStory?.pages[currentPageIndex];
-  const isOwner = currentStory?.user.id === currentUser.id;
+  const isOwner = currentStory?.user.id === currentUser?.id;
   
   // Fake view count for simulation
   const viewCount = React.useMemo(() => Math.floor(Math.random() * (currentStory?.user.followers || 0)), [currentStory]);
@@ -107,7 +112,7 @@ export default function StoryViewerPage() {
   const handlePrevPage = () => {
     if (currentPageIndex > 0) {
       setDirection(-1);
-      setCurrentPageIndex(currentPageIndex - 1);
+      setCurrentPageIndex(currentPageIndex + 1);
     } else {
       handlePrevStory();
     }
@@ -166,8 +171,12 @@ export default function StoryViewerPage() {
   if (!currentStory || !currentPage) {
     React.useEffect(() => {
         router.push('/');
-    }, [])
+    }, [router])
     return null;
+  }
+  
+  if (!currentUser) {
+      return <div className="h-screen w-screen bg-black" />;
   }
   
   const variants = {

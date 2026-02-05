@@ -46,6 +46,7 @@ export type User = {
   gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
   region?: string;
   interests?: string[];
+  monthlyListeners?: number;
 };
 
 // This will be empty now, as we fetch from Firestore
@@ -87,13 +88,6 @@ export type Earning = {
   currency: 'gold' | 'diamond';
   post?: Post;
   timestamp: Date;
-};
-
-export type Artist = {
-  id: string;
-  name: string;
-  avatar: ImagePlaceholder;
-  monthlyListeners: number;
 };
 
 export type Song = {
@@ -420,30 +414,6 @@ export const mockTransactions: Transaction[] = [];
 
 export const mockArtists: User[] = []; // Will be populated from users collection
 
-const mockAudioSrc = 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3';
-
-const createAlbum = (id: string, title: string, artist: User, cover: ImagePlaceholder): Album => {
-    const songCount = 8 + (parseInt(id.replace('album-', '')) % 8); // Deterministic song count 8-15
-    let totalAlbumStreams = 0;
-    const album: Omit<Album, 'songs' | 'streams'> = { id, title, artist, cover };
-    const songs: Song[] = Array.from({ length: songCount }, (_, i) => {
-      const songStreams = (10 - i) * 100000 + (parseInt(id.replace('album-', '')) * 1000); // Deterministic streams
-      totalAlbumStreams += songStreams;
-      return {
-        id: `${id}-song-${i + 1}`,
-        title: `Track ${i + 1}`,
-        artist,
-        album: album as Omit<Album, 'songs'>,
-        duration: `${Math.floor(songStreams / 600000)}:${((songStreams / 10000) % 60).toFixed(0).padStart(2, '0')}`,
-        src: mockAudioSrc,
-        isUsableAsSound: (i % 3) !== 0, // Deterministic usability
-        streams: songStreams,
-        downloads: Math.floor(songStreams / 100),
-      };
-    });
-    return { ...album, songs, streams: totalAlbumStreams };
-};
-
 export const mockAlbums: Album[] = [];
 
 export let allMockSongs: Song[] = [];
@@ -456,9 +426,9 @@ export const mockRecentlyPlayed: (Album | Playlist)[] = [];
 
 export const mockMadeForYou: Playlist[] = [];
 
-export const mockStories: Story[] = [];
-
 export let mockPosts: Post[] = [];
+
+export let mockStories: Story[] = [];
 
 export let mockConversations: Conversation[] = [];
 
