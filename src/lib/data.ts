@@ -15,6 +15,7 @@ export type User = {
   bio: string;
   role: 'user' | 'artist';
   adminRole?: 'financial' | 'moderator';
+  isSuperAdmin?: boolean;
   isVerified?: boolean;
   lastVerified?: Date;
   isOnline?: boolean;
@@ -417,15 +418,3 @@ export let allMockThemes: ConversationTheme[] = [
   { name: 'royal', displayName: 'Royal 👑', color: { primary: '#673ab7', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/royal-theme/400/400' },
   { name: 'basketball', displayName: 'Basketball 🏀', color: { primary: '#ff5722', primaryForeground: '#ffffff' }, previewImage: 'https://picsum.photos/seed/basketball-theme/400/400' },
 ];
-
-export const isSuperAdmin = (user: User): boolean => {
-    // The first user created is the super admin.
-    // This is determined by the earliest `createdAt` timestamp.
-    // In a real app, you might have a dedicated field or a more robust check.
-    // For this simulation, we check if the user ID is 'user-1' as seeded.
-    return user.id === 'user-1';
-};
-
-export const isUserVerified = (user: User): boolean => {
-  return isSuperAdmin(user) || !!user.adminRole || !!user.isVerified;
-};

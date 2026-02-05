@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -145,13 +146,10 @@ export default function AdminDashboardPage() {
         to: new Date(),
     });
     
-    const superAdmin = React.useMemo(() => {
-        if (allUsers.length === 0) return null;
-        return allUsers.find(u => u.id === 'user-1');
-    }, [allUsers]);
-    
     const loggedInAdmin = allUsers.find(u => u.id === appContext?.currentUser?.id);
-    const isAdminSuper = loggedInAdmin?.id === superAdmin?.id;
+    const superAdmin = allUsers.find(u => u.isSuperAdmin); // Find the super admin
+    
+    const isAdminSuper = !!loggedInAdmin?.isSuperAdmin;
     const adminRole = isAdminSuper ? undefined : loggedInAdmin?.adminRole;
 
     const days = dateRange?.from && dateRange?.to 
@@ -229,7 +227,7 @@ export default function AdminDashboardPage() {
     
     const defaultTab = visibleTabs[0].value;
     
-    if (isLoading || !superAdmin) {
+    if (isLoading || !loggedInAdmin) {
         return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
@@ -311,7 +309,7 @@ export default function AdminDashboardPage() {
                             role="financial"
                             users={allUsers}
                             setUsers={setAllUsers}
-                            superAdminId={superAdmin.id}
+                            superAdminId={superAdmin?.id || ''}
                         />
                         <AdminRoleManager 
                             title="Moderation Admins"
@@ -319,7 +317,7 @@ export default function AdminDashboardPage() {
                             role="moderator"
                             users={allUsers}
                             setUsers={setAllUsers}
-                            superAdminId={superAdmin.id}
+                            superAdminId={superAdmin?.id || ''}
                         />
                     </div>
                     <AnnouncementCard />

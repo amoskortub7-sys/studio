@@ -1,11 +1,13 @@
+
 'use client';
 
 import { Check } from 'lucide-react';
 import type { User } from '@/lib/data';
-import { isUserVerified } from '@/lib/data';
 
 export function VerifiedBadge({ user }: { user: User }) {
-  if (!isUserVerified(user)) {
+  const isVerified = user.isSuperAdmin || !!user.adminRole || !!user.isVerified;
+
+  if (!isVerified) {
     return null;
   }
   

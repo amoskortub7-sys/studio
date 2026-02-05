@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Post, LinkPreview as LinkPreviewType, isSuperAdmin, User } from '@/lib/data';
+import { Post, LinkPreview as LinkPreviewType, User } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -140,7 +140,7 @@ export default function CreatePostPage() {
         
         const newPostId = await createPost(newPost);
         
-        const authorIsSuperAdmin = isSuperAdmin(currentUser);
+        const authorIsSuperAdmin = !!currentUser.isSuperAdmin;
         const authorIsAdmin = !!currentUser.adminRole;
 
         if (authorIsSuperAdmin || authorIsAdmin) {

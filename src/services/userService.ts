@@ -64,6 +64,13 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             return existingUser;
         }
 
+        // Check if a super admin already exists
+        const superAdminQuery = await databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [
+            Query.equal('isSuperAdmin', true),
+            Query.limit(1)
+        ]);
+        const isFirstUser = superAdminQuery.total === 0;
+
         const username = additionalData.username || user.name.toLowerCase().replace(/ /g, '') || `user${Date.now()}`;
         
         const userData = {
@@ -85,6 +92,8 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             likedSongIds: [],
             blockedUserIds: [],
             ...additionalData,
+            isSuperAdmin: isFirstUser, // Set the flag for the first user
+            isVerified: isFirstUser, // Also verify the super admin
         };
         
         // In Appwrite, we use the user's auth ID as the document ID

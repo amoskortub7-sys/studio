@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -34,7 +35,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
-import { isUserVerified } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
 import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { subscribeToCreator } from '@/services/monetizationService';
@@ -370,7 +370,7 @@ export default function ProfilePage() {
                           Dashboard
                         </Button>
                       </Link>
-                      {!isUserVerified(user) && (
+                      {!(user.isSuperAdmin || !!user.adminRole || !!user.isVerified) && (
                         <GetVerifiedDialog>
                            <Button size="lg" variant="secondary" className="flex-1 bg-purple-100 text-purple-700 hover:bg-purple-200">
                               <Check className="mr-2 h-4 w-4" /> Get Verified
