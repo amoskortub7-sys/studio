@@ -351,6 +351,7 @@ export type ConversionRates = {
 
 type BaseNotification = {
   id: string;
+  userId: string;
   timestamp: Date;
   read: boolean;
 };

@@ -1,31 +1,57 @@
 
-
 'use client';
 
 import * as React from 'react';
-import { mockPosts, mockFriends } from '@/lib/data';
 import type { Post } from '@/lib/data';
 import { VideoPost } from '@/components/video-post';
 import { AdVideoPost } from '@/components/ad-video-post';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { getPosts } from '@/services/postService';
+import { getFollowing } from '@/services/userService';
+import { AppContext } from '@/components/app-shell';
 
 export default function ReelsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<'forYou' | 'following'>('forYou');
-
-  const videoPosts = React.useMemo(() => mockPosts.filter(p => p.video), []);
   
-  const followedUserIds = React.useMemo(() => new Set(mockFriends.map(f => f.id)), []);
+  const [allVideoPosts, setAllVideoPosts] = React.useState<Post[]>([]);
+  const [followedUserIds, setFollowedUserIds] = React.useState<Set<string>>(new Set());
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
+
+  React.useEffect(() => {
+    const fetchData = async () => {
+      if (!currentUser) return;
+      setIsLoading(true);
+      try {
+        const [posts, following] = await Promise.all([
+          getPosts(),
+          getFollowing(currentUser.id),
+        ]);
+        setAllVideoPosts(posts.filter(p => p.video));
+        setFollowedUserIds(new Set(following.map(f => f.id)));
+      } catch (error) {
+        console.error("Failed to fetch reels data", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [currentUser]);
+
 
   const rawPosts = React.useMemo(() => {
     if (activeTab === 'following') {
-      return videoPosts.filter(post => followedUserIds.has(post.author.id));
+      return allVideoPosts.filter(post => followedUserIds.has(post.author.id));
     }
-    return videoPosts;
-  }, [activeTab, videoPosts, followedUserIds]);
+    // For 'For You', we can just show all videos for now. A real algorithm would be more complex.
+    return allVideoPosts;
+  }, [activeTab, allVideoPosts, followedUserIds]);
 
   const feedItems = React.useMemo(() => {
     const items: (Post | { isAd: true; id: string })[] = [];
@@ -40,6 +66,14 @@ export default function ReelsPage() {
     
     return items;
   }, [rawPosts]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-black text-white">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-screen w-screen overflow-hidden snap-y snap-mandatory bg-black">
@@ -85,4 +119,3 @@ export default function ReelsPage() {
     </div>
   );
 }
-

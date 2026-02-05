@@ -4,28 +4,42 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { mockNotifications, mockUsers, AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, WelcomeNotification } from '@/lib/data';
+import { AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, WelcomeNotification, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles } from 'lucide-react';
+import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles, Loader2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { VerifiedBadge } from '@/components/verified-badge';
+import { AppContext } from '@/components/app-shell';
+import { getNotifications } from '@/services/notificationService';
+import NotificationsLoading from './loading';
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = React.useState<AppNotification[]>(mockNotifications);
+  const [notifications, setNotifications] = React.useState<AppNotification[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const appContext = React.useContext(AppContext);
 
   React.useEffect(() => {
-    // Mark all as read when the page is viewed
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    
-    // In a real app, you would also update this on the backend
-    mockNotifications.forEach(n => n.read = true);
-  }, []);
+    const fetchNotifications = async () => {
+      if (!appContext?.currentUser) return;
+      setIsLoading(true);
+      try {
+        const userNotifications = await getNotifications(appContext.currentUser.id);
+        setNotifications(userNotifications);
+        // In a real app, you might also have a function to mark notifications as read on the backend here.
+      } catch (error) {
+        console.error("Failed to fetch notifications:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchNotifications();
+  }, [appContext?.currentUser]);
 
   const today: AppNotification[] = [];
   const thisWeek: AppNotification[] = [];
@@ -46,7 +60,10 @@ export default function NotificationsPage() {
       thisMonth.push(notif);
     }
   });
-  
+
+  if (isLoading) {
+    return <NotificationsLoading />;
+  }
 
   return (
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
