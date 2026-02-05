@@ -33,7 +33,9 @@ export type User = {
   gold: number;
   diamonds: number;
   subscriptions?: string[]; // Array of creator IDs
-  savedPostIds?: string[]; // Array of saved post IDs
+  savedPostIds?: string[];
+  savedAlbumIds?: string[];
+  savedPlaylistIds?: string[];
   creatorBalance?: { gold: number; diamonds: number; };
   createdAt: Date;
   // For tipping eligibility

@@ -79,6 +79,9 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             role: 'user',
             gold: 100,
             diamonds: 5,
+            savedPostIds: [],
+            savedAlbumIds: [],
+            savedPlaylistIds: [],
             ...additionalData,
         };
         

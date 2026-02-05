@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Play, Download, Check } from 'lucide-react';
+import { Play, Download, Check, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -12,36 +12,60 @@ import {
   allMockSongs,
   mockPlaylists,
   mockAlbums,
-  mockArtists,
-  mockUsers,
-  mockFriends,
-  mockSavedPlaylists,
-  mockSavedAlbums,
   Song,
+  User,
 } from '@/lib/data';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { PlaylistCard } from '@/components/music/playlist-card';
 import { AlbumCard } from '@/components/music/album-card';
 import { SongListItem } from '@/components/music/song-list-item';
 import { UserAvatar } from '@/components/user-avatar';
+import { AppContext } from '@/components/app-shell';
+import { getFollowing } from '@/services/userService';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LibraryPage() {
   const { playSong, likedSongs, downloadedSongs } = useMusicPlayer();
-  const currentUser = mockUsers[0];
+  const appContext = React.useContext(AppContext);
+  const currentUser = appContext?.currentUser;
+  const { toast } = useToast();
+
+  const [followedArtists, setFollowedArtists] = React.useState<User[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const fetchData = async () => {
+      if (!currentUser) return;
+      setIsLoading(true);
+      try {
+        const following = await getFollowing(currentUser.id);
+        setFollowedArtists(following.filter(u => u.role === 'artist'));
+      } catch (error) {
+        toast({
+          variant: 'destructive',
+          title: 'Could not load your followed artists.',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [currentUser, toast]);
+
+
+  if (!currentUser) {
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  }
 
   const userPlaylists = mockPlaylists.filter(
-    (p) => p.createdBy === currentUser.id || mockSavedPlaylists.includes(p.id)
+    (p) => p.createdBy === currentUser.id || (currentUser.savedPlaylistIds || []).includes(p.id)
   );
 
   const likedSongsList = React.useMemo(() => {
     return allMockSongs.filter((song) => likedSongs.has(song.id));
   }, [likedSongs]);
   
-  const savedAlbumsList = mockAlbums.filter(album => mockSavedAlbums.includes(album.id));
-
-  const followedArtists = mockFriends
-    .map(friend => mockUsers.find(u => u.id === friend.id))
-    .filter(user => user?.role === 'artist');
+  const savedAlbumsList = mockAlbums.filter(album => (currentUser.savedAlbumIds || []).includes(album.id));
 
   const downloadedSongsList = React.useMemo(() => {
     return allMockSongs.filter(song => downloadedSongs.has(song.id));
@@ -93,15 +117,20 @@ export default function LibraryPage() {
 
         <TabsContent value="artists" className="mt-6">
           <div className="flex flex-col gap-1 pr-4">
-            {followedArtists.map((artist) => artist && (
-              <Link href={`/profile/${artist.username}`} key={artist.id}>
-                <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent">
-                  <UserAvatar user={artist} className="w-12 h-12 shrink-0"/>
-                  <p className="font-semibold truncate">{artist.name}</p>
-                </div>
-              </Link>
-            ))}
-             {followedArtists.length === 0 && <EmptyState message="You haven't followed any artists yet." />}
+            {isLoading ? (
+                <Loader2 className="mx-auto animate-spin" />
+            ) : followedArtists.length > 0 ? (
+                followedArtists.map((artist) => artist && (
+                  <Link href={`/profile/${artist.username}`} key={artist.id}>
+                    <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent">
+                      <UserAvatar user={artist} className="w-12 h-12 shrink-0"/>
+                      <p className="font-semibold truncate">{artist.name}</p>
+                    </div>
+                  </Link>
+                ))
+            ) : (
+                <EmptyState message="You haven't followed any artists yet." />
+            )}
           </div>
         </TabsContent>
 
