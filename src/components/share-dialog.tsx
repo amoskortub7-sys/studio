@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { Send, Link as LinkIcon, Edit } from 'lucide-react';
+import { Send, Link as LinkIcon, Edit, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,45 +14,54 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Post, mockPosts, mockUsers } from '@/lib/data';
+import { Post } from '@/lib/data';
+import { AppContext } from './app-shell';
+import { createPost } from '@/services/postService';
 
 export function ShareDialog({ children, post, postUrl }: { children: React.ReactNode, post?: Post, postUrl: string }) {
   const { toast } = useToast();
+  const appContext = React.useContext(AppContext);
+  const [isSharing, setIsSharing] = React.useState(false);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(postUrl);
     toast({ title: 'Link copied!' });
   };
   
-  const handleShareAsPost = () => {
-    if (!post) {
-        toast({ variant: 'destructive', title: 'Could not share post', description: 'Post data is missing.' });
+  const handleShareAsPost = async () => {
+    if (!post || !appContext?.currentUser) {
+        toast({ variant: 'destructive', title: 'Could not share post', description: 'User or post data is missing.' });
         return;
     }
     
-    // Create a new post that "quotes" the original one
-    const newPost: Post = {
-      id: `post-share-${Date.now()}`,
-      author: mockUsers[0],
-      content: `Check out this post from @${post.author.username}!\n\n> ${post.content.substring(0, 100)}...`,
-      // In a real app, you'd have a link or embed of the original post
-      linkPreview: {
-        url: postUrl,
-        title: `Post by ${post.author.name}`,
-        description: post.content,
-        image: post.images?.[0] ?? post.author.avatar,
-      },
-      likedBy: [],
-      comments: [],
-      shares: 0,
-      createdAt: 'Just now',
-    };
-    
-    mockPosts.unshift(newPost);
-    toast({
-        variant: 'success',
-        title: 'Shared to your profile!',
-    });
+    setIsSharing(true);
+
+    try {
+        const newPostData = {
+          author: appContext.currentUser,
+          content: `Check out this post from @${post.author.username}!\n\n> ${post.content.substring(0, 100)}...`,
+          linkPreview: {
+            url: postUrl,
+            title: `Post by ${post.author.name}`,
+            description: post.content,
+            image: post.images?.[0] ?? post.author.avatar,
+          },
+        };
+
+        await createPost(newPostData);
+
+        toast({
+            title: 'Shared to your profile!',
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to share post',
+            description: 'Please try again later.',
+        });
+    } finally {
+        setIsSharing(false);
+    }
   }
   
   return (
@@ -71,9 +80,9 @@ export function ShareDialog({ children, post, postUrl }: { children: React.React
             </Button>
           </div>
             <DialogClose asChild>
-               <Button variant="outline" onClick={handleShareAsPost}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  Share as Post
+               <Button variant="outline" onClick={handleShareAsPost} disabled={isSharing}>
+                  {isSharing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Edit className="mr-2 h-4 w-4" />}
+                  {isSharing ? 'Sharing...' : 'Share as Post'}
                 </Button>
             </DialogClose>
            <Button>

@@ -1,11 +1,10 @@
 
-
 "use client";
 
 import Link from 'next/link';
 import Image from 'next/image';
 import { PlusCircle } from 'lucide-react';
-import { mockStories } from '@/lib/data';
+import type { Story } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,8 +26,8 @@ export function Stories() {
   }
 
   // In a real app, you would fetch stories from a service.
-  // For now, we use the (currently empty) mock data.
-  const stories = mockStories;
+  // For now, we use an empty array as the mock data has been removed.
+  const stories: Story[] = [];
 
   return (
     <section>
