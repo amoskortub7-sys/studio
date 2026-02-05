@@ -2,7 +2,7 @@
 
 import { RtcTokenBuilder, RtcRole } from 'agora-token';
 
-const AGORA_APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID;
+const AGORA_APP_ID = process.env.AGORA_APP_ID;
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE;
 
 export async function generateAgoraToken(channelName: string, uid: number) {
@@ -24,5 +24,5 @@ export async function generateAgoraToken(channelName: string, uid: number) {
     privilegeExpiredTs
   );
 
-  return token;
+  return { token, appId: AGORA_APP_ID };
 }

@@ -13,10 +13,6 @@ import { formatTime } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { generateAgoraToken } from '@/app/actions/agora';
 
-// --- IMPORTANT ---
-// Replace with your Agora App ID.
-const AGORA_APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID || '';
-
 const client: IAgoraRTCClient = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
 
 export default function CallPage() {
@@ -51,16 +47,6 @@ export default function CallPage() {
 
   // --- Agora Call Logic ---
   React.useEffect(() => {
-    if (!AGORA_APP_ID) {
-        toast({
-            variant: 'destructive',
-            title: 'Agora App ID Missing',
-            description: 'Please add your Agora App ID to the call page to enable calls.',
-        });
-        setStatus('denied');
-        return;
-    }
-
     const channelName = conversationId || 'default-channel';
     const uid = Math.floor(Math.random() * 10000);
 
@@ -83,9 +69,13 @@ export default function CallPage() {
 
     const joinChannel = async () => {
       try {
-        const token = await generateAgoraToken(channelName, uid);
+        const { token, appId } = await generateAgoraToken(channelName, uid);
 
-        await client.join(AGORA_APP_ID, channelName, token, uid);
+        if (!appId) {
+            throw new Error('Agora App ID not returned from server.');
+        }
+
+        await client.join(appId, channelName, token, uid);
         
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         let videoTrack: ICameraVideoTrack | null = null;
