@@ -35,7 +35,7 @@ export async function rankFeedContent(input: RankFeedContentInput): Promise<Rank
 
 const prompt = ai.definePrompt({
   name: 'rankFeedContentPrompt',
-  model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
+  model: 'openai/mixtral',
   input: {
     schema: z.object({
         userInterests: z.string(),

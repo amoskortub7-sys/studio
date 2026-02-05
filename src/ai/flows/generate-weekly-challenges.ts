@@ -29,7 +29,7 @@ export async function generateWeeklyChallenges(input: GenerateWeeklyChallengesIn
 
 const prompt = ai.definePrompt({
     name: 'generateWeeklyChallengesPrompt',
-    model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
+    model: 'openai/mixtral',
     input: { schema: GenerateWeeklyChallengesInputSchema },
     output: { schema: GenerateWeeklyChallengesOutputSchema },
     prompt: `You are a growth coach for social media content creators. 

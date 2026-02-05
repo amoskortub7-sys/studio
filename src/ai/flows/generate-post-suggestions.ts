@@ -33,7 +33,7 @@ export async function generatePostSuggestions(input: GeneratePostSuggestionsInpu
 
 const prompt = ai.definePrompt({
   name: 'generatePostSuggestionsPrompt',
-  model: 'together/mistralai/Mixtral-8x7B-Instruct-v0.1',
+  model: 'openai/mixtral',
   input: {schema: GeneratePostSuggestionsInputSchema},
   output: {schema: GeneratePostSuggestionsOutputSchema},
   prompt: `You are a social media expert. Your task is to suggest post topics or content based on trending news and user interests.

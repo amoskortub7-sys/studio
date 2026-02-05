@@ -34,7 +34,7 @@ const generateChatBackgroundFlow = ai.defineFlow(
   },
   async (input) => {
     const { media } = await ai.generate({
-        model: 'together/stabilityai/stable-diffusion-xl-base-1.0',
+        model: 'openai/stable-diffusion',
         prompt: `Generate a subtle, high-quality, and artistic chat background wallpaper with a "${input.themeName}" theme. The design should be visually pleasing but not distracting, suitable for a messaging app. Avoid text and complex objects. Focus on mood, color, and texture.`,
     });
 
