@@ -1,4 +1,3 @@
-
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -614,8 +613,6 @@ export const mockDiamondGifts: Gift[] = [
 ];
 
 export let mockNotifications: AppNotification[] = [];
-
-export let mockSupportTickets: SupportTicket[] = [];
 
 export const guideArticles: GuideArticleContent[] = [
     {id: 'g1', icon: ReceiptText, title: 'How to Write Engaging Captions', content: '...'},

@@ -1,8 +1,6 @@
-
 'use server';
 
-import { databases, ID } from '@/lib/appwrite';
-import { Query } from 'appwrite';
+import { databases, ID, Query } from '@/lib/appwrite';
 import type { SupportTicket, User } from '@/lib/data';
 import { getUser } from './userService';
 
@@ -23,7 +21,7 @@ const fromAppwrite = async (doc: any): Promise<SupportTicket> => {
 
 
 export async function getSupportTickets(status: 'open' | 'in_progress' | 'resolved' | 'all' = 'all'): Promise<SupportTicket[]> {
-  const queries = status !== 'all' ? [Query.equal('status', status)] : [];
+  const queries = status !== 'all' ? [Query.equal('status', status)] : [Query.orderDesc('$createdAt')];
   const response = await databases.listDocuments(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, queries);
   return Promise.all(response.documents.map(doc => fromAppwrite(doc)));
 }

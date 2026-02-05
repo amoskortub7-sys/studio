@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -641,8 +639,8 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
 
     const getStatusBadge = (status: TransactionType['status']) => {
         switch (status) {
-            case 'Completed': return <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>;
-            case 'Pending': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+            case 'Completed': return <Badge variant="success">Completed</Badge>;
+            case 'Pending': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">Pending</Badge>;
             case 'Rejected': return <Badge variant="destructive">Rejected</Badge>;
             default: return <Badge variant="secondary">{status}</Badge>;
         }
@@ -665,9 +663,9 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
                                         {tx.currency === 'gold' ? '🪙' : '💎'}
                                     </div>
                                     <div>
-                                        <p className="font-bold">{tx.package} Package ({tx.amount} {tx.currency})</p>
+                                        <p className="font-bold">{tx.package} Package ({tx.amount})</p>
                                         <p className="text-xs text-muted-foreground">
-                                            {format(tx.date, 'MMM d, yyyy')} • {tx.price}
+                                            {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
                                         </p>
                                     </div>
                                 </div>
@@ -946,6 +944,7 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
     const [subject, setSubject] = React.useState('');
     const [message, setMessage] = React.useState('');
     const { toast } = useToast();
+    const [isOpen, setIsOpen] = React.useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -965,13 +964,14 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
             });
             setSubject('');
             setMessage('');
+            setIsOpen(false);
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not submit your ticket. Please try again.' });
         }
     }
 
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
@@ -1001,11 +1001,9 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
                         />
                     </div>
                     <DialogFooter>
-                        <DialogClose asChild>
-                            <Button type="submit">
-                                <Send className="mr-2 h-4 w-4" /> Submit
-                            </Button>
-                        </DialogClose>
+                        <Button type="submit">
+                            <Send className="mr-2 h-4 w-4" /> Submit
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -1055,4 +1053,3 @@ function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
         </Dialog>
     );
 }
-
