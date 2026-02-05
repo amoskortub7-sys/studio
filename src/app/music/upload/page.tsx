@@ -15,7 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { AppContext } from '@/components/app-shell';
-import { uploadFile } from '@/services/cloudinaryService';
+import { uploadFile } from '@/services/storageService';
 import { createAlbum, createSong } from '@/services/musicService';
 
 const MAX_FILES = 12;
@@ -105,7 +105,7 @@ export default function UploadPage() {
     try {
         let coverArtUrl = 'https://picsum.photos/seed/default/400/400';
         if (coverArt) {
-            coverArtUrl = await uploadFile(coverArt, 'images');
+            coverArtUrl = await uploadFile(coverArt);
         }
 
         const albumData = {
@@ -117,7 +117,7 @@ export default function UploadPage() {
         const newAlbumId = await createAlbum(albumData);
 
         for (const track of tracks) {
-            const audioUrl = await uploadFile(track.file, 'audio');
+            const audioUrl = await uploadFile(track.file);
             
             // This is a mock duration. In a real app, you'd use a library 
             // to read audio metadata on the client or server.

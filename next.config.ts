@@ -33,9 +33,9 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'res.cloudinary.com',
+        hostname: 'cloud.appwrite.io',
         port: '',
-        pathname: '/**',
+        pathname: '/v1/storage/buckets/**',
       },
     ],
   },

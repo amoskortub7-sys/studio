@@ -3,7 +3,8 @@
 'use server';
 
 import { databases, ID, Query } from '@/lib/appwrite';
-import type { Album, Song, User, Playlist } from '@/lib/data';
+import type { Album, Song, User, Playlist, MusicFeedItem } from '@/lib/data';
+import { getFollowing } from './userService';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
 const USERS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID!;
@@ -120,4 +121,33 @@ export async function createSong(songData: Omit<Song, 'id' | 'streams' | 'downlo
     };
     const doc = await databases.createDocument(DATABASE_ID, SONGS_COLLECTION_ID, ID.unique(), docData);
     return doc.$id;
+}
+
+export async function getMusicFeedForUser(userId: string): Promise<MusicFeedItem[]> {
+    if (!userId) return [];
+    
+    const following = await getFollowing(userId);
+    const followingArtistIds = following.filter(u => u.role === 'artist').map(u => u.id);
+
+    if (followingArtistIds.length === 0) {
+        return [];
+    }
+    
+    const albumDocs = await databases.listDocuments(DATABASE_ID, ALBUMS_COLLECTION_ID, [
+        Query.equal('artist.id', followingArtistIds),
+        Query.orderDesc('$createdAt'),
+        Query.limit(25)
+    ]);
+    
+    const albumFeedItems: MusicFeedItem[] = albumDocs.documents.map(doc => ({
+        id: `album-${doc.$id}`,
+        type: 'new-album',
+        user: doc.artist,
+        album: fromAppwriteAlbum(doc),
+        timestamp: new Date(doc.$createdAt).toISOString(),
+    }));
+    
+    // In a future version, we could also fetch and merge playlists.
+    
+    return albumFeedItems.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 }

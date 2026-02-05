@@ -1,10 +1,11 @@
 
+
 'use server';
 
 import { databases, ID } from '@/lib/appwrite';
 import { Query } from 'appwrite';
 import type { User } from '@/lib/data';
-import { uploadFile } from './cloudinaryService';
+import { uploadFile } from './storageService';
 import { getImage } from '@/lib/data';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
@@ -133,12 +134,12 @@ export async function updateUser(
     const dataToUpdate: Record<string, any> = { ...data };
 
     if (avatarFile) {
-        const avatarUrl = await uploadFile(avatarFile, 'avatars');
+        const avatarUrl = await uploadFile(avatarFile);
         dataToUpdate.avatar = { ...(data.avatar || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: avatarUrl };
     }
 
     if (coverFile) {
-        const coverUrl = await uploadFile(coverFile, 'covers');
+        const coverUrl = await uploadFile(coverFile);
         dataToUpdate.coverPhoto = { ...(data.coverPhoto || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: coverUrl };
     }
     

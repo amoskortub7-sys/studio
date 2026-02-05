@@ -183,6 +183,8 @@ export type Post = {
   isBoosted?: boolean;
   isSponsored?: boolean;
   unlockPrice?: number; // In Gold
+  // Add a flexible likedBy field for optimistic updates
+  likedBy?: { userId: string, type: PostReaction['type'] }[];
 };
 
 export type MessageReaction = {
@@ -415,6 +417,8 @@ export let allMockThemes: ConversationTheme[] = [
 ];
 
 export const mockTransactions: Transaction[] = [];
+
+export const mockStories: Story[] = [];
 
 export const mockBadges: Badge[] = [
     { id: 'b1', title: 'Creator I', description: 'Reach 1,000 followers', icon: Users2, progress: 100 },

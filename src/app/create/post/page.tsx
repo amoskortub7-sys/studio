@@ -47,7 +47,7 @@ import { manageBoost } from '@/ai/flows/manage-boost-flow';
 import { Badge } from '@/components/ui/badge';
 import { AppContext } from '@/components/app-shell';
 import { createPost } from '@/services/postService';
-import { uploadFile } from '@/services/cloudinaryService';
+import { uploadFile } from '@/services/storageService';
 
 
 const audienceOptions = [
@@ -118,13 +118,13 @@ export default function CreatePostPage() {
         if (mediaType === 'image') {
             const uploadPromises = mediaUrls.map((dataUrl, index) => {
                 const file = dataURLtoFile(dataUrl, `post-image-${Date.now()}-${index}.jpg`);
-                return uploadFile(file, 'images');
+                return uploadFile(file);
             });
             uploadedMediaUrls = await Promise.all(uploadPromises);
         } else if (mediaType === 'video') {
             // Assuming video is also passed as a data URI for consistency
             const file = dataURLtoFile(mediaUrl, `post-video-${Date.now()}.webm`);
-            const uploadedUrl = await uploadFile(file, 'videos');
+            const uploadedUrl = await uploadFile(file);
             uploadedMediaUrls = [uploadedUrl];
         }
 
