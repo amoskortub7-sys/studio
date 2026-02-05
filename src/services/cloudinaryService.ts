@@ -1,4 +1,4 @@
-export async function uploadToCloudinary(file: File, folder: 'images' | 'avatars' | 'covers'): Promise<string> {
+export async function uploadFile(file: File, folder: 'images' | 'videos' | 'avatars' | 'covers'): Promise<string> {
     const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY;
 
@@ -19,7 +19,8 @@ export async function uploadToCloudinary(file: File, folder: 'images' | 'avatars
     formData.append('timestamp', timestamp);
     formData.append('folder', folder);
 
-    const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+    const resourceType = file.type.startsWith('video/') ? 'video' : 'image';
+    const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
 
     const response = await fetch(endpoint, {
         method: 'POST',

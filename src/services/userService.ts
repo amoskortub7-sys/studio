@@ -4,7 +4,7 @@
 import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, setDoc } from 'firebase/firestore';
 import type { User } from '@/lib/data';
-import { uploadToCloudinary } from '@/lib/cloudinary';
+import { uploadFile } from './cloudinaryService';
 import { getImage } from '@/lib/data';
 
 // Helper to convert Firestore doc to User type
@@ -52,7 +52,7 @@ export async function createUserDocument(user: any, additionalData: Partial<User
         const username = additionalData.username || user.email?.split('@')[0] || `user${Date.now()}`;
         const emailVerified = user.emailVerified || false;
 
-        const userData: Omit<User, 'id'> = {
+        const userData = {
             name: additionalData.name || user.displayName || 'New User',
             username: username,
             email: user.email,
@@ -102,12 +102,12 @@ export async function updateUser(
     const dataToUpdate: Record<string, any> = { ...data };
 
     if (avatarFile) {
-        const avatarUrl = await uploadToCloudinary(avatarFile, 'avatars');
+        const avatarUrl = await uploadFile(avatarFile, 'avatars');
         dataToUpdate.avatar = { ...(data.avatar || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: avatarUrl };
     }
 
     if (coverFile) {
-        const coverUrl = await uploadToCloudinary(coverFile, 'covers');
+        const coverUrl = await uploadFile(coverFile, 'covers');
         dataToUpdate.coverPhoto = { ...(data.coverPhoto || { id: '', imageUrl: '', description: '', imageHint: '' }), imageUrl: coverUrl };
     }
     

@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { uploadToCloudinary } from '@/lib/cloudinary';
+import { uploadFile } from '@/services/cloudinaryService';
 
 export default function CreatePhotoPage() {
   const router = useRouter();
@@ -70,7 +70,7 @@ export default function CreatePhotoPage() {
     
     setIsUploading(true);
     try {
-        const uploadPromises = imageFiles.map(file => uploadToCloudinary(file, 'images'));
+        const uploadPromises = imageFiles.map(file => uploadFile(file, 'images'));
         const urls = await Promise.all(uploadPromises);
         
         const params = new URLSearchParams();

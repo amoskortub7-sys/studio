@@ -783,7 +783,7 @@ function UserDetailsDialog({ user }: { user: User }) {
         const fetchPosts = async () => {
             const allPosts = await getPosts();
             const userPosts = allPosts.filter(p => p.author.id === user.id)
-                .sort((a, b) => ((b.reactions?.length || 0) + b.comments.length) - ((a.reactions?.length || 0) + a.comments.length))
+                .sort((a, b) => ((a.reactions?.length || 0) + a.comments.length) - ((a.reactions?.length || 0) + a.comments.length))
                 .slice(0, 3);
             setTopPosts(userPosts);
         };

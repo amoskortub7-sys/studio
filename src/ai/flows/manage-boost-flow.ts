@@ -10,9 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { doc, getDoc, runTransaction, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import type { User } from '@/lib/data';
+import { initiateBoost } from '@/services/postService';
 
 // Schemas
 const ManageBoostInputSchema = z.object({
@@ -151,48 +149,21 @@ const manageBoostFlow = ai.defineFlow(
   },
   async (input) => {
     
-    // 1. Securely deduct payment
+    // 1. Securely deduct payment and set post as boosted
     try {
-        const paymentResult = await runTransaction(db, async (transaction) => {
-            const userRef = doc(db, 'users', input.userId);
-            const userSnap = await transaction.get(userRef);
-
-            if (!userSnap.exists()) {
-                throw new Error("User not found");
-            }
-            
-            const userData = userSnap.data() as User;
-            const currentBalance = userData.diamonds || 0;
-
-            if (currentBalance < input.budget) {
-                return { success: false, message: "Insufficient Diamonds for this boost budget." };
-            }
-            
-            const newBalance = currentBalance - input.budget;
-            transaction.update(userRef, { diamonds: newBalance });
-            return { success: true, message: "Payment successful." };
-        });
+        const paymentResult = await initiateBoost({ userId: input.userId, postId: input.postId, budget: input.budget });
 
         if (!paymentResult.success) {
             return { success: false, message: paymentResult.message, status: 'REJECTED' };
         }
         
     } catch (error: any) {
-        console.error("Boost payment failed:", error);
-        return { success: false, message: error.message || 'An error occurred during payment.', status: 'FAILED' };
+        console.error("Boost initiation failed:", error);
+        return { success: false, message: error.message || 'An error occurred during boost setup.', status: 'FAILED' };
     }
 
-    // 2. Set the post as boosted
-    try {
-        const postRef = doc(db, 'posts', input.postId);
-        await updateDoc(postRef, { isBoosted: true });
-    } catch (error: any) {
-        console.error("Failed to update post status:", error);
-        // Note: At this point, payment was taken. A real app would need a refund/reconciliation process.
-        return { success: false, message: "Payment was processed, but failed to update post status.", status: 'FAILED' };
-    }
 
-    // 3. Reset mock data for this run & run the AI simulation
+    // 2. Reset mock data for this run & run the AI simulation
     delete campaignData[input.postId];
     let history: any[] = [];
     
@@ -221,9 +192,9 @@ const manageBoostFlow = ai.defineFlow(
     return {
         success: true,
         message: 'Boost campaign simulation completed.',
-        finalReach: finalPerformance.currentReach,
-        budgetSpent: finalPerformance.budgetSpent,
-        status: finalPerformance.currentReach >= input.targetReach ? 'COMPLETED' : 'FAILED',
+        finalReach: finalPerformance?.currentReach || 0,
+        budgetSpent: finalPerformance?.budgetSpent || 0,
+        status: finalPerformance?.currentReach >= input.targetReach ? 'COMPLETED' : 'FAILED',
         summary: summaryText,
     };
   }

@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A secure backend flow for processing in-app currency transactions.
@@ -9,16 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { getFirestore, runTransaction } from 'firebase-admin/firestore';
-import {
-  collection,
-  doc,
-  getDoc,
-  updateDoc,
-  serverTimestamp,
-  addDoc,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase'; // Using client-side db for simplicity, but backend would use admin SDK
+import { processCurrencyTransaction } from '@/services/monetizationService';
 
 const ProcessTransactionInputSchema = z.object({
   fromUserId: z.string().describe('The ID of the user sending the currency.'),
@@ -41,7 +33,6 @@ export async function processTransaction(input: ProcessTransactionInput): Promis
   return processTransactionFlow(input);
 }
 
-const PLATFORM_FEE = 0.20; // 20% platform fee
 
 const processTransactionFlow = ai.defineFlow(
   {
@@ -51,65 +42,8 @@ const processTransactionFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      // In a real app, you'd use the Firebase Admin SDK here for secure server-to-server calls.
-      // We'll simulate the logic using the client SDK for demonstration, but the Firestore
-      // security rules we've set up will still enforce the logic correctly.
-
-      const senderRef = doc(db, 'users', input.fromUserId);
-      const receiverRef = doc(db, 'users', input.toUserId);
-
-      // Use a Firestore transaction to ensure atomicity
-      const output = await runTransaction(db, async (transaction) => {
-        const senderSnap = await transaction.get(senderRef);
-        const receiverSnap = await transaction.get(receiverRef);
-
-        if (!senderSnap.exists()) {
-          throw new Error('Sender not found.');
-        }
-        if (!receiverSnap.exists()) {
-          throw new Error('Receiver not found.');
-        }
-
-        const senderData = senderSnap.data();
-        const currentBalance = senderData[input.currency] || 0;
-
-        if (currentBalance < input.amount) {
-          return { success: false, message: 'Insufficient funds.' };
-        }
-
-        // Deduct from sender
-        const newSenderBalance = currentBalance - input.amount;
-        transaction.update(senderRef, { [input.currency]: newSenderBalance });
-
-        // Calculate earnings for receiver (after platform fee)
-        const earnings = input.amount * (1 - PLATFORM_FEE);
-        const receiverData = receiverSnap.data();
-        const currentCreatorBalance = receiverData.creatorBalance?.[input.currency] || 0;
-        const newCreatorBalance = currentCreatorBalance + earnings;
-
-        // Update receiver's creatorBalance
-        transaction.update(receiverRef, {
-          [`creatorBalance.${input.currency}`]: newCreatorBalance,
-        });
-
-        // Log the transaction
-        const transactionsCol = collection(db, 'transactions');
-        transaction.set(doc(transactionsCol), {
-            userId: input.fromUserId,
-            type: input.type,
-            fromUserId: input.fromUserId,
-            toUserId: input.toUserId,
-            cost: input.amount,
-            currency: input.currency,
-            status: 'Completed',
-            date: serverTimestamp(),
-        });
-        
-        return { success: true, message: 'Transaction successful!', newBalance: newSenderBalance };
-      });
-      
-      return output;
-
+        const result = await processCurrencyTransaction(input);
+        return result;
     } catch (error: any) {
       console.error('Transaction failed:', error);
       return { success: false, message: error.message || 'An unknown error occurred.' };

@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, addDoc, query, where, orderBy, serverTimestamp, getDoc, limit, startAfter, documentId } from 'firebase/firestore';
+import { collection, getDocs, doc, addDoc, query, where, orderBy, serverTimestamp, getDoc, limit, startAfter, documentId, runTransaction, updateDoc } from 'firebase/firestore';
 import type { Post, User } from '@/lib/data';
 import { getUser } from './userService';
 
@@ -62,4 +62,44 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     
     const docRef = await addDoc(postsCol, docData);
     return docRef.id;
+}
+
+
+export async function initiateBoost(input: { userId: string; postId: string; budget: number; }): Promise<{ success: boolean; message: string; }> {
+    try {
+        const paymentResult = await runTransaction(db, async (transaction) => {
+            const userRef = doc(db, 'users', input.userId);
+            const userSnap = await transaction.get(userRef);
+
+            if (!userSnap.exists()) {
+                throw new Error("User not found");
+            }
+            
+            const userData = userSnap.data() as User;
+            const currentBalance = userData.diamonds || 0;
+
+            if (currentBalance < input.budget) {
+                return { success: false, message: "Insufficient Diamonds for this boost budget." };
+            }
+            
+            const newBalance = currentBalance - input.budget;
+            transaction.update(userRef, { diamonds: newBalance });
+            return { success: true, message: "Payment successful." };
+        });
+
+        if (!paymentResult.success) {
+            return { success: false, message: paymentResult.message };
+        }
+
+        // Set the post as boosted
+        const postRef = doc(db, 'posts', input.postId);
+        await updateDoc(postRef, { isBoosted: true });
+
+        return { success: true, message: "Boost initiated." };
+
+    } catch (error: any) {
+        console.error("Boost payment/setup failed:", error);
+         // Note: If payment was taken but post update failed, a real app would need a refund/reconciliation process.
+        throw new Error(error.message || 'An error occurred during payment processing.');
+    }
 }

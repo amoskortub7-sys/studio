@@ -38,8 +38,7 @@ import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
-import { storage } from '@/lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { uploadFile } from '@/services/cloudinaryService';
 
 const effects = [
   { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
@@ -236,10 +235,7 @@ export default function CreateVideoPage() {
     
     setIsProcessing(true);
     try {
-        const storageRef = ref(storage, `videos/${Date.now()}.webm`);
-        await uploadBytes(storageRef, recordedBlob);
-        const url = await getDownloadURL(storageRef);
-
+        const url = await uploadFile(recordedBlob as File, 'videos');
         router.push(`/create/preview?videoUrl=${encodeURIComponent(url)}`);
     } catch (error) {
         console.error("Error uploading video:", error);

@@ -10,9 +10,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import type { User } from '@/lib/data';
+import { executeVerificationPurchase } from '@/services/monetizationService';
 
 const PurchaseVerificationInputSchema = z.object({
   userId: z.string().describe('The ID of the user purchasing verification.'),
@@ -38,29 +36,8 @@ const purchaseVerificationFlow = ai.defineFlow(
   },
   async ({ userId }) => {
     try {
-      const userRef = doc(db, 'users', userId);
-      const userSnap = await getDoc(userRef);
-
-      if (!userSnap.exists()) {
-        return { success: false, message: 'User not found.' };
-      }
-
-      const user = userSnap.data() as User;
-      const cost = user.lastVerified ? 5 : 2; // 5 diamonds for renewal, 2 for first time
-
-      if ((user.diamonds || 0) < cost) {
-        return { success: false, message: `Insufficient Diamonds. You need ${cost} 💎.` };
-      }
-
-      const newBalance = user.diamonds - cost;
-
-      await updateDoc(userRef, {
-        diamonds: newBalance,
-        isVerified: true,
-        lastVerified: new Date(),
-      });
-
-      return { success: true, message: 'Verification successful!', newBalance };
+      const result = await executeVerificationPurchase(userId);
+      return result;
     } catch (error: any) {
       console.error('Verification purchase failed:', error);
       return { success: false, message: error.message || 'An unknown error occurred.' };

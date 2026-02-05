@@ -1,19 +1,14 @@
 
-
 'use client';
 
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, CheckCircle, Loader2, MailCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Loader2 } from 'lucide-react';
 import { onAuthStateChanged, isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { createWelcomeNotification } from '@/services/notificationService';
 import { Button } from '@/components/ui/button';
-import { confirmPasswordReset } from 'firebase/auth';
-import { createPayoutRequest } from '@/services/monetizationService';
-import type { PayoutRequest } from '@/lib/data';
+import { processVerificationAction } from '@/services/actionService';
 
 type Status = 'loading' | 'success' | 'error';
 
@@ -32,93 +27,66 @@ export default function VerifyActionPage() {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        // User is already signed in, we can proceed
-        processAction(actionId, user.uid);
-      } else {
-        // User is not signed in, try to sign them in with the link
+    const processAction = async (userId: string) => {
+        try {
+            const result = await processVerificationAction(actionId, userId);
+            
+            // Check if the result is a JSON string with a redirect
+            try {
+                const parsedResult = JSON.parse(result);
+                if (parsedResult.redirect) {
+                    router.push(parsedResult.redirect);
+                    return; // Stop further processing on this page
+                }
+                 setMessage(parsedResult.message || result);
+            } catch (e) {
+                // Not a JSON object, just a simple message
+                setMessage(result);
+            }
+            
+            setStatus('success');
+        } catch (error: any) {
+            setStatus('error');
+            setMessage(error.message || 'An unknown error occurred.');
+        }
+    };
+
+    const handleAuth = async () => {
         if (isSignInWithEmailLink(auth, window.location.href)) {
           let email = window.localStorage.getItem('emailForSignIn');
           if (!email) {
-            // This can happen if the user opens the link on a different device.
-            // We can prompt them for their email.
             email = window.prompt('Please provide your email for verification');
           }
-
           if (email) {
             try {
               const result = await signInWithEmailLink(auth, email, window.location.href);
               window.localStorage.removeItem('emailForSignIn');
-              processAction(actionId, result.user.uid);
+              await processAction(result.user.uid);
             } catch (error) {
               setStatus('error');
-              setMessage('Failed to sign in with link. It may be expired or invalid.');
+              setMessage('Failed to sign in. This link may be expired or invalid.');
             }
           } else {
-             setStatus('error');
-             setMessage('Email is required to verify this action.');
+            setStatus('error');
+            setMessage('Email address is required to complete this action.');
           }
         } else {
-             setStatus('error');
-             setMessage('This link is invalid or has expired. Please try again.');
+            // This handles cases where user is already logged in and clicks a link
+            const unsubscribe = onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    await processAction(user.uid);
+                } else {
+                    // This case is unlikely if the link is valid but handles edge cases
+                    setStatus('error');
+                    setMessage('You must be signed in to complete this action. Please sign in and try the link again.');
+                }
+            });
+            return () => unsubscribe();
         }
-      }
-    });
+    }
+    
+    handleAuth();
 
-    const processAction = async (id: string, currentUserId: string) => {
-      const actionRef = doc(db, 'pendingActions', id);
-      const actionSnap = await getDoc(actionRef);
-
-      if (!actionSnap.exists() || actionSnap.data()?.status !== 'pending') {
-        setStatus('error');
-        setMessage('This action has already been completed or has expired.');
-        return;
-      }
-      
-      const action = actionSnap.data();
-
-      if (action.userId !== currentUserId) {
-        setStatus('error');
-        setMessage('This action is not associated with the signed-in user.');
-        return;
-      }
-      
-      try {
-        switch (action.actionType) {
-          case 'completeSignup':
-            await updateDoc(doc(db, 'users', action.userId), { emailVerified: true });
-            await createWelcomeNotification(action.userId);
-            setStatus('success');
-            setMessage('Your account has been successfully verified! You can now log in.');
-            break;
-
-          case 'resetPassword':
-            const oobCode = new URL(window.location.href).searchParams.get('oobCode');
-            if (oobCode) {
-              router.push(`/reset-password?oobCode=${oobCode}`);
-              return; // Redirect without changing status here
-            } else {
-              throw new Error('Password reset code not found in link.');
-            }
-          
-          case 'confirmWithdrawal':
-            await createPayoutRequest(action.actionData as Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'>);
-            setStatus('success');
-            setMessage('Your withdrawal request has been confirmed and is now being processed.');
-            break;
-
-          default:
-            throw new Error('Unknown action type.');
-        }
-        await updateDoc(actionRef, { status: 'completed' });
-      } catch (error: any) {
-        setStatus('error');
-        setMessage(error.message || 'An unknown error occurred while processing your request.');
-      }
-    };
-
-    return () => unsubscribe();
   }, [searchParams, router]);
 
 
@@ -155,4 +123,3 @@ export default function VerifyActionPage() {
     </div>
   );
 }
-
