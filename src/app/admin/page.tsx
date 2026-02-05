@@ -175,11 +175,33 @@ export default function AdminDashboardPage() {
     }, [days, allUsers, allPosts, transactions]);
     
     const userGrowthData = React.useMemo(() => {
-        return Array.from({ length: days }, (_, i) => ({
-            date: format(subDays(new Date(), days - 1 - i), 'MMM d'),
-            users: 100 + i * (allUsers.length / days) + Math.random() * (50 / days),
-        }));
-    }, [days, allUsers.length]);
+        if (!dateRange?.from || allUsers.length === 0) return [];
+        
+        const data = Array.from({ length: days }, (_, i) => {
+            const date = subDays(new Date(), days - 1 - i);
+            return {
+                date: format(date, 'MMM d'),
+                users: 0,
+            };
+        });
+
+        let cumulativeUsers = 0;
+        const sortedUsers = allUsers.sort((a,b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+        let userIndex = 0;
+        for (let i = 0; i < data.length; i++) {
+            const dayEnd = new Date(data[i].date);
+            dayEnd.setHours(23, 59, 59, 999);
+
+            while(userIndex < sortedUsers.length && sortedUsers[userIndex].createdAt <= dayEnd) {
+                cumulativeUsers++;
+                userIndex++;
+            }
+            data[i].users = cumulativeUsers;
+        }
+
+        return data;
+    }, [days, allUsers, dateRange]);
     
     const periodLabel = `vs previous ${days} day${days > 1 ? 's' : ''}`;
     
