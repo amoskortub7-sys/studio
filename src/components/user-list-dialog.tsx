@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,7 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { AppContext } from './app-shell';
 import { Skeleton } from './ui/skeleton';
-import { getFollowers, getFollowing } from '@/services/userService';
+import { getFollowing, toggleFollow } from '@/services/userService';
 
 export function UserListDialog({ title, users, children }: { title: string, users: User[], children: React.ReactNode }) {
     if (users.length === 0) {
@@ -47,76 +46,90 @@ function UserList({ users }: { users: User[] }) {
     const { toast } = useToast();
     const appContext = React.useContext(AppContext);
 
-    if (!appContext || !appContext.currentUser) {
-        return (
-            <div className="h-96">
-                <Skeleton className="h-full w-full" />
-            </div>
-        );
-    }
-    
-    const { currentUser } = appContext;
+    const [friends, setFriends] = React.useState<User[]>([]); // "Friends" means who the current user is following
+    const [isLoading, setIsLoading] = React.useState(true);
 
-    // These would eventually be derived from the current user's data
-    const [friends, setFriends] = React.useState<User[]>([]);
-    const [followers, setFollowers] = React.useState<User[]>([]);
-    
+    const currentUser = appContext?.currentUser;
+
     React.useEffect(() => {
         const fetchRelations = async () => {
             if (!currentUser) return;
-            const userFollowers = await getFollowers(currentUser.id);
-            const userFollowing = await getFollowing(currentUser.id);
-            setFollowers(userFollowers);
-            setFriends(userFollowing);
+            setIsLoading(true);
+            try {
+                const userFollowing = await getFollowing(currentUser.id);
+                setFriends(userFollowing);
+            } catch (error) {
+                console.error("Failed to fetch following list", error);
+            } finally {
+                setIsLoading(false);
+            }
         }
         fetchRelations();
     }, [currentUser]);
 
 
     const handleMessage = (user: User) => {
-        const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));
+        if (!currentUser) return;
+        const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
         if (conversation) {
             router.push(`/messages?conversationId=${conversation.id}`);
         }
     };
     
-    const handleFollow = (userToFollow: User) => {
-        setFriends(prev => [...prev, userToFollow]);
-        toast({ title: `You are now following ${userToFollow.name}` });
-    };
-    
-    const handleUnfollow = (userToUnfollow: User) => {
-        setFriends(prev => prev.filter(u => u.id !== userToUnfollow.id));
-        toast({ title: `You unfollowed ${userToUnfollow.name}` });
-    };
+    const handleFollowToggle = async (targetUser: User, isFollowing: boolean) => {
+        if (!currentUser) return;
 
-    const handleFollowBack = (userToFollowBack: User) => {
-        setFollowers(prev => prev.filter(u => u.id !== userToFollowBack.id));
-        setFriends(prev => [...prev, userToFollowBack]);
-        toast({ title: `You followed back ${userToFollowBack.name}.`});
+        const oldFriends = [...friends];
+        if (isFollowing) {
+            setFriends(prev => prev.filter(f => f.id !== targetUser.id));
+            toast({ title: `Unfollowed ${targetUser.name}` });
+        } else {
+            setFriends(prev => [...prev, targetUser]);
+            toast({ title: `You are now following ${targetUser.name}` });
+        }
+        
+        try {
+            await toggleFollow(currentUser.id, targetUser.id, isFollowing);
+        } catch (error) {
+            setFriends(oldFriends);
+            toast({ variant: 'destructive', title: 'Action failed. Please try again.' });
+        }
     };
     
     const getButtonAction = (user: User) => {
-        if (user.id === currentUser.id) return null;
+        if (!currentUser || user.id === currentUser.id) return null;
 
         const isFriend = friends.some(f => f.id === user.id);
-        const isFollower = followers.some(f => f.id === user.id);
 
         if (isFriend) {
             return (
                 <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => handleUnfollow(user)}>Friends</Button>
+                    <Button size="sm" variant="outline" onClick={() => handleFollowToggle(user, true)}>Following</Button>
                     <Button size="sm" variant="ghost" className="px-2" onClick={() => handleMessage(user)}>
                         <MessageCircle className="h-5 w-5 text-muted-foreground" />
                     </Button>
                 </div>
             );
         }
-        if (isFollower) {
-            return <Button size="sm" onClick={() => handleFollowBack(user)}>Follow Back</Button>;
-        }
-        return <Button size="sm" onClick={() => handleFollow(user)}>Follow</Button>;
+        
+        return <Button size="sm" onClick={() => handleFollowToggle(user, false)}>Follow</Button>;
     };
+
+     if (isLoading || !currentUser) {
+        return (
+            <div className="h-96 p-4 space-y-4">
+                {Array.from({length: 5}).map((_, i) => (
+                    <div key={i} className="flex items-center gap-4">
+                        <Skeleton className="h-10 w-10 rounded-full" />
+                        <div className="flex-1 space-y-2">
+                            <Skeleton className="h-4 w-2/3" />
+                            <Skeleton className="h-3 w-1/3" />
+                        </div>
+                    </div>
+                ))}
+            </div>
+        );
+    }
 
     return (
         <ScrollArea className="h-96">

@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -12,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { User, mockConversations } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
-import { Search, MessageCircle, ChevronDown } from 'lucide-react';
+import { Search, MessageCircle, ChevronDown, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   DropdownMenu,
@@ -21,61 +19,93 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { VerifiedBadge } from '@/components/verified-badge';
-import { getUsers, getFollowers, getFollowing } from '@/services/userService';
+import { getUsers, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { AppContext } from '@/components/app-shell';
 
 export default function FriendsPage() {
   const { toast } = useToast();
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
+  const [isLoading, setIsLoading] = React.useState(true);
 
-  const [suggestions, setSuggestions] = React.useState<User[]>([]);
+  const [allUsers, setAllUsers] = React.useState<User[]>([]);
   const [followers, setFollowers] = React.useState<User[]>([]);
-  const [friends, setFriends] = React.useState<User[]>([]);
+  const [friends, setFriends] = React.useState<User[]>([]); // "Friends" means "Following"
+
+  const currentUser = appContext?.currentUser;
 
   React.useEffect(() => {
     const fetchFriendsData = async () => {
       if (!currentUser) return;
-      const allUsers = await getUsers();
-      const userFollowers = await getFollowers(currentUser.id);
-      const userFollowing = await getFollowing(currentUser.id);
+      setIsLoading(true);
+      try {
+        const [users, userFollowers, userFollowing] = await Promise.all([
+          getUsers(),
+          getFollowers(currentUser.id),
+          getFollowing(currentUser.id)
+        ]);
 
-      setFollowers(userFollowers);
-      setFriends(userFollowing);
-      
-      const nonFriends = allUsers.filter(u => u.id !== currentUser.id && !userFollowing.some(f => f.id === u.id));
-      setSuggestions(nonFriends);
+        setAllUsers(users);
+        setFollowers(userFollowers);
+        setFriends(userFollowing);
+      } catch (error) {
+        console.error("Failed to fetch friends data:", error);
+        toast({ variant: 'destructive', title: 'Could not load data' });
+      } finally {
+        setIsLoading(false);
+      }
     }
     fetchFriendsData();
-  }, [currentUser]);
+  }, [currentUser, toast]);
 
-
-  const handleFollow = (userToFollow: User) => {
-    // Move from suggestions to friends (simulating following)
-    setSuggestions(prev => prev.filter(u => u.id !== userToFollow.id));
-    setFriends(prev => [userToFollow, ...prev]);
-    toast({ title: `You are now following ${userToFollow.name}` });
-  };
-
-  const handleFollowBack = (userToFollow: User) => {
-    // Move from followers to friends
-    setFollowers(prev => prev.filter(u => u.id !== userToFollow.id));
-    setFriends(prev => [userToFollow, ...prev]);
-    toast({ title: `You followed back ${userToFollow.name}. You are now friends.` });
-  };
-  
-  const handleUnfollow = (userToUnfollow: User) => {
-    // Move from friends to suggestions (simulating unfollowing)
-    setFriends(prev => prev.filter(u => u.id !== userToUnfollow.id));
-    // In a real app, this logic would be more complex (e.g., they might become a follower if they followed you)
-    // For this simulation, we'll just move them back to suggestions.
-    if (!followers.some(f => f.id === userToUnfollow.id)) {
-        setSuggestions(prev => [userToUnfollow, ...prev]);
+  const suggestions = React.useMemo(() => {
+    if (!currentUser || allUsers.length === 0) {
+      return [];
     }
-    toast({ title: `You unfollowed ${userToUnfollow.name}` });
+    const friendIds = new Set(friends.map(f => f.id));
+    return allUsers.filter(u => u.id !== currentUser.id && !friendIds.has(u.id));
+  }, [allUsers, friends, currentUser]);
+
+
+  const handleFollowToggle = async (targetUser: User, isFollowing: boolean) => {
+    if (!currentUser) return;
+
+    // Store old state for potential revert
+    const oldState = { friends: [...friends], followers: [...followers], suggestions: [...suggestions] };
+
+    // Optimistic UI updates
+    if (isFollowing) {
+      // Unfollow
+      setFriends(prev => prev.filter(f => f.id !== targetUser.id));
+      if (!followers.some(f => f.id === targetUser.id)) {
+        setSuggestions(prev => [targetUser, ...prev]);
+      }
+      toast({ title: `Unfollowed ${targetUser.name}` });
+    } else {
+      // Follow
+      setSuggestions(prev => prev.filter(s => s.id !== targetUser.id));
+      setFollowers(prev => prev.filter(f => f.id !== targetUser.id));
+      setFriends(prev => [targetUser, ...prev]);
+      toast({ title: `You are now following ${targetUser.name}` });
+    }
+
+    try {
+      await toggleFollow(currentUser.id, targetUser.id, isFollowing);
+    } catch (error) {
+      // Revert optimistic updates on failure
+      toast({ variant: 'destructive', title: 'Something went wrong', description: 'Please try again.' });
+      setFriends(oldState.friends);
+      setFollowers(oldState.followers);
+      setSuggestions(oldState.suggestions);
+    }
   };
   
-  if (!currentUser) return null;
+  if (isLoading || !currentUser) {
+      return (
+          <div className="flex h-screen items-center justify-center">
+              <Loader2 className="h-12 w-12 animate-spin" />
+          </div>
+      );
+  }
 
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
@@ -85,39 +115,39 @@ export default function FriendsPage() {
       <Tabs defaultValue="suggestions" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
-          <TabsTrigger value="followers">Followers</TabsTrigger>
-          <TabsTrigger value="friends">Friends</TabsTrigger>
+          <TabsTrigger value="followers">Followers ({followers.length})</TabsTrigger>
+          <TabsTrigger value="friends">Following ({friends.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="suggestions" className="mt-6">
           <UserListCard
             users={suggestions}
-            actionType="follow"
-            onAction={handleFollow}
+            onAction={handleFollowToggle}
             title="Suggestions"
             description="People you might know."
             friendsList={friends}
+            followersList={followers}
             currentUser={currentUser}
           />
         </TabsContent>
         <TabsContent value="followers" className="mt-6">
           <UserListCard
             users={followers}
-            actionType="follow_back"
-            onAction={handleFollowBack}
+            onAction={handleFollowToggle}
             title="Followers"
             description="Users who are following you."
             friendsList={friends}
+            followersList={followers}
             currentUser={currentUser}
           />
         </TabsContent>
         <TabsContent value="friends" className="mt-6">
           <UserListCard
             users={friends}
-            actionType="unfollow"
-            onAction={handleUnfollow}
-            title="Friends"
+            onAction={handleFollowToggle}
+            title="Following"
             description="People you follow."
             friendsList={friends}
+            followersList={followers}
             currentUser={currentUser}
           />
         </TabsContent>
@@ -128,15 +158,15 @@ export default function FriendsPage() {
 
 interface UserListCardProps {
   users: User[];
-  actionType: 'follow' | 'unfollow' | 'follow_back';
-  onAction: (user: User) => void;
+  onAction: (user: User, isCurrentlyFollowing: boolean) => void;
   title: string;
   description: string;
   friendsList: User[];
+  followersList: User[];
   currentUser: User;
 }
 
-function UserListCard({ users, actionType, onAction, title, description, friendsList, currentUser }: UserListCardProps) {
+function UserListCard({ users, onAction, title, description, friendsList, followersList, currentUser }: UserListCardProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const router = useRouter();
 
@@ -147,24 +177,30 @@ function UserListCard({ users, actionType, onAction, title, description, friends
   );
   
   const handleMessage = (user: User) => {
-    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id));
+    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
     if (conversation) {
       router.push(`/messages?conversationId=${conversation.id}`);
+    } else {
+      // In a real app, we would create a new conversation here
+      alert("No conversation found. Start one from the messages page.");
     }
   };
 
-  const getButton = (type: UserListCardProps['actionType'], user: User) => {
+  const getButton = (user: User) => {
     if (user.id === currentUser.id) return null;
+    
+    const isFollowing = friendsList.some(friend => friend.id === user.id);
+    const isFollower = followersList.some(follower => follower.id === user.id);
 
-    if (type === 'unfollow') {
+    if (isFollowing) {
       return (
         <div className="flex items-center gap-2">
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline">Friends <ChevronDown className="h-4 w-4 ml-1"/></Button>
+                    <Button size="sm" variant="outline">Following <ChevronDown className="h-4 w-4 ml-1"/></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                    <DropdownMenuItem onSelect={() => onAction(user)}>Unfollow</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onAction(user, true)}>Unfollow</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             <Button size="sm" variant="ghost" className="px-2" onClick={() => handleMessage(user)}>
@@ -174,18 +210,11 @@ function UserListCard({ users, actionType, onAction, title, description, friends
       );
     }
     
-    // For followers tab, check if they are also in the friends list
-    if (type === 'follow_back') {
-      const isFriend = friendsList.some(friend => friend.id === user.id);
-      if (isFriend) {
-          // This user has been followed back and is now a friend, so render the 'friends' state buttons
-          return getButton('unfollow', user);
-      }
-      return <Button size="sm" onClick={() => onAction(user)}>Follow Back</Button>;
+    if (isFollower) {
+        return <Button size="sm" onClick={() => onAction(user, false)}>Follow Back</Button>;
     }
-
-    // Default 'follow' button
-    return <Button size="sm" onClick={() => onAction(user)}>Follow</Button>;
+    
+    return <Button size="sm" onClick={() => onAction(user, false)}>Follow</Button>;
   }
 
   return (
@@ -219,7 +248,7 @@ function UserListCard({ users, actionType, onAction, title, description, friends
                             </Link>
                             <p className="text-sm text-muted-foreground">@{user.username}</p>
                         </div>
-                        {getButton(actionType, user)}
+                        {getButton(user)}
                     </div>
                 ))
             ) : (
