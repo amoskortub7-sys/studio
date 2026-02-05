@@ -79,9 +79,8 @@ import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -94,6 +93,7 @@ import { getPosts, createPost } from '@/services/postService';
 import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
 import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
 import { AppContext } from '@/components/app-shell';
+import { analyzePaymentScreenshot, AnalyzePaymentScreenshotOutput } from '@/ai/flows/analyze-payment-screenshot';
 
 
 export default function AdminDashboardPage() {
@@ -734,57 +734,59 @@ function UserManagementCard({ allUsers }: { allUsers: User[] }) {
 }
 
 function ScreenshotDialog({ children, screenshotUrl, transactionCode }: { children: React.ReactNode, screenshotUrl: string, transactionCode?: string }) {
+    const [isOpen, setIsOpen] = React.useState(false);
     const [analysisResult, setAnalysisResult] = React.useState<AnalyzePaymentScreenshotOutput | null>(null);
     const [isAnalyzing, setIsAnalyzing] = React.useState(false);
 
-    const handleOpen = async (open: boolean) => {
-        if(open && !analysisResult) {
-            setIsAnalyzing(true);
-            try {
-                const result = await analyzePaymentScreenshot({ photoDataUri: screenshotUrl });
-                setAnalysisResult(result);
-            } catch (e) {
-                console.error("AI analysis failed", e);
-                setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis could not be completed." });
-            } finally {
-                setIsAnalyzing(false);
-            }
+    React.useEffect(() => {
+        if (isOpen && screenshotUrl && !analysisResult) {
+            const analyze = async () => {
+                setIsAnalyzing(true);
+                try {
+                    const result = await analyzePaymentScreenshot({ photoDataUri: screenshotUrl });
+                    setAnalysisResult(result);
+                } catch (error) {
+                    console.error("AI Analysis failed:", error);
+                    setAnalysisResult({ isPaymentScreenshot: false, reason: "AI analysis failed." });
+                } finally {
+                    setIsAnalyzing(false);
+                }
+            };
+            analyze();
         }
-    };
-
+    }, [isOpen, screenshotUrl, analysisResult]);
+    
+    const getAnalysisColor = () => {
+        if (!analysisResult || !analysisResult.isPaymentScreenshot) return 'destructive';
+        if (analysisResult.transactionCode !== transactionCode) return 'destructive';
+        return 'success';
+    }
 
     return (
-        <Dialog onOpenChange={handleOpen}>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Payment Screenshot Verification</DialogTitle>
+                    <DialogDescription>AI analysis of the submitted payment proof.</DialogDescription>
                 </DialogHeader>
                 
                 {isAnalyzing ? (
-                    <div className="flex flex-col items-center justify-center h-48 gap-2">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary"/>
-                        <p className="text-muted-foreground">AI is analyzing the screenshot...</p>
-                    </div>
-                ) : (
-                    analysisResult && (
-                        <Alert variant={analysisResult.isPaymentScreenshot && analysisResult.transactionCode === transactionCode ? 'success' : 'destructive'} className="bg-secondary">
-                             <Sparkles className="h-4 w-4" />
-                            <CardTitle className="text-base">AI Analysis</CardTitle>
-                            <div className="text-sm mt-2 space-y-1">
-                                <p><strong>Payment Match:</strong> {analysisResult.isPaymentScreenshot ? '✅ Likely' : '❌ Unlikely'}</p>
-                                <p><strong>Detected Method:</strong> {analysisResult.paymentMethod || 'N/A'}</p>
-                                <p><strong>Detected Amount:</strong> {analysisResult.amountSent || 'N/A'}</p>
-                                <div><strong>Detected Code:</strong> <Badge variant="outline">{analysisResult.transactionCode || 'N/A'}</Badge></div>
-                                {!analysisResult.isPaymentScreenshot && <p><strong>Reason:</strong> {analysisResult.reason}</p>}
-                            </div>
-                        </Alert>
-                    )
+                    <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/>Analyzing screenshot...</div>
+                ) : analysisResult && (
+                    <Alert variant={getAnalysisColor()}>
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>
+                            {getAnalysisColor() === 'success' ? 'AI Verification Matched' : 'AI Verification Mismatch'}
+                        </AlertTitle>
+                        <AlertDescription className="space-y-1 mt-2">
+                             <div className="flex justify-between"><span>Payment Method:</span> <Badge variant="secondary">{analysisResult.paymentMethod || 'Not Found'}</Badge></div>
+                             <div className="flex justify-between"><span>Amount Detected:</span> <Badge variant="secondary">{analysisResult.amountSent || 'Not Found'}</Badge></div>
+                             <div className="flex justify-between"><span>Code Detected:</span> <Badge variant="secondary">{analysisResult.transactionCode || 'Not Found'}</Badge></div>
+                             <div className="flex justify-between font-bold"><span>Code Required:</span> <Badge>{transactionCode}</Badge></div>
+                        </AlertDescription>
+                    </Alert>
                 )}
-
-                <div className="text-sm">
-                    Required Transaction Code: <Badge variant="secondary">{transactionCode}</Badge>
-                </div>
 
                 <div className="mt-4 rounded-lg overflow-hidden border">
                     <Image src={screenshotUrl} alt="Payment Screenshot" width={600} height={800} className="w-full h-auto" />

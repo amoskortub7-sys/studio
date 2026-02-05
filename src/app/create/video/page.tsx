@@ -33,25 +33,16 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { applyVideoEffect } from '@/ai/flows/apply-video-effect';
 import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
 
 const effects = [
-  // AI effects are disabled as Groq does not support image models.
-  // { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
   { name: 'Bling Effect', icon: Star },
   { name: 'Vintage Cam', icon: Camera },
   { name: 'Color Filters', icon: Sun },
-  // { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
-  // { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
   { name: 'Wacky Mirror', icon: Wind },
-  // { name: 'Sad Face', icon: Drama, isAi: true, prompt: 'Subtly alter the person\'s expression to look sad and pouty.' },
-  // { name: 'Goofy Mouth', icon: Ghost, isAi: true, prompt: 'Give the person a comically large, goofy smile.' },
-  // { name: 'AR Makeup', icon: Palette, isAi: true, prompt: 'Apply glamorous, artistic makeup to the person in the photo.' },
-  // { name: '3D Objects', icon: Plus, isAi: true, prompt: 'Add floating, vibrant 3D geometric shapes around the person in the photo.' },
   { name: 'Rain Effect', icon: Wind },
 ];
 
@@ -312,48 +303,6 @@ export default function CreateVideoPage() {
     }
   };
 
-  const handleAiEffectCapture = async () => {
-    if (!videoRef.current || !activeEffect ) { // Removed AI-specific checks
-      return;
-    }
-
-    setIsProcessing(true);
-
-    const video = videoRef.current;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      setIsProcessing(false);
-      toast({ variant: 'destructive', title: 'Could not process image' });
-      return;
-    }
-
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const photoDataUri = canvas.toDataURL('image/jpeg');
-
-    try {
-      // The AI call is removed, so we just take a picture.
-      // This part of the logic is now effectively for capturing a still image
-      // from the video feed. A real implementation would now need to decide what to do.
-      // For now, we'll just push the captured image to the preview page.
-      const imageUrl = photoDataUri;
-      router.push(`/create/preview?imageUrl=${encodeURIComponent(imageUrl)}`);
-    } catch (error) {
-      console.error('Effect capture failed:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Effect Failed',
-        description: 'The effect could not be applied. Please try again.',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const isAiEffectActive = false; // Hardcoded to false
-  
   if (isFreeMode) {
     return (
       <div className="h-screen w-screen bg-black text-white flex flex-col items-center justify-center p-4">
@@ -445,7 +394,6 @@ export default function CreateVideoPage() {
 
       {/* Footer */}
       <footer className="w-full p-4 z-10 flex flex-col items-center gap-4">
-        { !isAiEffectActive && (
           <>
             {selectedSong ? (
                  <div className="text-center text-sm font-medium text-white bg-black/30 px-3 py-1 rounded-full">
@@ -461,29 +409,20 @@ export default function CreateVideoPage() {
                 </div>
             )}
           </>
-        )}
 
         <div className="w-full flex items-center justify-center gap-4">
             <div className="w-24 flex justify-center">
               {/* This space is for the retake button after recording */}
             </div>
 
-            { isAiEffectActive ? (
-                 <button onClick={handleAiEffectCapture} disabled={!hasCameraPermission || isProcessing} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
-                    <div className="h-full w-full rounded-full bg-primary/50 flex items-center justify-center">
-                        <Camera className="h-8 w-8 text-white"/>
-                    </div>
-                 </button>
-            ) : (
-                <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
-                    {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
-                    {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
-                </button>
-            )}
+            <button onClick={recordingStatus === 'recording' ? handleStopRecording : handleStartRecording} disabled={!hasCameraPermission} className="relative h-20 w-20 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                {recordingStatus === 'idle' && <div className="h-full w-full rounded-full bg-primary" />}
+                {recordingStatus === 'recording' && <div className="h-8 w-8 bg-primary rounded-sm" />}
+            </button>
 
 
              <div className="w-24 flex justify-center">
-              {recordingStatus === 'idle' && !isAiEffectActive && (
+              {recordingStatus === 'idle' && (
                 <Button variant="outline" onClick={handleUploadClick} className="bg-white/90 text-black">Upload</Button>
               )}
                {/* This space is for the next button after recording */}
@@ -754,12 +693,6 @@ function EffectsButton({ children, onSelectEffect, activeEffect }: { children: R
                                         activeEffect?.name === effect.name && "border-2 border-primary"
                                     )}>
                                         <effect.icon className="w-8 h-8 text-primary" />
-                                        {/* @ts-ignore */}
-                                        {effect.isAi && (
-                                            <div className="absolute top-1 right-1 text-white bg-primary/80 rounded-full">
-                                                <Sparkles className="w-3 h-3" />
-                                            </div>
-                                        )}
                                     </div>
                                     <span>{effect.name}</span>
                                 </button>
