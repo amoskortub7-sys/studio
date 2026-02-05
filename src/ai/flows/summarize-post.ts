@@ -8,7 +8,8 @@
  * - SummarizePostOutput - The return type for the summarizePost function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const SummarizePostInputSchema = z.object({
@@ -22,30 +23,6 @@ const SummarizePostOutputSchema = z.object({
 export type SummarizePostOutput = z.infer<typeof SummarizePostOutputSchema>;
 
 export async function summarizePost(input: SummarizePostInput): Promise<SummarizePostOutput> {
-  return summarizePostFlow(input);
+  console.warn("AI feature 'summarizePost' is temporarily disabled.");
+  return { summary: "AI summarization is currently unavailable." };
 }
-
-const prompt = ai.definePrompt({
-  name: 'summarizePostPrompt',
-  model: 'openai/mixtral',
-  input: {schema: SummarizePostInputSchema},
-  output: {schema: SummarizePostOutputSchema},
-  prompt: `You are a helpful AI assistant. Your task is to summarize the following text in a clear and concise manner, capturing the main points.
-
-Post Content:
-"{{{postContent}}}"
-
-Provide a summary that is easy to understand for a social media user.`,
-});
-
-const summarizePostFlow = ai.defineFlow(
-  {
-    name: 'summarizePostFlow',
-    inputSchema: SummarizePostInputSchema,
-    outputSchema: SummarizePostOutputSchema,
-  },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
-  }
-);

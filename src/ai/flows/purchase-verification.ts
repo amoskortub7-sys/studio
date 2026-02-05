@@ -8,7 +8,8 @@
  * - PurchaseVerificationOutput - The return type for the function.
  */
 
-import { ai } from '@/ai/genkit';
+// This flow is a wrapper and does not use Genkit directly.
+// import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { executeVerificationPurchase } from '@/services/monetizationService';
 
@@ -25,22 +26,11 @@ const PurchaseVerificationOutputSchema = z.object({
 export type PurchaseVerificationOutput = z.infer<typeof PurchaseVerificationOutputSchema>;
 
 export async function purchaseVerification(input: PurchaseVerificationInput): Promise<PurchaseVerificationOutput> {
-  return purchaseVerificationFlow(input);
-}
-
-const purchaseVerificationFlow = ai.defineFlow(
-  {
-    name: 'purchaseVerificationFlow',
-    inputSchema: PurchaseVerificationInputSchema,
-    outputSchema: PurchaseVerificationOutputSchema,
-  },
-  async ({ userId }) => {
-    try {
-      const result = await executeVerificationPurchase(userId);
-      return result;
-    } catch (error: any) {
-      console.error('Verification purchase failed:', error);
-      return { success: false, message: error.message || 'An unknown error occurred.' };
-    }
+  try {
+    const result = await executeVerificationPurchase(input.userId);
+    return result;
+  } catch (error: any) {
+    console.error('Verification purchase failed:', error);
+    return { success: false, message: error.message || 'An unknown error occurred.' };
   }
-);
+}

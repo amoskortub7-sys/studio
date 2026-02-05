@@ -7,7 +7,8 @@
  * - GenerateChatBackgroundOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GenerateChatBackgroundInputSchema = z.object({
@@ -22,28 +23,7 @@ export type GenerateChatBackgroundOutput = z.infer<typeof GenerateChatBackground
 
 
 export async function generateChatBackground(input: GenerateChatBackgroundInput): Promise<GenerateChatBackgroundOutput> {
-  return generateChatBackgroundFlow(input);
+  console.warn("AI feature 'generateChatBackground' is temporarily disabled.");
+  // Return a default placeholder image
+  return { imageUrl: "https://picsum.photos/seed/default-chat-bg/1080/1920" };
 }
-
-
-const generateChatBackgroundFlow = ai.defineFlow(
-  {
-    name: 'generateChatBackgroundFlow',
-    inputSchema: GenerateChatBackgroundInputSchema,
-    outputSchema: GenerateChatBackgroundOutputSchema,
-  },
-  async (input) => {
-    const { media } = await ai.generate({
-        model: 'openai/stable-diffusion',
-        prompt: `Generate a subtle, high-quality, and artistic chat background wallpaper with a "${input.themeName}" theme. The design should be visually pleasing but not distracting, suitable for a messaging app. Avoid text and complex objects. Focus on mood, color, and texture.`,
-    });
-
-    if (!media.url) {
-        throw new Error('The AI model did not return an image.');
-    }
-    
-    return {
-        imageUrl: media.url,
-    };
-  }
-);

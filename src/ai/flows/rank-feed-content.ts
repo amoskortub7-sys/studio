@@ -7,7 +7,8 @@
  * - RankFeedContentOutput - The return type for the rankFeedContent function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const RankFeedContentInputSchema = z.object({
@@ -30,55 +31,7 @@ export type RankFeedContentOutput = z.infer<typeof RankFeedContentOutputSchema>;
 
 
 export async function rankFeedContent(input: RankFeedContentInput): Promise<RankFeedContentOutput> {
-  return rankFeedContentFlow(input);
+  console.warn("AI feature 'rankFeedContent' is temporarily disabled. Returning original post order.");
+  // Fallback to returning the original, unranked order of posts.
+  return { rankedPostIds: input.posts.map(p => p.id) };
 }
-
-const prompt = ai.definePrompt({
-  name: 'rankFeedContentPrompt',
-  model: 'openai/mixtral',
-  input: {
-    schema: z.object({
-        userInterests: z.string(),
-        posts: RankFeedContentInputSchema.shape.posts,
-    })
-  },
-  output: {schema: RankFeedContentOutputSchema},
-  prompt: `You are an expert AI content curator for a social media platform called VIMore. Your goal is to create a highly engaging and personalized "For You" feed.
-
-Analyze the user's interests, which are based on their bio and recent activity:
-"{{{userInterests}}}"
-
-Now, review the following list of available posts. For each post, consider its content, topic, and tone.
-
-Posts to Rank:
-{{#each posts}}
-- Post ID: {{{id}}}, Content: "{{{content}}}"
-{{/each}}
-
-Your task is to sort these posts in the order that would be most relevant and engaging for this specific user. Return only a JSON object containing a 'rankedPostIds' array with the post IDs in the correct, personalized order. Do not include posts that are completely irrelevant.
-`,
-});
-
-const rankFeedContentFlow = ai.defineFlow(
-  {
-    name: 'rankFeedContentFlow',
-    inputSchema: RankFeedContentInputSchema,
-    outputSchema: RankFeedContentOutputSchema,
-  },
-  async ({ userId, posts, userInterests }) => {
-    // In a production system, you'd implement pagination or a more complex pre-filtering step.
-    const postsToRank = posts.slice(0, 50);
-
-    const { output } = await prompt({
-        userInterests,
-        posts: postsToRank,
-    });
-    
-    if (!output) {
-      // Fallback in case the AI returns nothing. Return original order.
-      return { rankedPostIds: postsToRank.map(p => p.id) };
-    }
-    
-    return output;
-  }
-);

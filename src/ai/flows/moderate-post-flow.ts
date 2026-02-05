@@ -8,7 +8,8 @@
  * - ModeratePostOutput - The return type for the moderatePost function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ModeratePostInputSchema = z.object({
@@ -24,38 +25,7 @@ export type ModeratePostOutput = z.infer<typeof ModeratePostOutputSchema>;
 
 
 export async function moderatePost(input: ModeratePostInput): Promise<ModeratePostOutput> {
-  return moderatePostFlow(input);
+  console.warn("AI feature 'moderatePost' is temporarily disabled.");
+  // Default to not flagging any content.
+  return { isFlagged: false };
 }
-
-
-const prompt = ai.definePrompt({
-    name: 'moderatePostPrompt',
-    model: 'openai/mixtral',
-    input: { schema: ModeratePostInputSchema },
-    output: { schema: ModeratePostOutputSchema },
-    prompt: `You are an AI content moderator for a social media platform. Your task is to review the following post content and determine if it violates the community guidelines.
-
-    Community Guidelines Summary:
-    - **No Hate Speech:** Do not promote violence, discrimination, or disparage on the basis of race, religion, gender, etc.
-    - **No Bullying or Harassment:** Do not target individuals with malicious insults, shaming, or threats.
-    - **No Dangerous Content:** Do not encourage illegal or dangerous acts.
-    - **No Spam:** Do not post repetitive, unsolicited, or commercial content.
-
-    Review the following post content. If it violates any of these guidelines, set 'isFlagged' to true and provide a brief, specific reason (e.g., "Potential hate speech," "Looks like bullying"). If it is safe, set 'isFlagged' to false. Be strict but fair.
-
-    Post Content:
-    "{{{postContent}}}"`,
-});
-
-
-const moderatePostFlow = ai.defineFlow(
-  {
-    name: 'moderatePostFlow',
-    inputSchema: ModeratePostInputSchema,
-    outputSchema: ModeratePostOutputSchema,
-  },
-  async (input) => {
-    const { output } = await prompt(input);
-    return output!;
-  }
-);

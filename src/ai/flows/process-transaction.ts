@@ -8,7 +8,8 @@
  * - ProcessTransactionOutput - The return type for the processTransaction function.
  */
 
-import {ai} from '@/ai/genkit';
+// This flow is a wrapper and does not use Genkit directly.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { processCurrencyTransaction } from '@/services/monetizationService';
 
@@ -30,23 +31,11 @@ export type ProcessTransactionOutput = z.infer<typeof ProcessTransactionOutputSc
 
 // This is the exported function that the client will call.
 export async function processTransaction(input: ProcessTransactionInput): Promise<ProcessTransactionOutput> {
-  return processTransactionFlow(input);
-}
-
-
-const processTransactionFlow = ai.defineFlow(
-  {
-    name: 'processTransactionFlow',
-    inputSchema: ProcessTransactionInputSchema,
-    outputSchema: ProcessTransactionOutputSchema,
-  },
-  async (input) => {
-    try {
-        const result = await processCurrencyTransaction(input);
-        return result;
-    } catch (error: any) {
-      console.error('Transaction failed:', error);
-      return { success: false, message: error.message || 'An unknown error occurred.' };
-    }
+  try {
+      const result = await processCurrencyTransaction(input);
+      return result;
+  } catch (error: any) {
+    console.error('Transaction failed:', error);
+    return { success: false, message: error.message || 'An unknown error occurred.' };
   }
-);
+}

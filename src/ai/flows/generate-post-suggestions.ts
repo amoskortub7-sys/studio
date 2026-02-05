@@ -9,7 +9,8 @@
  * - GeneratePostSuggestionsOutput - The return type for the generatePostSuggestions function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GeneratePostSuggestionsInputSchema = z.object({
@@ -28,32 +29,6 @@ const GeneratePostSuggestionsOutputSchema = z.object({
 export type GeneratePostSuggestionsOutput = z.infer<typeof GeneratePostSuggestionsOutputSchema>;
 
 export async function generatePostSuggestions(input: GeneratePostSuggestionsInput): Promise<GeneratePostSuggestionsOutput> {
-  return generatePostSuggestionsFlow(input);
+  console.warn("AI feature 'generatePostSuggestions' is temporarily disabled.");
+  return { suggestions: ["Feature temporarily disabled.", "Try creating a post about your favorite hobby!"] };
 }
-
-const prompt = ai.definePrompt({
-  name: 'generatePostSuggestionsPrompt',
-  model: 'openai/mixtral',
-  input: {schema: GeneratePostSuggestionsInputSchema},
-  output: {schema: GeneratePostSuggestionsOutputSchema},
-  prompt: `You are a social media expert. Your task is to suggest post topics or content based on trending news and user interests.
-
-Trending News: {{{trendingNews}}}
-User Interests: {{{interests}}}
-
-Generate a list of 3-5 engaging post suggestions that would be relevant to the user.
-
-Format the output as a JSON object with a 'suggestions' key containing an array of strings.`,
-});
-
-const generatePostSuggestionsFlow = ai.defineFlow(
-  {
-    name: 'generatePostSuggestionsFlow',
-    inputSchema: GeneratePostSuggestionsInputSchema,
-    outputSchema: GeneratePostSuggestionsOutputSchema,
-  },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
-  }
-);

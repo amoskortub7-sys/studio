@@ -7,7 +7,8 @@
  * - GenerateWeeklyChallengesOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+// AI functionality is temporarily disabled.
+// import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GenerateWeeklyChallengesInputSchema = z.object({
@@ -23,40 +24,11 @@ export type GenerateWeeklyChallengesOutput = z.infer<typeof GenerateWeeklyChalle
 
 
 export async function generateWeeklyChallenges(input: GenerateWeeklyChallengesInput): Promise<GenerateWeeklyChallengesOutput> {
-  return generateWeeklyChallengesFlow(input);
+  console.warn("AI feature 'generateWeeklyChallenges' is temporarily disabled.");
+  return { challenges: [
+    "Post one video this week.",
+    "Try out a trending filter.",
+    "Comment on 5 other posts.",
+    "Share a post to your story."
+  ]};
 }
-
-
-const prompt = ai.definePrompt({
-    name: 'generateWeeklyChallengesPrompt',
-    model: 'openai/mixtral',
-    input: { schema: GenerateWeeklyChallengesInputSchema },
-    output: { schema: GenerateWeeklyChallengesOutputSchema },
-    prompt: `You are a growth coach for social media content creators. 
-    
-    Your task is to generate a list of 4 weekly challenges to help a creator grow. The difficulty of these challenges should be tailored to their current performance tier.
-    Use the provided weekSeed to ensure the generated challenges are the same for the entire week, but different from other weeks.
-
-    Creator's Performance Tier: {{{performanceTier}}}
-    Week Seed: {{{weekSeed}}}
-    
-    Here are some difficulty guidelines:
-    - Newbie: Focus on fundamentals. Simple, low-barrier tasks like "Post one video this week" or "Try out a trending filter."
-    - Growing: Encourage consistency and exploration. Tasks like "Post 3 times this week," "Collaborate with a creator of similar size," or "Respond to 10 comments on your posts."
-    - Pro: Push for strategic growth and engagement. Tasks like "Go live for at least 15 minutes," "Create a 3-part video series," or "Launch a poll to ask your audience what they want to see."
-    
-    Generate 4 new, unique, and actionable challenges based on the creator's tier and the unique week seed.`,
-});
-
-
-const generateWeeklyChallengesFlow = ai.defineFlow(
-  {
-    name: 'generateWeeklyChallengesFlow',
-    inputSchema: GenerateWeeklyChallengesInputSchema,
-    outputSchema: GenerateWeeklyChallengesOutputSchema,
-  },
-  async (input) => {
-    const { output } = await prompt(input);
-    return output!;
-  }
-);
