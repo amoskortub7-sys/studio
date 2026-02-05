@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import Image from 'next/image';
@@ -21,11 +20,12 @@ import {
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
-import { formatTime, cn, isTippingEligible } from '@/lib/utils';
-import { useMemo } from 'react';
+import { formatTime, cn } from '@/lib/utils';
+import { useMemo, useContext } from 'react';
 import { motion, useAnimation } from 'framer-motion';
 import { SupportDialog } from '../support-dialog';
-import { mockUsers, allMockSongs } from '@/lib/data';
+import { AppContext } from '../app-shell';
+import React from 'react';
 
 const DRAG_THRESHOLD = 100;
 
@@ -50,7 +50,8 @@ export function NowPlaying() {
   } = useMusicPlayer();
   
   const controls = useAnimation();
-  const currentUser = mockUsers[0];
+  const appContext = useContext(AppContext);
+  const currentUser = appContext?.currentUser;
 
   const duration = useMemo(() => {
     if (!currentSong) return 0;
@@ -60,7 +61,7 @@ export function NowPlaying() {
 
   const currentTime = (trackProgress / 100) * duration;
 
-  if (!currentSong) return null;
+  if (!currentSong || !currentUser) return null;
 
   const closeFullScreen = () => {
     setPlayerState({ isFullScreen: false });
@@ -82,7 +83,7 @@ export function NowPlaying() {
     downloadSong(currentSong);
   }
   
-  const canBeTipped = isTippingEligible(currentSong.artist, allMockSongs);
+  const canBeTipped = currentSong.artist.followers >= 10000;
   const isOwnSong = currentSong.artist.id === currentUser.id;
 
   return (

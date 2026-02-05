@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -21,7 +22,7 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { Post, User, mockConversations, PostReaction } from '@/lib/data';
+import { Post, User, PostReaction, type Conversation } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -99,10 +100,27 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
 
 
     const handleMessage = (user: User) => {
-        if (!currentUser) return;
-        const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
-        if (conversation) {
-            router.push(`/messages?conversationId=${conversation.id}`);
+        if (!currentUser || !appContext) return;
+        const { conversations, createConversation } = appContext;
+        
+        const existingConvo = conversations.find(c => 
+          c.type === 'direct' &&
+          c.participants.length === 2 &&
+          c.participants.some(p => p.id === user.id) &&
+          c.participants.some(p => p.id === currentUser.id)
+        );
+
+        if (existingConvo) {
+          router.push(`/messages?conversationId=${existingConvo.id}`);
+        } else {
+          const newConvo: Conversation = {
+            id: `dm-${Date.now()}`,
+            type: 'direct',
+            participants: [currentUser, user],
+            messages: [],
+            unreadCount: 0,
+          };
+          createConversation(newConvo);
         }
     };
     

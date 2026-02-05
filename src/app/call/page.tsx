@@ -3,11 +3,9 @@
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Video, VideoOff, Loader2, AlertTriangle, User } from 'lucide-react';
 import AgoraRTC, { IAgoraRTCClient, IAgoraRTCRemoteUser, IMicrophoneAudioTrack, ICameraVideoTrack } from 'agora-rtc-sdk-ng';
 import { Button } from '@/components/ui/button';
-import { UserAvatar } from '@/components/user-avatar';
-import { mockUsers } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
@@ -28,6 +26,7 @@ export default function CallPage() {
   const searchParams = useSearchParams();
   const callType = searchParams.get('type') || 'video';
   const conversationId = searchParams.get('conversationId');
+  const remoteUserName = searchParams.get('remoteUserName') || 'the user';
 
   const localVideoRef = React.useRef<HTMLDivElement>(null);
   const remoteVideoRef = React.useRef<HTMLDivElement>(null);
@@ -40,8 +39,6 @@ export default function CallPage() {
   const [isCameraOff, setIsCameraOff] = React.useState(callType === 'audio');
   const [callDuration, setCallDuration] = React.useState(0);
   
-  const remoteUserDetails = mockUsers[1];
-
   // --- Call Duration Timer ---
   React.useEffect(() => {
     let timer: NodeJS.Timeout | undefined;
@@ -166,10 +163,12 @@ export default function CallPage() {
 
   if (status === 'connecting') {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-gray-900 text-white">
-        <UserAvatar user={remoteUserDetails} className="h-32 w-32 mb-4" />
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-gray-900 text-white p-4 text-center">
+        <div className="h-32 w-32 mb-4 rounded-full bg-gray-700 flex items-center justify-center">
+          <User className="h-16 w-16 text-gray-500" />
+        </div>
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="text-lg">Calling {remoteUserDetails.name}...</p>
+        <p className="text-lg">Calling {remoteUserName}...</p>
       </div>
     );
   }
@@ -196,7 +195,7 @@ export default function CallPage() {
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4">
         <div className="text-center text-white">
-            <p className="text-xl font-bold">{remoteUserDetails.name}</p>
+            <p className="text-xl font-bold">{remoteUserName}</p>
         </div>
         {status === 'connected' && 
             <div className="flex items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-sm font-mono">
@@ -214,9 +213,11 @@ export default function CallPage() {
             {!showRemoteVideo && (
                 <Card className="h-full w-full bg-gray-800/50 border-gray-700 flex flex-col items-center justify-center text-center">
                     <CardContent className="flex flex-col items-center justify-center p-6">
-                        <UserAvatar user={remoteUserDetails} className="h-40 w-40 mb-6" />
-                        <h2 className="text-3xl font-bold">{remoteUserDetails.name}</h2>
-                        {callType === 'video' && isCameraOff ? (
+                        <div className="h-40 w-40 mb-6 rounded-full bg-gray-700 flex items-center justify-center">
+                            <User className="h-24 w-24 text-gray-500" />
+                        </div>
+                        <h2 className="text-3xl font-bold">{remoteUserName}</h2>
+                        {callType === 'video' && status === 'connected' ? (
                             <p className="text-muted-foreground mt-2">Camera is off</p>
                         ) : (
                              <p className="text-muted-foreground mt-2">Audio Call</p>

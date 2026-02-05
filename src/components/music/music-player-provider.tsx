@@ -5,7 +5,6 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
 import { InterstitialAd } from './interstitial-ad';
-import { mockDownloadedSongIds } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
@@ -55,7 +54,7 @@ const initialState: MusicPlayerState = {
   isShuffled: false,
   repeatMode: 'off',
   likedSongs: new Set(),
-  downloadedSongs: new Set(mockDownloadedSongIds),
+  downloadedSongs: new Set(),
   trackProgress: 0,
   interstitialRequest: null,
 };

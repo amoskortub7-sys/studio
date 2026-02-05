@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -7,7 +8,7 @@ import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, Al
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockStories, mockConversations, User, Story, StoryHighlight, ImagePlaceholder, Post } from '@/lib/data';
+import { mockStories, type User, Story, StoryHighlight, ImagePlaceholder, Post, type Conversation } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -138,16 +139,28 @@ export default function ProfilePage() {
   };
 
   const handleMessage = () => {
-    if (isCurrentUserProfile) return;
-    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
-    if (conversation) {
-      router.push(`/messages?conversationId=${conversation.id}`);
+    if (isCurrentUserProfile || !currentUser || !appContext || !user) return;
+    const { conversations, createConversation } = appContext;
+
+    const existingConvo = conversations.find(c => 
+      c.type === 'direct' &&
+      c.participants.length === 2 &&
+      c.participants.some(p => p.id === user.id) &&
+      c.participants.some(p => p.id === currentUser.id)
+    );
+
+    if (existingConvo) {
+      router.push(`/messages?conversationId=${existingConvo.id}`);
     } else {
-        toast({
-            variant: 'destructive',
-            title: 'No conversation found',
-            description: 'Start a conversation from the messages page.',
-        });
+      // Create a new conversation
+      const newConvo: Conversation = {
+        id: `dm-${Date.now()}`,
+        type: 'direct',
+        participants: [currentUser, user],
+        messages: [],
+        unreadCount: 0,
+      };
+      createConversation(newConvo);
     }
   };
   

@@ -2,7 +2,6 @@
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
-import { goldPackages, diamondPackages } from './monetization-config';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -49,9 +48,6 @@ export type User = {
   monthlyListeners?: number;
   savedAccounts?: SavedAccount[];
 };
-
-// This will be empty now, as we fetch from Firestore
-export const mockUsers: User[] = [];
 
 export type Transaction = {
     id: string;
@@ -420,36 +416,6 @@ export let allMockThemes: ConversationTheme[] = [
 
 export const mockTransactions: Transaction[] = [];
 
-export const mockArtists: User[] = []; // Will be populated from users collection
-
-export const mockAlbums: Album[] = [];
-
-export let allMockSongs: Song[] = [];
-
-export const mockPlaylists: Playlist[] = [];
-
-export const mockMusicFeed: MusicFeedItem[] = [];
-
-export const mockRecentlyPlayed: (Album | Playlist)[] = [];
-
-export const mockMadeForYou: Playlist[] = [];
-
-export let mockPosts: Post[] = [];
-
-export let mockStories: Story[] = [];
-
-export let mockConversations: Conversation[] = [];
-
-export const mockSavedPlaylists: string[] = ['playlist-1', 'playlist-3'];
-export const mockSavedAlbums: string[] = ['album-2', 'album-4'];
-export const mockDownloadedSongIds: string[] = [];
-
-export const mockSuggestions: User[] = [];
-
-export const mockFollowers: User[] = [];
-
-export let mockFriends: User[] = [];
-
 export const mockBadges: Badge[] = [
     { id: 'b1', title: 'Creator I', description: 'Reach 1,000 followers', icon: Users2, progress: 100 },
     { id: 'b2', title: 'Creator II', description: 'Reach 10,000 followers', icon: Crown, progress: 18 },
@@ -621,12 +587,12 @@ export const mockDiamondGifts: Gift[] = [
     { id: 'd50', name: 'Diamond Heart', icon: '💎', price: 50, currency: 'diamond' },
 ];
 
-export let mockNotifications: AppNotification[] = [];
-
-export const guideArticles: GuideArticleContent[] = [
-    {id: 'g1', icon: ReceiptText, title: 'How to Write Engaging Captions', content: '...'},
-    {id: 'g2', icon: Video, title: '5 Tips for Better Lighting', content: '...'},
-    {id: 'g3', icon: Users, title: 'Understanding Your Audience', content: '...'},
+export const mockTrendingItems: TrendingItem[] = [
+  { id: 't1', type: 'hashtag', title: '#VIMoreLaunch', postsCount: 15200, url: '#' },
+  { id: 't2', type: 'sound', title: 'Sunset Vibes - Leo Garcia', postsCount: 12500, url: '#' },
+  { id: 't3', type: 'hashtag', title: '#CreativeChallenge', postsCount: 9800, url: '#' },
+  { id: 't4', type: 'hashtag', title: '#FoodieFriday', postsCount: 8100, url: '#' },
+  { id: 't5', type: 'sound', title: 'Ocean Drive - Mia Wong', postsCount: 6500, url: '#' },
 ];
 
 export const isSuperAdmin = (user: User): boolean => {

@@ -10,12 +10,10 @@ import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
-import { isTippingEligible } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { getPlaylistById } from '@/services/musicService';
 import { getUser } from '@/services/userService';
 import type { Playlist, User } from '@/lib/data';
-import { allMockSongs } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
 
 
@@ -66,7 +64,7 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
   }
   
   const isOwnPlaylist = creator?.id === currentUser.id;
-  const canBeTipped = creator ? isTippingEligible(creator, allMockSongs) : false;
+  const canBeTipped = creator ? creator.followers >= 10000 : false;
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">

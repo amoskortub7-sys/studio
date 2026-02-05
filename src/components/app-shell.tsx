@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { mockConversations, type Conversation, type User as UserType } from '@/lib/data';
+import { type Conversation, type User as UserType } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
-  const [conversations, setConversations] = React.useState(mockConversations);
+  const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
 
   const [authIsLoading, setAuthIsLoading] = React.useState(true);
@@ -200,18 +200,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // --- End Notification State ---
 
   const handleUpdateConversation = (updatedConvo: Conversation) => {
-    setConversations(prev => {
-      const newConversations = prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c));
-      const mockIndex = mockConversations.findIndex(c => c.id === updatedConvo.id);
-      if (mockIndex > -1) {
-        mockConversations[mockIndex] = updatedConvo;
-      }
-      return newConversations;
-    });
+    setConversations(prev => 
+      prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c))
+    );
   };
   
   const handleCreateConversation = (newConvo: Conversation) => {
-     if (newConvo.type === 'direct') {
+    if (newConvo.type === 'direct') {
         const existingConvo = conversations.find(c => 
             c.type === 'direct' &&
             c.participants.length === 2 &&
@@ -222,9 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             return;
         }
     }
-
     setConversations(prev => [newConvo, ...prev]);
-    mockConversations.unshift(newConvo); // Persist for mock
     router.push(`/messages?conversationId=${newConvo.id}`);
   }
 

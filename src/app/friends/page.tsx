@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -7,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { User, mockConversations } from '@/lib/data';
+import { User, type Conversation } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Search, MessageCircle, ChevronDown, Loader2 } from 'lucide-react';
@@ -169,6 +170,7 @@ interface UserListCardProps {
 function UserListCard({ users, onAction, title, description, friendsList, followersList, currentUser }: UserListCardProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const router = useRouter();
+  const appContext = React.useContext(AppContext);
 
   const filteredUsers = users.filter(
     (user) =>
@@ -177,12 +179,27 @@ function UserListCard({ users, onAction, title, description, friendsList, follow
   );
   
   const handleMessage = (user: User) => {
-    const conversation = mockConversations.find(c => c.participants.some(p => p.id === user.id) && c.participants.some(p => p.id === currentUser.id));
-    if (conversation) {
-      router.push(`/messages?conversationId=${conversation.id}`);
+    if (!currentUser || !appContext) return;
+    const { conversations, createConversation } = appContext;
+
+    const existingConvo = conversations.find(c => 
+      c.type === 'direct' &&
+      c.participants.length === 2 &&
+      c.participants.some(p => p.id === user.id) &&
+      c.participants.some(p => p.id === currentUser.id)
+    );
+
+    if (existingConvo) {
+      router.push(`/messages?conversationId=${existingConvo.id}`);
     } else {
-      // In a real app, we would create a new conversation here
-      alert("No conversation found. Start one from the messages page.");
+      const newConvo: Conversation = {
+        id: `dm-${Date.now()}`,
+        type: 'direct',
+        participants: [currentUser, user],
+        messages: [],
+        unreadCount: 0,
+      };
+      createConversation(newConvo);
     }
   };
 

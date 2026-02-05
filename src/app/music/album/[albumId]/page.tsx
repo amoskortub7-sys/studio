@@ -10,12 +10,11 @@ import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
-import { isTippingEligible } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { BoostPostDialog } from '@/components/boost-post-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { getAlbumById } from '@/services/musicService';
-import { mockUsers, allMockSongs, type Post, type Album } from '@/lib/data';
+import { type Post, type Album } from '@/lib/data';
 import { AppContext } from '@/components/app-shell';
 
 export default function AlbumPage({ params }: { params: { albumId: string } }) {
@@ -73,7 +72,7 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
 
   const creator = album.artist;
   const isOwnAlbum = creator?.id === currentUser.id;
-  const canBeTipped = isTippingEligible(creator, allMockSongs);
+  const canBeTipped = creator.followers >= 10000;
 
 
   return (

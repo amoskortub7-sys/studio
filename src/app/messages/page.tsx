@@ -44,7 +44,7 @@ import {
     FileVideo,
     MapPin,
 } from 'lucide-react';
-import { mockConversations, mockUsers, getImage, allMockThemes, mockPosts } from '@/lib/data';
+import { getImage, allMockThemes, mockPosts } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -84,10 +84,8 @@ export default function MessagesPage() {
   const appContext = React.useContext(AppContext);
   const selectedConversationId = searchParams.get('conversationId');
 
-  const [conversations, setConversations] = React.useState(mockConversations);
-  
   if (!appContext) return null;
-  const { currentUser, isFreeMode } = appContext;
+  const { currentUser, isFreeMode, conversations, updateConversation, createConversation } = appContext;
 
   const selectedConvo = React.useMemo(() => {
     return conversations.find(c => c.id === selectedConversationId);
@@ -100,7 +98,7 @@ export default function MessagesPage() {
     const callDuration = searchParams.get('callDuration');
     const callType = searchParams.get('callType');
     
-    if (callEnded === 'true' && conversationId && callDuration) {
+    if (callEnded === 'true' && conversationId && callDuration && currentUser) {
       const convoToUpdate = conversations.find(c => c.id === conversationId);
       if (convoToUpdate) {
         const durationFormatted = formatTime(parseInt(callDuration, 10));
@@ -121,8 +119,7 @@ export default function MessagesPage() {
             const updatedMessages = [...convoToUpdate.messages, callMessage];
             const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
             
-            // This is a key change: update the state in a safe way
-            handleUpdateConversation(updatedConvo);
+            updateConversation(updatedConvo);
         }
 
         // Clean up URL params to prevent re-triggering
@@ -133,7 +130,7 @@ export default function MessagesPage() {
         router.replace(`/messages?${newParams.toString()}`, { scroll: false });
       }
     }
-  }, [searchParams, conversations, router, currentUser]);
+  }, [searchParams, conversations, router, currentUser, updateConversation]);
   
   const getParticipant = (convo: Conversation): User | undefined => {
     if (convo.type === 'direct' && convo.participants) {
@@ -151,43 +148,12 @@ export default function MessagesPage() {
     router.push('/messages');
   };
 
- const handleUpdateConversation = (updatedConvo: Conversation) => {
-    setConversations(prev => {
-      const newConversations = prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c));
-      // Also update the mockConversations array to persist changes across navigations
-      const mockIndex = mockConversations.findIndex(c => c.id === updatedConvo.id);
-      if (mockIndex > -1) {
-        mockConversations[mockIndex] = updatedConvo;
-      }
-      return newConversations;
-    });
-  };
-  
-  const handleCreateConversation = (newConvo: Conversation) => {
-    // Check if a conversation with these participants already exists for direct messages
-    if (newConvo.type === 'direct') {
-        const existingConvo = conversations.find(c => 
-            c.type === 'direct' &&
-            c.participants.length === 2 &&
-            c.participants.every(p => newConvo.participants.some(np => np.id === p.id))
-        );
-        if (existingConvo) {
-            handleSelectConvo(existingConvo.id);
-            return;
-        }
-    }
-
-    setConversations(prev => [newConvo, ...prev]);
-    mockConversations.unshift(newConvo); // Persist for mock
-    handleSelectConvo(newConvo.id);
-  }
-
   // On mobile, if a conversation is selected, we render ONLY the ChatView.
   // We wrap it in a div that ensures it takes full screen height.
   if (isMobile && selectedConvo) {
     return (
       <div className="h-screen">
-        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
       </div>
     );
   }
@@ -199,16 +165,16 @@ export default function MessagesPage() {
           conversations={conversations}
           onSelectConvo={handleSelectConvo}
           selectedConvoId={selectedConvo?.id}
-          onUpdateConversation={handleUpdateConversation}
+          onUpdateConversation={updateConversation}
           currentUser={currentUser}
           getParticipant={getParticipant}
-          onCreateConversation={handleCreateConversation}
+          onCreateConversation={createConversation}
         />
       </div>
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={handleUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+          <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -275,6 +241,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
                         onClick={() => onSelectConvo(convo.id)}
                         onUpdateConversation={onUpdateConversation}
                         getParticipant={getParticipant}
+                        currentUser={currentUser}
                       />
                     ))}
                 </div>
@@ -287,6 +254,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
                 onClick={() => onSelectConvo(convo.id)}
                 onUpdateConversation={onUpdateConversation}
                 getParticipant={getParticipant}
+                currentUser={currentUser}
               />
             ))}
              {filteredConversations.length === 0 && (
@@ -300,7 +268,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
   );
 }
 
-function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, getParticipant }: { convo: Conversation, isSelected: boolean, onClick: () => void; onUpdateConversation: (convo: Conversation) => void; getParticipant: (convo: Conversation) => User | undefined;}) {
+function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, getParticipant, currentUser }: { convo: Conversation, isSelected: boolean, onClick: () => void; onUpdateConversation: (convo: Conversation) => void; getParticipant: (convo: Conversation) => User | undefined; currentUser: User;}) {
   const lastMessage = convo.messages[convo.messages.length - 1];
   const participant = getParticipant(convo);
   const isGroup = convo.type === 'group';
@@ -319,7 +287,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     let content = message.content;
     let prefix = '';
     
-    if (isGroup && message.sender.id !== mockUsers[0].id) {
+    if (isGroup && message.sender.id !== currentUser.id) {
       prefix = `${getDisplayName(message.sender).split(' ')[0]}: `;
     }
 
