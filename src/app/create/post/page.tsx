@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Post, LinkPreview as LinkPreviewType, isSuperAdmin } from '@/lib/data';
+import { Post, LinkPreview as LinkPreviewType, isSuperAdmin, User } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -48,6 +48,7 @@ import { Badge } from '@/components/ui/badge';
 import { AppContext } from '@/components/app-shell';
 import { createPost } from '@/services/postService';
 import { uploadFile } from '@/services/storageService';
+import { getUsers } from '@/services/userService';
 
 
 const audienceOptions = [
@@ -279,9 +280,6 @@ export default function CreatePostPage() {
               onChange={(e) => setContent(e.target.value)}
             />
              <div className="mt-4 flex gap-2">
-                <AddHashtagsDialog onHashtagSelect={appendToContent}>
-                    <Button variant="secondary" size="sm"><Hash className="h-4 w-4 mr-1"/> Hashtags</Button>
-                </AddHashtagsDialog>
                 <MentionPeopleDialog onMention={appendToContent}>
                     <Button variant="secondary" size="sm"><AtSign className="h-4 w-4 mr-1"/> Mention</Button>
                 </MentionPeopleDialog>
@@ -447,8 +445,13 @@ function AddLinkDialog({ children, setLinkPreview }: { children: React.ReactNode
 
 function MentionPeopleDialog({ children, onMention }: { children: React.ReactNode; onMention: (text: string) => void; }) {
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [allUsers, setAllUsers] = React.useState<User[]>([]);
+
+  React.useEffect(() => {
+    getUsers().then(setAllUsers);
+  }, []);
   
-  const filteredUsers = mockUsers.filter(u => 
+  const filteredUsers = allUsers.filter(u => 
     u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
     u.username.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -484,40 +487,6 @@ function MentionPeopleDialog({ children, onMention }: { children: React.ReactNod
       </DialogContent>
     </Dialog>
   );
-}
-
-function AddHashtagsDialog({ children, onHashtagSelect }: { children: React.ReactNode; onHashtagSelect: (text: string) => void; }) {
-  const trendingHashtags = mockTrendingItems.filter(item => item.type === 'hashtag');
-
-  return (
-     <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add Hashtags</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-            <ScrollArea className="h-80">
-                <div className="flex flex-col gap-2 p-1">
-                    {trendingHashtags.map(item => (
-                        <DialogClose key={item.id} asChild>
-                            <button className="flex items-center gap-3 p-2 rounded-md hover:bg-accent text-left w-full" onClick={() => onHashtagSelect(item.title)}>
-                                <div className="p-2 bg-secondary rounded-md">
-                                    <Hash className="h-5 w-5 text-secondary-foreground" />
-                                </div>
-                                <div>
-                                    <p className="font-semibold">{item.title}</p>
-                                    <p className="text-sm text-muted-foreground">{item.postsCount.toLocaleString()} posts</p>
-                                </div>
-                            </button>
-                        </DialogClose>
-                    ))}
-                </div>
-            </ScrollArea>
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 function LockPostButton({ onSetPrice, children }: { onSetPrice: (price: number | null) => void; children: React.ReactNode }) {
