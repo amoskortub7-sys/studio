@@ -38,7 +38,7 @@ import { AppContext } from '@/components/app-shell';
 import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
-import { getPosts } from '@/services/postService';
+import { getPosts, updatePost } from '@/services/postService';
 import { processTransaction } from '@/ai/flows/process-transaction';
 
 
@@ -62,10 +62,7 @@ export default function ProfilePage() {
   const currentUser = appContext?.currentUser;
   const isFreeMode = appContext?.isFreeMode;
 
-  const isCurrentUserProfile = user?.id === currentUser?.id;
-
   const [isFollowing, setIsFollowing] = React.useState(false);
-  const [followersCount, setFollowersCount] = React.useState(0);
   const [isSubscribed, setIsSubscribed] = React.useState(false);
 
   React.useEffect(() => {
@@ -76,7 +73,6 @@ export default function ProfilePage() {
         const fetchedUser = await getUser(username as string, 'username');
         if (fetchedUser) {
           setUser(fetchedUser);
-          setFollowersCount(fetchedUser.followers);
           
           const [userPosts, userFollowers, userFollowing] = await Promise.all([
             getPosts(fetchedUser.id),
@@ -104,6 +100,8 @@ export default function ProfilePage() {
     fetchData();
   }, [username, currentUser]);
 
+  const isCurrentUserProfile = user?.id === currentUser?.id;
+
 
   if (isLoading || !user || !currentUser || !appContext) {
     return <ProfileLoading />;
@@ -115,7 +113,14 @@ export default function ProfilePage() {
     // Optimistic UI update
     const currentlyFollowing = isFollowing;
     setIsFollowing(!currentlyFollowing);
-    setFollowersCount(prev => currentlyFollowing ? prev - 1 : prev + 1);
+    
+    // Optimistically update followers list for the viewed profile
+    if (currentlyFollowing) {
+        setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
+    } else {
+        setFollowers(prev => [...prev, currentUser]);
+    }
+
 
     try {
         await toggleFollow(currentUser.id, user.id, currentlyFollowing);
@@ -123,7 +128,11 @@ export default function ProfilePage() {
     } catch (error) {
         // Revert UI on error
         setIsFollowing(currentlyFollowing);
-        setFollowersCount(prev => currentlyFollowing ? prev + 1 : prev - 1);
+         if (currentlyFollowing) {
+            setFollowers(prev => [...prev, currentUser]);
+        } else {
+            setFollowers(prev => prev.filter(f => f.id !== currentUser.id));
+        }
         toast({ variant: 'destructive', title: 'Action failed', description: 'Please try again.' });
     }
   };
@@ -154,7 +163,9 @@ export default function ProfilePage() {
       const result = await subscribeToCreator(currentUser.id, user.id, currentlySubscribed);
       
       if (result.success) {
-        setCurrentUser({ ...currentUser!, diamonds: result.newBalance! });
+        if (result.newBalance !== undefined) {
+           setCurrentUser({ ...currentUser!, diamonds: result.newBalance });
+        }
         toast({ title: result.message });
       } else {
         // Revert UI on failure
@@ -236,6 +247,26 @@ export default function ProfilePage() {
       toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not save your changes.' });
     }
   };
+
+  const handleBoostPost = async (postId: string) => {
+    try {
+        await updatePost(postId, { isBoosted: true });
+        setUserPosts(prevPosts => 
+          prevPosts.map(p => 
+            p.id === postId ? { ...p, isBoosted: true } : p
+          )
+        );
+        toast({
+          title: "Post Boosted!",
+          description: "Your post is now being shown to a wider audience.",
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to boost post',
+        })
+    }
+  };
   
   const isEligibleForSubscription = user.followers > 50000;
 
@@ -299,12 +330,12 @@ export default function ProfilePage() {
                     <div className="mt-2 flex justify-center gap-4 text-sm">
                         <UserListDialog title="Followers" users={followers}>
                             <button className="hover:underline">
-                                <strong>{formatNumber(followersCount)}</strong> followers
+                                <strong>{formatNumber(followers.length)}</strong> followers
                             </button>
                         </UserListDialog>
                         <UserListDialog title="Following" users={following}>
                             <button className="hover:underline">
-                                <strong>{formatNumber(user.following)}</strong> following
+                                <strong>{formatNumber(following.length)}</strong> following
                             </button>
                         </UserListDialog>
                     </div>
@@ -400,11 +431,11 @@ export default function ProfilePage() {
                     <p className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2 px-1">
                       <Pin className="w-4 h-4" /> Pinned Post
                     </p>
-                    <PostCard post={pinnedPost} onBoostPost={() => {}} />
+                    <PostCard post={pinnedPost} onBoostPost={() => handleBoostPost(pinnedPost.id)} />
                   </div>
                 )}
                 {otherPosts.map((post) => (
-                    <PostCard key={post.id} post={post} onBoostPost={() => {}} />
+                    <PostCard key={post.id} post={post} onBoostPost={() => handleBoostPost(post.id)} />
                 ))}
                 {userPosts.length === 0 && (
                     <Card className="flex h-48 items-center justify-center rounded-lg border">

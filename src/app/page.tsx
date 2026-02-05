@@ -3,14 +3,14 @@
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { Post, mockPosts } from '@/lib/data';
+import { Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/components/app-shell';
-import { getPosts } from '@/services/postService';
+import { getPosts, updatePost } from '@/services/postService';
 import { Loader2 } from 'lucide-react';
 
 export default function HomePage() {
@@ -32,25 +32,41 @@ export default function HomePage() {
 
         // AI Ranking
         const postSnippets = allPosts.map(p => ({ id: p.id, content: p.content.slice(0, 100), authorId: p.author.id }));
-        const rankedResult = await rankFeedContent({
-            userId: currentUser.id,
-            posts: postSnippets,
-            userInterests: userInterests
-        });
+        
+        let rankedPosts: Post[] = [];
+        let unrankedPosts: Post[] = [...allPosts];
 
-        const rankedPosts = rankedResult.rankedPostIds.map(id => allPosts.find(p => p.id === id)).filter(Boolean) as Post[];
-        const unrankedPosts = allPosts.filter(p => !rankedResult.rankedPostIds.includes(p.id));
+        try {
+            const rankedResult = await rankFeedContent({
+                userId: currentUser.id,
+                posts: postSnippets,
+                userInterests: userInterests
+            });
+            
+            if (rankedResult && rankedResult.rankedPostIds) {
+                 rankedPosts = rankedResult.rankedPostIds.map(id => allPosts.find(p => p.id === id)).filter(Boolean) as Post[];
+                 unrankedPosts = allPosts.filter(p => !rankedResult.rankedPostIds.includes(p.id));
+            }
+
+        } catch (aiError) {
+             console.error("AI ranking failed, showing chronological feed:", aiError);
+             toast({
+                variant: "default",
+                title: "Could not get personalized feed",
+                description: "Showing latest posts instead.",
+            });
+        }
         
         setPosts([...rankedPosts, ...unrankedPosts]);
 
       } catch (error) {
-        console.error("Failed to get personalized feed:", error);
+        console.error("Failed to get posts:", error);
         toast({
           variant: "destructive",
-          title: "Could not load personalized feed",
-          description: "Showing default feed.",
+          title: "Could not load feed",
+          description: "There was an issue fetching posts from the server.",
         });
-        setPosts(mockPosts);
+        setPosts([]); // Set to empty on error
       } finally {
         setIsLoading(false);
       }
@@ -60,16 +76,24 @@ export default function HomePage() {
   }, [currentUser, toast]);
 
 
-  const handleBoostPost = (postId: string) => {
-    setPosts(prevPosts => 
-      prevPosts.map(p => 
-        p.id === postId ? { ...p, isBoosted: true } : p
-      )
-    );
-    toast({
-      title: "Post Boosted!",
-      description: "Your post is now being shown to a wider audience.",
-    });
+  const handleBoostPost = async (postId: string) => {
+    try {
+        await updatePost(postId, { isBoosted: true });
+        setPosts(prevPosts => 
+          prevPosts.map(p => 
+            p.id === postId ? { ...p, isBoosted: true } : p
+          )
+        );
+        toast({
+          title: "Post Boosted!",
+          description: "Your post is now being shown to a wider audience.",
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to boost post',
+        })
+    }
   };
 
   const adFrequency = 4;
@@ -107,5 +131,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    
