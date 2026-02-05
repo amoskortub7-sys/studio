@@ -9,21 +9,10 @@
  */
 
 // This flow is a wrapper and does not use Genkit directly.
-// import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
 import { executeVerificationPurchase } from '@/services/monetizationService';
 
-const PurchaseVerificationInputSchema = z.object({
-  userId: z.string().describe('The ID of the user purchasing verification.'),
-});
-export type PurchaseVerificationInput = z.infer<typeof PurchaseVerificationInputSchema>;
-
-const PurchaseVerificationOutputSchema = z.object({
-  success: z.boolean().describe('Whether the purchase was successful.'),
-  message: z.string().describe('A message describing the outcome.'),
-  newBalance: z.number().optional().describe('The new diamond balance of the user.'),
-});
-export type PurchaseVerificationOutput = z.infer<typeof PurchaseVerificationOutputSchema>;
+export type PurchaseVerificationInput = any;
+export type PurchaseVerificationOutput = any;
 
 export async function purchaseVerification(input: PurchaseVerificationInput): Promise<PurchaseVerificationOutput> {
   try {

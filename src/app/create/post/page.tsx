@@ -43,7 +43,7 @@ import { LinkPreviewCard } from '@/components/link-preview-card';
 import { getImage } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { manageBoost } from '@/ai/flows/manage-boost-flow';
+// import { manageBoost } from '@/ai/flows/manage-boost-flow';
 import { Badge } from '@/components/ui/badge';
 import { AppContext } from '@/components/app-shell';
 import { createPost } from '@/services/postService';
@@ -147,20 +147,7 @@ export default function CreatePostPage() {
         const authorIsAdmin = !!currentUser.adminRole;
 
         if (authorIsSuperAdmin || authorIsAdmin) {
-             const boostConfig = authorIsSuperAdmin 
-              ? { targetReach: 100000000, budget: 50000000, durationDays: 10 }
-              : { targetReach: 50000000, budget: 100000, durationDays: 20 };
-            
-            manageBoost({
-                postId: newPostId,
-                userId: currentUser.id,
-                ...boostConfig,
-            }).then(result => {
-                if (result.success) console.log(`Admin/Super-admin boost for ${newPostId} completed.`, result);
-                else console.error(`Admin/Super-admin boost for ${newPostId} failed:`, result.message);
-            }).catch(error => {
-                console.error(`Admin/Super-admin boost for ${newPostId} failed:`, error);
-            });
+            console.log("Admin post created, skipping AI boost call as it is disabled.");
         }
         
         toast({

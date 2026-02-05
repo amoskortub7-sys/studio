@@ -79,7 +79,7 @@ import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
+// import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -1061,24 +1061,18 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
 
 function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
     const { toast } = useToast();
-    const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: ModeratePostOutput })[]>([]);
+    const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: any })[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
     
     const scanPosts = async () => {
         setIsLoading(true);
-        const results: (Post & { moderationResult: ModeratePostOutput })[] = [];
-        for (const post of allPosts) {
-            if (!post.content) continue;
-            try {
-                const result = await moderatePost({ postContent: post.content });
-                if (result.isFlagged) {
-                    results.push({ ...post, moderationResult: result });
-                }
-            } catch (error) {
-                console.error(`Failed to moderate post ${post.id}`, error);
-            }
-        }
-        setFlaggedPosts(results);
+        // AI call is disabled.
+        toast({
+          variant: 'destructive',
+          title: 'AI Moderation Disabled',
+          description: 'This feature is temporarily unavailable.',
+        });
+        setFlaggedPosts([]);
         setIsLoading(false);
     };
 

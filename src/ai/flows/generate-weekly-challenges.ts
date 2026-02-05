@@ -8,19 +8,9 @@
  */
 
 // AI functionality is temporarily disabled.
-// import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
 
-const GenerateWeeklyChallengesInputSchema = z.object({
-  performanceTier: z.string().describe("The creator's current performance tier (e.g., 'Newbie', 'Growing', 'Pro')."),
-  weekSeed: z.string().describe("A unique seed for the week (e.g., '2024-W28') to ensure challenge consistency for the entire week."),
-});
-export type GenerateWeeklyChallengesInput = z.infer<typeof GenerateWeeklyChallengesInputSchema>;
-
-const GenerateWeeklyChallengesOutputSchema = z.object({
-  challenges: z.array(z.string()).describe('A list of 3-5 unique and engaging weekly challenges for a content creator.'),
-});
-export type GenerateWeeklyChallengesOutput = z.infer<typeof GenerateWeeklyChallengesOutputSchema>;
+export type GenerateWeeklyChallengesInput = any;
+export type GenerateWeeklyChallengesOutput = any;
 
 
 export async function generateWeeklyChallenges(input: GenerateWeeklyChallengesInput): Promise<GenerateWeeklyChallengesOutput> {

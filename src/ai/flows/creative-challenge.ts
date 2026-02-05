@@ -8,18 +8,9 @@
  */
 
 // AI functionality is temporarily disabled.
-// import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
 
-const GenerateCreativeChallengeInputSchema = z.object({
-  interests: z.string().describe('A comma-separated list of the creator\'s interests (e.g., cooking, photography, comedy).'),
-});
-export type GenerateCreativeChallengeInput = z.infer<typeof GenerateCreativeChallengeInputSchema>;
-
-const GenerateCreativeChallengeOutputSchema = z.object({
-  challenge: z.string().describe('A unique and engaging creative challenge for a content creator.'),
-});
-export type GenerateCreativeChallengeOutput = z.infer<typeof GenerateCreativeChallengeOutputSchema>;
+export type GenerateCreativeChallengeInput = any;
+export type GenerateCreativeChallengeOutput = any;
 
 
 export async function generateCreativeChallenge(input: GenerateCreativeChallengeInput): Promise<GenerateCreativeChallengeOutput> {

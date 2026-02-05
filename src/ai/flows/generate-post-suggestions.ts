@@ -10,23 +10,9 @@
  */
 
 // AI functionality is temporarily disabled.
-// import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
 
-const GeneratePostSuggestionsInputSchema = z.object({
-  interests: z
-    .string()
-    .describe('A comma separated list of user interests (e.g. sports, technology, cooking).'),
-  trendingNews: z.string().describe('A summary of trending news topics.'),
-});
-export type GeneratePostSuggestionsInput = z.infer<typeof GeneratePostSuggestionsInputSchema>;
-
-const GeneratePostSuggestionsOutputSchema = z.object({
-  suggestions: z
-    .array(z.string())
-    .describe('An array of suggested post topics or content.'),
-});
-export type GeneratePostSuggestionsOutput = z.infer<typeof GeneratePostSuggestionsOutputSchema>;
+export type GeneratePostSuggestionsInput = any;
+export type GeneratePostSuggestionsOutput = any;
 
 export async function generatePostSuggestions(input: GeneratePostSuggestionsInput): Promise<GeneratePostSuggestionsOutput> {
   console.warn("AI feature 'generatePostSuggestions' is temporarily disabled.");

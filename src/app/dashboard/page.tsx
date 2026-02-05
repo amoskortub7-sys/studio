@@ -15,9 +15,9 @@ import {
 import { type GuideArticleContent, type Challenge, type Badge as BadgeType, type User, type Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
-import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
+// import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
+// import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
+// import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
@@ -32,7 +32,7 @@ import { getWeek } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CreatePostForm } from '@/components/create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { getEarnings } from '@/services/monetizationService';
 import { getPosts } from '@/services/postService';
 import { getFollowers } from '@/services/userService';
@@ -238,24 +238,14 @@ function AIPostSuggestionsCard() {
         if (!user) return;
         setIsLoading(true);
         setSuggestions([]);
-        try {
-            // Using a generic trending topic as we can't generate this dynamically yet.
-            const trendingTopics = "sports, technology, cooking"; 
-            const result = await generatePostSuggestions({
-                interests: user.bio,
-                trendingNews: trendingTopics,
-            });
-            setSuggestions(result.suggestions);
-        } catch (error) {
-            console.error(error);
-            toast({
-                variant: 'destructive',
-                title: 'Error generating suggestions',
-                description: 'Could not connect to the AI service. Please try again later.'
-            });
-        } finally {
-            setIsLoading(false);
-        }
+        // AI functionality is disabled.
+        toast({
+            variant: 'destructive',
+            title: 'AI Feature Disabled',
+            description: 'This feature is temporarily unavailable.',
+        });
+        setSuggestions(["Feature temporarily disabled.", "Try creating a post about your favorite hobby!"]);
+        setIsLoading(false);
     };
     
     return (
@@ -296,19 +286,14 @@ function AICreativeChallengeCard() {
     if (!user) return;
     setIsLoading(true);
     setChallenge('');
-    try {
-      const result = await generateCreativeChallenge({ interests: user.bio });
-      setChallenge(result.challenge);
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: 'Error Generating Challenge',
-        description: 'Could not connect to the AI service. Please try again.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    // AI functionality is disabled.
+    toast({
+      variant: 'destructive',
+      title: 'AI Feature Disabled',
+      description: 'This feature is temporarily unavailable.',
+    });
+    setChallenge("Create a 15-second video that tells a story without any dialogue.");
+    setIsLoading(false);
   };
 
   return (
@@ -390,40 +375,11 @@ function WeeklyChecklistCard() {
   React.useEffect(() => {
     if (!currentUser) return;
 
-    const getPerformanceTier = () => {
-        if (currentUser.followers < 1000) return 'Newbie';
-        if (currentUser.followers < 10000) return 'Growing';
-        return 'Pro';
-    };
-
     const fetchChallenges = async () => {
       setIsLoading(true);
-      try {
-        const tier = getPerformanceTier();
-        const weekSeed = `${new Date().getFullYear()}-W${getWeek(new Date())}`;
-
-        const result = await generateWeeklyChallenges({ 
-            performanceTier: tier,
-            weekSeed,
-        });
-
-        const newChallenges = result.challenges.map((text, i) => ({
-          id: `ai-challenge-${Date.now()}-${i}`,
-          text,
-          isCompleted: false,
-        }));
-        setChallenges(newChallenges);
-      } catch (error) {
-        console.error(error);
-        toast({
-          variant: 'destructive',
-          title: 'Error Generating Challenges',
-          description: 'Could not connect to the AI service. Please try again later.',
-        });
-        setChallenges(initialChallenges); // Fallback to initial mock data on error
-      } finally {
-        setIsLoading(false);
-      }
+      // AI functionality is disabled.
+      setChallenges(initialChallenges);
+      setIsLoading(false);
     };
 
     fetchChallenges();

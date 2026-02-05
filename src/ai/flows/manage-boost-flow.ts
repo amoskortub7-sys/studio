@@ -9,29 +9,11 @@
  */
 
 // AI functionality is temporarily disabled.
-// import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
 import { initiateBoost } from '@/services/postService';
 
 // Schemas
-const ManageBoostInputSchema = z.object({
-  postId: z.string().describe('The ID of the post to be boosted.'),
-  userId: z.string().describe('The ID of the user boosting the post.'),
-  targetReach: z.number().describe('The desired number of unique users to reach.'),
-  budget: z.number().describe('The total budget for the boost in Diamonds.'),
-  durationDays: z.number().describe('The number of days the campaign should run.'),
-});
-export type ManageBoostInput = z.infer<typeof ManageBoostInputSchema>;
-
-const ManageBoostOutputSchema = z.object({
-  success: z.boolean().describe('Whether the boost was successfully initiated.'),
-  message: z.string().describe('A message describing the outcome.'),
-  finalReach: z.number().optional().describe('The total reach achieved by the campaign.'),
-  budgetSpent: z.number().optional().describe('The total budget spent.'),
-  status: z.enum(['COMPLETED', 'BUDGET_EXCEEDED', 'FAILED', 'REJECTED']).optional().describe('The final status of the campaign.'),
-  summary: z.string().optional().describe('A summary of the campaign\'s performance and the actions taken.'),
-});
-export type ManageBoostOutput = z.infer<typeof ManageBoostOutputSchema>;
+export type ManageBoostInput = any;
+export type ManageBoostOutput = any;
 
 
 // --- Exported Function ---

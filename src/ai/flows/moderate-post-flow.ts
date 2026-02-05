@@ -9,19 +9,8 @@
  */
 
 // AI functionality is temporarily disabled.
-// import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-
-const ModeratePostInputSchema = z.object({
-  postContent: z.string().describe('The text content of the user\'s post.'),
-});
-export type ModeratePostInput = z.infer<typeof ModeratePostInputSchema>;
-
-const ModeratePostOutputSchema = z.object({
-  isFlagged: z.boolean().describe('Whether the post should be flagged for review.'),
-  reason: z.string().optional().describe('A brief reason why the post was flagged (e.g., "Potential bullying", "Hate speech").'),
-});
-export type ModeratePostOutput = z.infer<typeof ModeratePostOutputSchema>;
+export type ModeratePostInput = any;
+export type ModeratePostOutput = any;
 
 
 export async function moderatePost(input: ModeratePostInput): Promise<ModeratePostOutput> {

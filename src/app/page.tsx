@@ -7,7 +7,7 @@ import { Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
-import { rankFeedContent } from '@/ai/flows/rank-feed-content';
+// import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/components/app-shell';
 import { getPosts, updatePost } from '@/services/postService';
@@ -27,37 +27,12 @@ export default function HomePage() {
       
       setIsLoading(true);
       try {
-        const userInterests = `Interests: ${currentUser.bio}. Following: ${currentUser.following} creators.`;
         const allPosts = await getPosts();
-
-        // AI Ranking
-        const postSnippets = allPosts.map(p => ({ id: p.id, content: p.content.slice(0, 100), authorId: p.author.id }));
         
-        let rankedPosts: Post[] = [];
-        let unrankedPosts: Post[] = [...allPosts];
+        // AI ranking is disabled.
+        const rankedPosts = allPosts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-        try {
-            const rankedResult = await rankFeedContent({
-                userId: currentUser.id,
-                posts: postSnippets,
-                userInterests: userInterests
-            });
-            
-            if (rankedResult && rankedResult.rankedPostIds) {
-                 rankedPosts = rankedResult.rankedPostIds.map(id => allPosts.find(p => p.id === id)).filter(Boolean) as Post[];
-                 unrankedPosts = allPosts.filter(p => !rankedResult.rankedPostIds.includes(p.id));
-            }
-
-        } catch (aiError) {
-             console.error("AI ranking failed, showing chronological feed:", aiError);
-             toast({
-                variant: "default",
-                title: "Could not get personalized feed",
-                description: "Showing latest posts instead.",
-            });
-        }
-        
-        setPosts([...rankedPosts, ...unrankedPosts]);
+        setPosts(rankedPosts);
 
       } catch (error) {
         console.error("Failed to get posts:", error);
