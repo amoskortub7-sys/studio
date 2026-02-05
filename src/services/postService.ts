@@ -60,14 +60,21 @@ export async function initiateBoost(input: { userId: string; postId: string; bud
             throw new Error("User not found");
         }
 
-        const currentBalance = user.diamonds || 0;
-        if (currentBalance < input.budget) {
-            return { success: false, message: "Insufficient Diamonds for this boost budget." };
+        const isAdmin = user.isSuperAdmin || !!user.adminRole;
+
+        // If the user is not an admin, deduct payment.
+        if (!isAdmin) {
+            const currentBalance = user.diamonds || 0;
+            if (currentBalance < input.budget) {
+                return { success: false, message: "Insufficient Diamonds for this boost budget." };
+            }
+
+            const newBalance = currentBalance - input.budget;
+            await databases.updateDocument(DATABASE_ID, process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID!, input.userId, { diamonds: newBalance });
         }
 
-        const newBalance = currentBalance - input.budget;
-        await databases.updateDocument(DATABASE_ID, process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID!, input.userId, { diamonds: newBalance });
-
+        // Admins get free boosts, non-admins have payment deducted above.
+        // Now, set the post as boosted.
         await databases.updateDocument(DATABASE_ID, POSTS_COLLECTION_ID, input.postId, { isBoosted: true });
 
         return { success: true, message: "Boost initiated." };
