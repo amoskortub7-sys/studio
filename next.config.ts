@@ -14,16 +14,11 @@ const securityHeaders = [
       connect-src 'self' https://fra.cloud.appwrite.io *.agora.io *.agoraio.cn;
       font-src 'self' fonts.gstatic.com;
       form-action 'self';
-      frame-ancestors 'none';
     `.replace(/\s{2,}/g, ' ').trim()
   },
   {
     key: 'Referrer-Policy',
     value: 'origin-when-cross-origin'
-  },
-  {
-    key: 'X-Frame-Options',
-    value: 'DENY'
   },
   {
     key: 'X-Content-Type-Options',
