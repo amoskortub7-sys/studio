@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Applies a visual effect to an image using an AI model.
@@ -59,5 +58,3 @@ const applyVideoEffectFlow = ai.defineFlow(
     };
   }
 );
-
-    

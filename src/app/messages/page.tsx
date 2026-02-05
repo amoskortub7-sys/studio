@@ -69,7 +69,7 @@ import {
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { generateChatBackground } from '@/ai/flows/generate-chat-background';
+// import { generateChatBackground } from '@/ai/flows/generate-chat-background'; // Disabled: Groq does not support image models.
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/components/app-shell';
@@ -1442,27 +1442,7 @@ function ThemeSelector({ children, onThemeChange, conversation }: { children: Re
     const [isGenerating, setIsGenerating] = React.useState<string | null>(null);
 
     const handleSelect = async (theme: ConversationTheme) => {
-        if (theme.backgroundImage) {
-            onThemeChange(theme);
-            return;
-        }
-        
-        setIsGenerating(theme.name);
-        try {
-            const result = await generateChatBackground({ themeName: theme.name });
-            const updatedTheme = { ...theme, backgroundImage: result.imageUrl };
-            
-            const themeIndex = allMockThemes.findIndex(t => t.name === theme.name);
-            if(themeIndex > -1) {
-                allMockThemes[themeIndex] = updatedTheme;
-            }
-
-            onThemeChange(updatedTheme);
-        } catch (error) {
-            console.error("AI background generation failed:", error);
-        } finally {
-            setIsGenerating(null);
-        }
+        onThemeChange(theme);
     }
 
 

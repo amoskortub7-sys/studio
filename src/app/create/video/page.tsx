@@ -40,17 +40,18 @@ import { Input } from '@/components/ui/input';
 import { AppContext } from '@/components/app-shell';
 
 const effects = [
-  { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
+  // AI effects are disabled as Groq does not support image models.
+  // { name: 'Beauty Mode', icon: Palette, isAi: true, prompt: 'Apply a subtle beauty filter, smoothing skin and enhancing features slightly.' },
   { name: 'Bling Effect', icon: Star },
   { name: 'Vintage Cam', icon: Camera },
   { name: 'Color Filters', icon: Sun },
-  { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
-  { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
+  // { name: 'Anime Eyes', icon: Heart, isAi: true, prompt: 'Give the person in this photo large, expressive anime-style eyes. Make sure the rest of the face and background look realistic.' },
+  // { name: 'Big Head', icon: Bot, isAi: true, prompt: 'Exaggerate the size of the person\'s head in this photo while keeping the background normal. Make it look like a caricature.' },
   { name: 'Wacky Mirror', icon: Wind },
-  { name: 'Sad Face', icon: Drama, isAi: true, prompt: 'Subtly alter the person\'s expression to look sad and pouty.' },
-  { name: 'Goofy Mouth', icon: Ghost, isAi: true, prompt: 'Give the person a comically large, goofy smile.' },
-  { name: 'AR Makeup', icon: Palette, isAi: true, prompt: 'Apply glamorous, artistic makeup to the person in the photo.' },
-  { name: '3D Objects', icon: Plus, isAi: true, prompt: 'Add floating, vibrant 3D geometric shapes around the person in the photo.' },
+  // { name: 'Sad Face', icon: Drama, isAi: true, prompt: 'Subtly alter the person\'s expression to look sad and pouty.' },
+  // { name: 'Goofy Mouth', icon: Ghost, isAi: true, prompt: 'Give the person a comically large, goofy smile.' },
+  // { name: 'AR Makeup', icon: Palette, isAi: true, prompt: 'Apply glamorous, artistic makeup to the person in the photo.' },
+  // { name: '3D Objects', icon: Plus, isAi: true, prompt: 'Add floating, vibrant 3D geometric shapes around the person in the photo.' },
   { name: 'Rain Effect', icon: Wind },
 ];
 
@@ -312,7 +313,7 @@ export default function CreateVideoPage() {
   };
 
   const handleAiEffectCapture = async () => {
-    if (!videoRef.current || !activeEffect || !activeEffect.isAi || !activeEffect.prompt) {
+    if (!videoRef.current || !activeEffect ) { // Removed AI-specific checks
       return;
     }
 
@@ -333,26 +334,25 @@ export default function CreateVideoPage() {
     const photoDataUri = canvas.toDataURL('image/jpeg');
 
     try {
-      const result = await applyVideoEffect({
-        photoDataUri,
-        effectPrompt: activeEffect.prompt,
-      });
-
-      const imageUrl = result.imageDataUri;
+      // The AI call is removed, so we just take a picture.
+      // This part of the logic is now effectively for capturing a still image
+      // from the video feed. A real implementation would now need to decide what to do.
+      // For now, we'll just push the captured image to the preview page.
+      const imageUrl = photoDataUri;
       router.push(`/create/preview?imageUrl=${encodeURIComponent(imageUrl)}`);
     } catch (error) {
-      console.error('AI Effect failed:', error);
+      console.error('Effect capture failed:', error);
       toast({
         variant: 'destructive',
         title: 'Effect Failed',
-        description: 'The AI effect could not be applied. Please try again.',
+        description: 'The effect could not be applied. Please try again.',
       });
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const isAiEffectActive = !!activeEffect?.isAi;
+  const isAiEffectActive = false; // Hardcoded to false
   
   if (isFreeMode) {
     return (
@@ -429,7 +429,7 @@ export default function CreateVideoPage() {
         {isProcessing && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="mt-4 text-lg">Applying AI effect...</p>
+                <p className="mt-4 text-lg">Applying effect...</p>
             </div>
         )}
       </div>
@@ -754,6 +754,7 @@ function EffectsButton({ children, onSelectEffect, activeEffect }: { children: R
                                         activeEffect?.name === effect.name && "border-2 border-primary"
                                     )}>
                                         <effect.icon className="w-8 h-8 text-primary" />
+                                        {/* @ts-ignore */}
                                         {effect.isAi && (
                                             <div className="absolute top-1 right-1 text-white bg-primary/80 rounded-full">
                                                 <Sparkles className="w-3 h-3" />
@@ -818,7 +819,3 @@ function RainOverlay() {
     </div>
   );
 }
-
-    
-
-    

@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Generates a themed chat background using an AI image model.
