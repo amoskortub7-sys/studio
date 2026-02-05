@@ -6,6 +6,8 @@ import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
 import { InterstitialAd } from './interstitial-ad';
 import { useToast } from '@/hooks/use-toast';
+import { AppContext } from '../app-shell';
+import { updateUser } from '@/services/userService';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
 
@@ -63,6 +65,7 @@ const initialState: MusicPlayerState = {
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<MusicPlayerState>(initialState);
   const { toast } = useToast();
+  const appContext = useContext(AppContext);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const originalPlaylistRef = useRef<Song[]>([]);
@@ -76,6 +79,13 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       audioRef.current = new Audio();
     }
   }, []);
+  
+  useEffect(() => {
+    // Load liked songs from user object on mount
+    if (appContext?.currentUser?.likedSongIds) {
+      setPlayerState({ likedSongs: new Set(appContext.currentUser.likedSongIds) });
+    }
+  }, [appContext?.currentUser?.likedSongIds]);
   
   useEffect(() => {
     if (state.isPlaying && audioRef.current && state.currentSong) {
@@ -197,14 +207,35 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setPlayerState({ repeatMode: modes[nextModeIndex] });
   };
 
-  const toggleLike = (songId: string) => {
+  const toggleLike = async (songId: string) => {
+    const { currentUser, setCurrentUser } = appContext || {};
+    if (!currentUser || !setCurrentUser) {
+        toast({ variant: 'destructive', title: 'You must be logged in to like songs.' });
+        return;
+    }
+
     const newLikedSongs = new Set(state.likedSongs);
+    const oldLikedSongs = new Set(state.likedSongs);
+
     if (newLikedSongs.has(songId)) {
         newLikedSongs.delete(songId);
     } else {
         newLikedSongs.add(songId);
     }
+    
+    // Optimistic UI update
     setPlayerState({ likedSongs: newLikedSongs });
+
+    try {
+        const likedSongIds = Array.from(newLikedSongs);
+        await updateUser(currentUser.id, { likedSongIds });
+        setCurrentUser({ ...currentUser, likedSongIds });
+    } catch (error) {
+        console.error("Failed to update liked songs:", error);
+        // Revert on failure
+        setPlayerState({ likedSongs: oldLikedSongs });
+        toast({ variant: 'destructive', title: 'Could not save like.' });
+    }
   };
   
   const isLiked = (songId: string) => state.likedSongs.has(songId);

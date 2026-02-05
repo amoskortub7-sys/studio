@@ -47,6 +47,8 @@ export type User = {
   interests?: string[];
   monthlyListeners?: number;
   savedAccounts?: SavedAccount[];
+  blockedUserIds?: string[];
+  likedSongIds?: string[];
 };
 
 export type Transaction = {
@@ -417,8 +419,6 @@ export let allMockThemes: ConversationTheme[] = [
 ];
 
 export const mockTransactions: Transaction[] = [];
-
-export const mockStories: Story[] = [];
 
 export const mockBadges: Badge[] = [
     { id: 'b1', title: 'Creator I', description: 'Reach 1,000 followers', icon: Users2, progress: 100 },

@@ -1,10 +1,9 @@
 
-
 'use server';
 
 import { databases, ID, Query } from '@/lib/appwrite';
 import type { Album, Song, User, Playlist, MusicFeedItem } from '@/lib/data';
-import { getFollowing } from './userService';
+import { getFollowing, getUser } from './userService';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
 const USERS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_USERS_COLLECTION_ID!;
@@ -150,4 +149,26 @@ export async function getMusicFeedForUser(userId: string): Promise<MusicFeedItem
     // In a future version, we could also fetch and merge playlists.
     
     return albumFeedItems.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+}
+
+export async function getSavedAlbums(userId: string): Promise<Album[]> {
+    const user = await getUser(userId);
+    if (!user?.savedAlbumIds || user.savedAlbumIds.length === 0) {
+        return [];
+    }
+    const response = await databases.listDocuments(DATABASE_ID, ALBUMS_COLLECTION_ID, [
+        Query.equal('$id', user.savedAlbumIds)
+    ]);
+    return response.documents.map(fromAppwriteAlbum);
+}
+
+export async function getSavedPlaylists(userId: string): Promise<Playlist[]> {
+    const user = await getUser(userId);
+    if (!user?.savedPlaylistIds || user.savedPlaylistIds.length === 0) {
+        return [];
+    }
+    const response = await databases.listDocuments(DATABASE_ID, PLAYLISTS_COLLECTION_ID, [
+        Query.equal('$id', user.savedPlaylistIds)
+    ]);
+    return response.documents.map(fromAppwritePlaylist);
 }

@@ -9,11 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import {
-  allMockSongs,
-  mockPlaylists,
-  mockAlbums,
-  Song,
-  User,
+  type Song,
+  type User,
+  type Playlist,
+  type Album,
 } from '@/lib/data';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { PlaylistCard } from '@/components/music/playlist-card';
@@ -22,15 +21,24 @@ import { SongListItem } from '@/components/music/song-list-item';
 import { UserAvatar } from '@/components/user-avatar';
 import { AppContext } from '@/components/app-shell';
 import { getFollowing } from '@/services/userService';
+import { getSavedAlbums, getSavedPlaylists } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';
+import { databases } from '@/lib/appwrite';
+
+const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
+const SONGS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_SONGS_COLLECTION_ID!;
 
 export default function LibraryPage() {
-  const { playSong, likedSongs, downloadedSongs } = useMusicPlayer();
+  const { likedSongs, downloadedSongs } = useMusicPlayer();
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
   const { toast } = useToast();
 
   const [followedArtists, setFollowedArtists] = React.useState<User[]>([]);
+  const [savedPlaylists, setSavedPlaylists] = React.useState<Playlist[]>([]);
+  const [savedAlbums, setSavedAlbums] = React.useState<Album[]>([]);
+  const [likedSongsList, setLikedSongsList] = React.useState<Song[]>([]);
+
   const [isLoading, setIsLoading] = React.useState(true);
 
   React.useEffect(() => {
@@ -38,37 +46,45 @@ export default function LibraryPage() {
       if (!currentUser) return;
       setIsLoading(true);
       try {
-        const following = await getFollowing(currentUser.id);
+        const followingPromise = getFollowing(currentUser.id);
+        const albumsPromise = getSavedAlbums(currentUser.id);
+        const playlistsPromise = getSavedPlaylists(currentUser.id);
+        
+        let likedSongsPromise: Promise<Song[]> = Promise.resolve([]);
+        if (likedSongs.size > 0) {
+            const likedSongIds = Array.from(likedSongs);
+            likedSongsPromise = databases.listDocuments(DATABASE_ID, SONGS_COLLECTION_ID, [
+                databases.Query.equal('$id', likedSongIds)
+            ]).then(res => res.documents as Song[]);
+        }
+
+        const [following, albums, playlists, fetchedLikedSongs] = await Promise.all([followingPromise, albumsPromise, playlistsPromise, likedSongsPromise]);
+
         setFollowedArtists(following.filter(u => u.role === 'artist'));
+        setSavedAlbums(albums);
+        setSavedPlaylists(playlists);
+        setLikedSongsList(fetchedLikedSongs);
+
       } catch (error) {
         toast({
           variant: 'destructive',
-          title: 'Could not load your followed artists.',
+          title: 'Could not load your library.',
         });
       } finally {
         setIsLoading(false);
       }
     };
     fetchData();
-  }, [currentUser, toast]);
+  }, [currentUser, likedSongs, toast]);
 
 
   if (!currentUser) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   }
 
-  const userPlaylists = mockPlaylists.filter(
-    (p) => p.createdBy === currentUser.id || (currentUser.savedPlaylistIds || []).includes(p.id)
-  );
-
-  const likedSongsList = React.useMemo(() => {
-    return allMockSongs.filter((song) => likedSongs.has(song.id));
-  }, [likedSongs]);
-  
-  const savedAlbumsList = mockAlbums.filter(album => (currentUser.savedAlbumIds || []).includes(album.id));
-
   const downloadedSongsList = React.useMemo(() => {
-    return allMockSongs.filter(song => downloadedSongs.has(song.id));
+    // This is a simplified mock. In a real app, you'd fetch song details for downloaded IDs.
+    return [];
   }, [downloadedSongs]);
 
   return (
@@ -95,23 +111,25 @@ export default function LibraryPage() {
 
         <TabsContent value="playlists" className="mt-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {userPlaylists.map((playlist) => (
-              <PlaylistCard key={playlist.id} playlist={playlist} className="aspect-[4/3]"/>
-            ))}
-            {userPlaylists.length === 0 && <EmptyState message="You haven't created or saved any playlists yet." />}
+            {isLoading ? <Loader2 className="animate-spin"/> : savedPlaylists.length > 0 ? (
+              savedPlaylists.map((playlist) => (
+                <PlaylistCard key={playlist.id} playlist={playlist} className="aspect-[4/3]"/>
+              ))
+            ) : <EmptyState message="You haven't created or saved any playlists yet." />}
           </div>
         </TabsContent>
 
         <TabsContent value="songs" className="mt-6">
-          <SongListWithPlay songList={likedSongsList} playlistTitle="Liked Songs" />
+          <SongListWithPlay songList={likedSongsList} playlistTitle="Liked Songs" isLoading={isLoading} />
         </TabsContent>
 
         <TabsContent value="albums" className="mt-6">
            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {savedAlbumsList.map((album) => (
-              <AlbumCard key={album.id} album={album} className="w-full" width={250} height={250}/>
-            ))}
-             {savedAlbumsList.length === 0 && <EmptyState message="You haven't saved any albums yet." />}
+            {isLoading ? <Loader2 className="animate-spin"/> : savedAlbums.length > 0 ? (
+              savedAlbums.map((album) => (
+                <AlbumCard key={album.id} album={album} className="w-full" width={250} height={250}/>
+              ))
+            ) : <EmptyState message="You haven't saved any albums yet." />}
           </div>
         </TabsContent>
 
@@ -135,7 +153,7 @@ export default function LibraryPage() {
         </TabsContent>
 
         <TabsContent value="downloads" className="mt-6">
-            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" />
+            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" isLoading={isLoading} />
         </TabsContent>
       </Tabs>
     </div>
@@ -143,7 +161,7 @@ export default function LibraryPage() {
 }
 
 
-function SongListWithPlay({ songList, playlistTitle }: { songList: Song[], playlistTitle: string }) {
+function SongListWithPlay({ songList, playlistTitle, isLoading }: { songList: Song[], playlistTitle: string, isLoading: boolean }) {
   const { playSong } = useMusicPlayer();
 
   const handlePlay = () => {
@@ -151,6 +169,10 @@ function SongListWithPlay({ songList, playlistTitle }: { songList: Song[], playl
       playSong(songList[0], songList);
     }
   };
+  
+  if (isLoading) {
+    return <div className="flex h-48 items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  }
 
   if (songList.length === 0) {
     return <EmptyState message={`You don't have any ${playlistTitle.toLowerCase()} yet.`} />;

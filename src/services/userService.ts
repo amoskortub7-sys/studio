@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { databases, ID } from '@/lib/appwrite';
@@ -83,6 +82,8 @@ export async function createUserDocument(user: any, additionalData: Partial<User
             savedPostIds: [],
             savedAlbumIds: [],
             savedPlaylistIds: [],
+            likedSongIds: [],
+            blockedUserIds: [],
             ...additionalData,
         };
         
@@ -201,4 +202,58 @@ export async function toggleFollow(currentUserId: string, targetUserId: string, 
             })
         ]);
     }
+}
+
+export async function toggleBlock(currentUserId: string, targetUserId: string, isCurrentlyBlocked: boolean): Promise<void> {
+    if (!currentUserId) throw new Error("Not authenticated");
+
+    const currentUserDoc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId);
+    if (!currentUserDoc) throw new Error("Current user not found");
+
+    const currentUserBlockedIds: string[] = currentUserDoc.blockedUserIds || [];
+
+    let updatedBlockedIds: string[];
+
+    if (isCurrentlyBlocked) {
+        // Unblock
+        updatedBlockedIds = currentUserBlockedIds.filter(id => id !== targetUserId);
+    } else {
+        // Block
+        updatedBlockedIds = [...currentUserBlockedIds, targetUserId];
+    }
+    
+    await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, {
+        blockedUserIds: updatedBlockedIds,
+    });
+}
+
+export async function getBlockedUsers(userId: string): Promise<User[]> {
+    const user = await getUser(userId);
+    if (!user || !user.blockedUserIds || user.blockedUserIds.length === 0) {
+        return [];
+    }
+    const response = await databases.listDocuments(
+        DATABASE_ID,
+        USERS_COLLECTION_ID,
+        [Query.equal('$id', user.blockedUserIds)]
+    );
+    return response.documents.map(fromAppwrite);
+}
+
+export async function getFriendSuggestions(userId: string, limit: number = 20): Promise<User[]> {
+    const user = await getUser(userId);
+    const followingIds = user?.followingIds || [];
+
+    // Fetch a pool of potential suggestions
+    const response = await databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [
+        Query.orderDesc('$createdAt'),
+        Query.limit(100), // Fetch a larger pool to filter from
+    ]);
+    
+    // Filter out the current user and people they already follow
+    const suggestions = response.documents
+        .map(fromAppwrite)
+        .filter(u => u.id !== userId && !followingIds.includes(u.id));
+
+    return suggestions.slice(0, limit);
 }

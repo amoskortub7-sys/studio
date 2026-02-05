@@ -34,10 +34,11 @@ import { createSupportTicket } from '@/services/supportService';
 import { getTransactions } from '@/services/monetizationService';
 import { AppContext } from '@/components/app-shell';
 import { subscribeToCreator } from '@/services/monetizationService';
-import { getUser, updateUser } from '@/services/userService';
+import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/userService';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { languages, countries } from '@/lib/countries-languages';
+import { account } from '@/lib/appwrite';
 
 
 export default function SettingsPage() {
@@ -246,7 +247,7 @@ export default function SettingsPage() {
                 >
                     <SettingsLink>{t('whoCanTag')}</SettingsLink>
                 </PrivacyControlDialog>
-                <BlockedAccountsDialog>
+                <BlockedAccountsDialog currentUser={currentUser}>
                     <SettingsLink>{t('blockedAccounts')}</SettingsLink>
                 </BlockedAccountsDialog>
             </SettingsAccordionItem>
@@ -468,55 +469,71 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
     );
 }
 
-const mockLoginSessions = [
-    { id: '1', device: 'Chrome on macOS', location: 'San Francisco, CA', time: 'Active now' },
-    { id: '2', device: 'iPhone App', location: 'New York, NY', time: '2 hours ago' },
-    { id: '3', device: 'Safari on iPad', location: 'London, UK', time: '1 day ago' },
-];
-
 function LoginActivityDialog({ children }: { children: React.ReactNode }) {
-    const { toast } = useToast();
-    
-    const handleLogout = (deviceId: string) => {
-        toast({ title: 'Device Logged Out', description: 'The selected session has been terminated.' });
-    };
+  const { toast } = useToast();
+  const [sessions, setSessions] = React.useState<any[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isOpen, setIsOpen] = React.useState(false);
 
-    const handleLogoutAll = () => {
-        toast({ title: 'Logged Out Everywhere', description: 'You have been logged out of all other sessions.' });
-    };
+  React.useEffect(() => {
+    if (isOpen) {
+      setIsLoading(true);
+      account.listSessions()
+        .then(response => setSessions(response.sessions))
+        .catch(() => toast({ variant: 'destructive', title: 'Could not fetch sessions' }))
+        .finally(() => setIsLoading(false));
+    }
+  }, [isOpen, toast]);
+  
+  const handleLogout = (sessionId: string) => {
+    account.deleteSession(sessionId).then(() => {
+      setSessions(prev => prev.filter(s => s.$id !== sessionId));
+      toast({ title: 'Device Logged Out', description: 'The selected session has been terminated.' });
+    });
+  };
 
-    return (
-        <Dialog>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Login Activity</DialogTitle>
-                    <DialogDescription>
-                        This is a list of devices that have logged into your account. Remove any you don't recognize.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
-                    {mockLoginSessions.map(session => (
-                        <div key={session.id} className="flex items-center">
-                            <Smartphone className="h-6 w-6 mr-4 text-muted-foreground"/>
-                            <div className="flex-1">
-                                <p className="font-semibold">{session.device}</p>
-                                <p className="text-sm text-muted-foreground">{session.location} • {session.time}</p>
-                            </div>
-                            {session.time !== 'Active now' && (
-                                <Button variant="ghost" onClick={() => handleLogout(session.id)}>Log out</Button>
-                            )}
-                        </div>
-                    ))}
+  const handleLogoutAll = () => {
+    account.deleteSessions().then(() => {
+      toast({ title: 'Logged Out Everywhere', description: 'You have been logged out of all other sessions. Please log in again.' });
+      setIsOpen(false);
+      // Optional: force a page reload or redirect to login
+    });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Login Activity</DialogTitle>
+          <DialogDescription>
+            This is a list of devices that have logged into your account. Remove any you don't recognize.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
+          {isLoading ? <Loader2 className="mx-auto animate-spin" /> : (
+            sessions.map(session => (
+              <div key={session.$id} className="flex items-center">
+                <Smartphone className="h-6 w-6 mr-4 text-muted-foreground" />
+                <div className="flex-1">
+                  <p className="font-semibold">{session.osName} on {session.deviceName || session.deviceBrand}</p>
+                  <p className="text-sm text-muted-foreground">{session.countryName} • {session.current ? 'Active now' : format(new Date(session.$createdAt), 'PPp')}</p>
                 </div>
-                <DialogFooter>
-                     <DialogClose asChild>
-                        <Button variant="destructive" onClick={handleLogoutAll}>Log Out From Other Devices</Button>
-                    </DialogClose>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
+                {!session.current && (
+                  <Button variant="ghost" onClick={() => handleLogout(session.$id)}>Log out</Button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="destructive" onClick={handleLogoutAll}>Log Out From Other Devices</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onToggle: (enabled: boolean) => void }) {
@@ -602,7 +619,7 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
     )
 }
 
-function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: UserType, onUserUpdate: (user: UserType) => void, children: React.ReactNode }) {
+function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: UserType, children: React.ReactNode }) {
     const { toast } = useToast();
     const subscriptionIds = user.subscriptions || [];
     const [subscribedToUsers, setSubscribedToUsers] = React.useState<UserType[]>([]);
@@ -626,7 +643,7 @@ function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: Use
             }
         };
         fetchCreators();
-    }, [isOpen, user.subscriptions]);
+    }, [isOpen, user.subscriptions, toast]);
 
     const handleCancel = async (userId: string) => {
         try {
@@ -859,21 +876,28 @@ function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<Mobile
     )
 }
 
-const mockBlockedUsers = [ ];
-
-function BlockedAccountsDialog({ children }: { children: React.ReactNode }) {
-    const [blockedUsers, setBlockedUsers] = React.useState(mockBlockedUsers);
+function BlockedAccountsDialog({ currentUser, children }: { currentUser: UserType, children: React.ReactNode }) {
+    const [blockedUsers, setBlockedUsers] = React.useState<UserType[]>([]);
+    const [isLoading, setIsLoading] = React.useState(false);
+    const [isOpen, setIsOpen] = React.useState(false);
     const { toast } = useToast();
-    const appContext = React.useContext(AppContext);
+
+    React.useEffect(() => {
+        if (isOpen) {
+            setIsLoading(true);
+            getBlockedUsers(currentUser.id).then(setBlockedUsers).finally(() => setIsLoading(false));
+        }
+    }, [isOpen, currentUser.id]);
 
     const handleUnblock = (userId: string) => {
-        setBlockedUsers(prev => prev.filter(u => u.id !== userId));
-        const user = appContext?.currentUser;
-        toast({ title: `Unblocked ${user?.name}` });
+        toggleBlock(currentUser.id, userId, true).then(() => {
+            setBlockedUsers(prev => prev.filter(u => u.id !== userId));
+            toast({ title: 'User unblocked.' });
+        });
     };
 
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
@@ -884,7 +908,8 @@ function BlockedAccountsDialog({ children }: { children: React.ReactNode }) {
                 </DialogHeader>
                 <ScrollArea className="h-80 -mx-6">
                     <div className="px-6 space-y-2">
-                        {blockedUsers.length > 0 ? blockedUsers.map(user => (
+                        {isLoading ? <Loader2 className="mx-auto animate-spin" /> :
+                         blockedUsers.length > 0 ? blockedUsers.map(user => (
                             <div key={user.id} className="flex items-center p-2 rounded-lg hover:bg-accent">
                                 <UserAvatar user={user} className="h-10 w-10 mr-4"/>
                                 <div className="flex-1">
@@ -1075,47 +1100,51 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
     );
 }
 
-const mockLinkedAccounts = [
-    { provider: 'Google', name: 'Alex Doe', email: 'alex@google.com', avatar: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=40&h=40' }
-]
-
 function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
-    const { toast } = useToast();
-    
-    const handleUnlink = (provider: string) => {
-        toast({ title: `${provider} account unlinked.` });
-    };
+  const { toast } = useToast();
+  const [provider, setProvider] = React.useState<string | null>(null);
 
-    return (
-        <Dialog>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Linked Accounts</DialogTitle>
-                    <DialogDescription>
-                        Manage third-party accounts linked to your VIMore profile for login.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                    {mockLinkedAccounts.map(account => (
-                        <div key={account.provider} className="flex items-center p-3 rounded-lg border">
-                            <div className="flex-1 flex items-center gap-4">
-                                <img src={account.avatar} alt={account.name} className="h-10 w-10 rounded-full" />
-                                <div>
-                                    <p className="font-semibold">{account.provider}</p>
-                                    <p className="text-sm text-muted-foreground">{account.email}</p>
-                                </div>
-                            </div>
-                            <Button variant="destructive" onClick={() => handleUnlink(account.provider)}>Unlink</Button>
-                        </div>
-                    ))}
-                     <Button variant="outline" className="w-full">
-                        <PlusCircle className="mr-2 h-4 w-4" /> Link Another Account
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
+  React.useEffect(() => {
+    account.get().then(acc => {
+      // The user object from `account.get()` contains the provider
+      if (acc.provider && acc.provider !== 'email') {
+        setProvider(acc.provider);
+      }
+    }).catch(() => {});
+  }, []);
+  
+  const handleUnlink = (provider: string) => {
+    toast({ variant: 'destructive', title: 'Unlinking is not supported yet.' });
+  };
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Linked Accounts</DialogTitle>
+          <DialogDescription>
+            Manage third-party accounts linked to your VIMore profile for login.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          {provider ? (
+            <div className="flex items-center p-3 rounded-lg border">
+              <div className="flex-1 flex items-center gap-4">
+                <p className="font-semibold capitalize">{provider}</p>
+              </div>
+              <Button variant="destructive" disabled>Unlink</Button>
+            </div>
+          ) : (
+             <p className="text-sm text-muted-foreground text-center">No accounts are linked.</p>
+          )}
+          <Button variant="outline" className="w-full" disabled>
+            <PlusCircle className="mr-2 h-4 w-4" /> Link Another Account
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function LanguageRegionDialog({ children }: { children: React.ReactNode }) {

@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { VerifiedBadge } from '@/components/verified-badge';
-import { getUsers, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
+import { getFriendSuggestions, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { AppContext } from '@/components/app-shell';
 
 export default function FriendsPage() {
@@ -28,9 +28,9 @@ export default function FriendsPage() {
   const appContext = React.useContext(AppContext);
   const [isLoading, setIsLoading] = React.useState(true);
 
-  const [allUsers, setAllUsers] = React.useState<User[]>([]);
   const [followers, setFollowers] = React.useState<User[]>([]);
   const [friends, setFriends] = React.useState<User[]>([]); // "Friends" means "Following"
+  const [suggestions, setSuggestions] = React.useState<User[]>([]);
 
   const currentUser = appContext?.currentUser;
 
@@ -39,13 +39,13 @@ export default function FriendsPage() {
       if (!currentUser) return;
       setIsLoading(true);
       try {
-        const [users, userFollowers, userFollowing] = await Promise.all([
-          getUsers(),
+        const [userSuggestions, userFollowers, userFollowing] = await Promise.all([
+          getFriendSuggestions(currentUser.id),
           getFollowers(currentUser.id),
           getFollowing(currentUser.id)
         ]);
 
-        setAllUsers(users);
+        setSuggestions(userSuggestions);
         setFollowers(userFollowers);
         setFriends(userFollowing);
       } catch (error) {
@@ -57,14 +57,6 @@ export default function FriendsPage() {
     }
     fetchFriendsData();
   }, [currentUser, toast]);
-
-  const suggestions = React.useMemo(() => {
-    if (!currentUser || allUsers.length === 0) {
-      return [];
-    }
-    const friendIds = new Set(friends.map(f => f.id));
-    return allUsers.filter(u => u.id !== currentUser.id && !friendIds.has(u.id));
-  }, [allUsers, friends, currentUser]);
 
 
   const handleFollowToggle = async (targetUser: User, isFollowing: boolean) => {
