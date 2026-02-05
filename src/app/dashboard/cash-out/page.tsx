@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2, MailCheck } from 'lucide-react';
+import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,9 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/components/app-shell';
-import { getPayoutRequests as fetchPayoutHistory, initiatePayoutVerification } from '@/services/monetizationService';
-import { auth } from '@/lib/firebase';
-import { sendSignInLinkToEmail } from "firebase/auth";
+import { getPayoutRequests as fetchPayoutHistory, createPayoutRequest } from '@/services/monetizationService';
 
 
 const minWithdrawal = {
@@ -77,7 +75,7 @@ export default function CashOutPage() {
   const [submissionState, setSubmissionState] = React.useState<'idle' | 'loading' | 'submitted'>('idle');
   
   if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
-  const { currentUser } = appContext;
+  const { currentUser, setCurrentUser } = appContext;
 
   React.useEffect(() => {
     const loadHistory = async () => {
@@ -144,31 +142,32 @@ export default function CashOutPage() {
 
     setSubmissionState('loading');
     try {
-      const actionId = await initiatePayoutVerification({
-        user: currentUser,
-        amount: parseFloat(withdrawAmount),
-        currency: realCurrency,
-        platformCurrency: platformCurrency,
-        provider: provider,
-        accountName,
-        accountNumber,
-      });
+        await createPayoutRequest({
+            user: currentUser,
+            amount: parseFloat(withdrawAmount),
+            currency: realCurrency,
+            platformCurrency,
+            provider,
+            accountName,
+            accountNumber,
+        });
 
-      const actionCodeSettings = {
-        url: `${window.location.origin}/verify-action?actionId=${actionId}`,
-        handleCodeInApp: true,
-      };
+        // Update the user's balance in the context
+        if (platformCurrency && currentUser.creatorBalance) {
+          const newBalance = (currentUser.creatorBalance[platformCurrency] || 0) - parseFloat(withdrawAmount);
+          const updatedUser = { ...currentUser, creatorBalance: { ...(currentUser.creatorBalance || {}), [platformCurrency]: newBalance } };
+          setCurrentUser(updatedUser);
+        }
 
-      await sendSignInLinkToEmail(auth, currentUser.email, actionCodeSettings);
-      setSubmissionState('submitted');
+        setSubmissionState('submitted');
 
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Submission Failed',
-        description: error.message || 'Could not start the verification process.',
-      });
-      setSubmissionState('idle');
+        toast({
+            variant: 'destructive',
+            title: 'Submission Failed',
+            description: error.message || 'Could not submit your payout request.',
+        });
+        setSubmissionState('idle');
     }
   };
   
@@ -203,10 +202,10 @@ export default function CashOutPage() {
         </header>
         <Card>
           <CardContent className="p-6 text-center space-y-4">
-            <MailCheck className="mx-auto h-16 w-16 text-green-500" />
-            <h2 className="text-2xl font-bold">Check Your Email</h2>
-            <p className="text-muted-foreground">We've sent a secure link to <strong>{currentUser.email}</strong> to confirm your withdrawal request. Please click the link to proceed.</p>
-            <Button className="mt-2" onClick={() => router.push('/dashboard')}>Back to Dashboard</Button>
+            <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
+            <h2 className="text-2xl font-bold">Request Submitted!</h2>
+            <p className="text-muted-foreground">Your payout request has been received. You can track its status in the "Recent Payouts" section on your dashboard.</p>
+            <Button className="mt-2" onClick={resetForm}>Request Another Payout</Button>
           </CardContent>
         </Card>
       </div>

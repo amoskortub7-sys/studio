@@ -1,7 +1,8 @@
 
 'use server';
 
-import { databases, ID, Query } from '@/lib/appwrite';
+import { databases, ID } from '@/lib/appwrite';
+import { Query } from 'appwrite';
 import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User } from '@/lib/data';
 import { getUser } from './userService';
 
@@ -11,7 +12,6 @@ const APP_CONFIG_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_APP_CONFIG_COL
 const PURCHASE_REQUESTS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_PURCHASE_REQUESTS_COLLECTION_ID!;
 const PAYOUT_REQUESTS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_PAYOUT_REQUESTS_COLLECTION_ID!;
 const TRANSACTIONS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_TRANSACTIONS_COLLECTION_ID!;
-const PENDING_ACTIONS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_PENDING_ACTIONS_COLLECTION_ID!;
 
 
 // --- Configuration Management ---
@@ -97,39 +97,6 @@ export async function createPayoutRequest(request: Omit<PayoutRequest, 'id' | 't
     const doc = await databases.createDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, ID.unique(), requestData);
     return doc.$id;
 }
-
-export async function initiatePayoutVerification(
-  data: (Omit<PayoutRequest, 'id' | 'timestamp' | 'status' | 'finalAmount'> & {actionType?: 'confirmWithdrawal'}) | {actionType: 'completeSignup', user: any, actionData?: any }
-): Promise<string> {
-  let actionData;
-
-  if (data.actionType === 'completeSignup') {
-    actionData = {
-      userId: data.user.uid,
-      actionType: 'completeSignup',
-      status: 'pending',
-    };
-  } else {
-     actionData = {
-      userId: data.user.id,
-      actionType: 'confirmWithdrawal',
-      actionData: {
-          user: { id: data.user.id, name: data.user.name, username: data.user.username },
-          amount: data.amount,
-          currency: data.currency,
-          platformCurrency: data.platformCurrency,
-          provider: data.provider,
-          accountName: data.accountName,
-          accountNumber: data.accountNumber,
-      },
-      status: 'pending',
-    };
-  }
-
-  const doc = await databases.createDocument(DATABASE_ID, PENDING_ACTIONS_COLLECTION_ID, ID.unique(), actionData);
-  return doc.$id;
-}
-
 
 export async function updatePayoutRequestStatus(id: string, status: 'completed' | 'rejected' | 'cancelled'): Promise<void> {
     await databases.updateDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, id, { status });
