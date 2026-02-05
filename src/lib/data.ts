@@ -1,3 +1,4 @@
+
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -46,6 +47,7 @@ export type User = {
   region?: string;
   interests?: string[];
   monthlyListeners?: number;
+  savedAccounts?: SavedAccount[];
 };
 
 // This will be empty now, as we fetch from Firestore
@@ -325,6 +327,13 @@ export type MobileMoneyAccount = {
   name: string;
   number: string;
 };
+
+export type SavedAccount = {
+    id: string;
+    provider: 'orange' | 'mtn';
+    name: string;
+    accountNumber: string;
+}
 
 export type CurrencyPackage = {
   id: string;

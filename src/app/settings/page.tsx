@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { mockUsers } from '@/lib/data';
 import type { User as UserType, Transaction as TransactionType, SupportTicket as SupportTicketType } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -29,6 +29,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { createSupportTicket } from '@/services/supportService';
 import { getTransactions } from '@/services/monetizationService';
 import { AppContext } from '@/components/app-shell';
+import { subscribeToCreator } from '@/services/monetizationService';
+import { getUser } from '@/services/userService';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -344,11 +346,11 @@ function ChangeUsernameDialog({ username, children, onUsernameUpdate }: { userna
         }
 
         setIsLoading(true);
-        setTimeout(() => {
+        setTimeout(async () => {
             // Simulate checking if username is taken
-            const isTaken = mockUsers.some(u => u.username === newUsername && u.username !== username);
+            const userExists = await getUser(newUsername, 'username');
             setIsLoading(false);
-            if(isTaken) {
+            if(userExists) {
                 toast({ variant: 'destructive', title: 'Username is already taken.' });
             } else {
                 onUsernameUpdate(newUsername);
@@ -582,44 +584,75 @@ function TwoFactorAuthDialog({ isEnabled, onToggle }: { isEnabled: boolean, onTo
 
 function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: UserType, onUserUpdate: (user: UserType) => void, children: React.ReactNode }) {
     const { toast } = useToast();
-    const [subscriptions, setSubscriptions] = React.useState(user.subscriptions || []);
+    const subscriptionIds = user.subscriptions || [];
+    const [subscribedToUsers, setSubscribedToUsers] = React.useState<UserType[]>([]);
+    const [isLoading, setIsLoading] = React.useState(false);
+    const [isOpen, setIsOpen] = React.useState(false);
 
-    const subscribedToUsers = React.useMemo(() => {
-        return mockUsers.filter(u => subscriptions.includes(u.id));
-    }, [subscriptions]);
+    React.useEffect(() => {
+        if (!isOpen || subscriptionIds.length === 0) {
+            setSubscribedToUsers([]);
+            return;
+        }
+        const fetchCreators = async () => {
+            setIsLoading(true);
+            try {
+                const creators = await Promise.all(subscriptionIds.map(id => getUser(id)));
+                setSubscribedToUsers(creators.filter(Boolean) as UserType[]);
+            } catch (e) {
+                toast({ variant: 'destructive', title: 'Could not load subscriptions.' });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchCreators();
+    }, [isOpen, user.subscriptions]);
 
-    const handleCancel = (userId: string) => {
-        const updatedSubs = subscriptions.filter(id => id !== userId);
-        setSubscriptions(updatedSubs);
-        onUserUpdate({ ...user, subscriptions: updatedSubs });
-        const creator = mockUsers.find(u => u.id === userId);
-        toast({ title: `Subscription to ${creator?.name || 'user'} cancelled.` });
-    }
+    const handleCancel = async (userId: string) => {
+        try {
+            const result = await subscribeToCreator(user.id, userId, true);
+            if (result.success) {
+                const updatedSubs = (user.subscriptions || []).filter(id => id !== userId);
+                onUserUpdate({ ...user, subscriptions: updatedSubs });
+                toast({ title: result.message });
+            } else {
+                toast({ variant: 'destructive', title: 'Failed to cancel subscription' });
+            }
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'An error occurred.' });
+        }
+    };
 
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Manage Subscriptions</DialogTitle>
                     <DialogDescription>
-                        You are currently subscribed to {subscribedToUsers.length} creator(s).
+                        You are currently subscribed to {subscriptionIds.length} creator(s).
                     </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
-                    {subscribedToUsers.length > 0 ? subscribedToUsers.map(subUser => (
-                        <div key={subUser.id} className="flex items-center">
-                            <UserAvatar user={subUser} className="h-10 w-10 mr-4"/>
-                            <div className="flex-1">
-                                <p className="font-semibold">{subUser.name}</p>
-                                <p className="text-sm text-muted-foreground">Renews monthly for 10 💎</p>
-                            </div>
-                            <Button variant="destructive" size="sm" onClick={() => handleCancel(subUser.id)}>Cancel</Button>
-                        </div>
-                    )) : (
-                        <p className="text-center text-muted-foreground py-8">You are not subscribed to any creators.</p>
-                    )}
-                </div>
+                <ScrollArea className="h-96 -mx-6">
+                    <div className="px-6 space-y-4">
+                        {isLoading ? (
+                            <Loader2 className="mx-auto animate-spin" />
+                        ) : subscribedToUsers.length > 0 ? (
+                            subscribedToUsers.map(subUser => (
+                                <div key={subUser.id} className="flex items-center">
+                                    <UserAvatar user={subUser} className="h-10 w-10 mr-4"/>
+                                    <div className="flex-1">
+                                        <p className="font-semibold">{subUser.name}</p>
+                                        <p className="text-sm text-muted-foreground">Renews monthly for 10 💎</p>
+                                    </div>
+                                    <Button variant="destructive" size="sm" onClick={() => handleCancel(subUser.id)}>Cancel</Button>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="text-center text-muted-foreground py-8">You are not subscribed to any creators.</p>
+                        )}
+                    </div>
+                </ScrollArea>
             </DialogContent>
         </Dialog>
     );
@@ -627,14 +660,19 @@ function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: Use
 
 function TransactionHistoryDialog({ userId, children }: { userId: string, children: React.ReactNode }) {
     const [transactions, setTransactions] = React.useState<TransactionType[]>([]);
+    const [isLoading, setIsLoading] = React.useState(false);
+    const [isOpen, setIsOpen] = React.useState(false);
     
     React.useEffect(() => {
+        if (!isOpen) return;
         const fetchTxs = async () => {
+            setIsLoading(true);
             const userTxs = await getTransactions(userId);
             setTransactions(userTxs);
+            setIsLoading(false);
         }
         fetchTxs();
-    }, [userId]);
+    }, [userId, isOpen]);
 
 
     const getStatusBadge = (status: TransactionType['status']) => {
@@ -647,7 +685,7 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
     }
 
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
@@ -656,26 +694,31 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
                 </DialogHeader>
                 <ScrollArea className="h-96 -mx-6">
                     <div className="space-y-4 px-6">
-                        {transactions.map(tx => (
-                            <div key={tx.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-lg bg-secondary/50">
-                                <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-background rounded-full">
-                                        {tx.currency === 'gold' ? '🪙' : '💎'}
+                       {isLoading ? (
+                            <Loader2 className="mx-auto animate-spin" />
+                        ) : transactions.length > 0 ? (
+                            transactions.map(tx => (
+                                <div key={tx.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-lg bg-secondary/50">
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2 bg-background rounded-full">
+                                            {tx.currency === 'gold' ? '🪙' : '💎'}
+                                        </div>
+                                        <div>
+                                            <p className="font-bold">{tx.package} Package ({tx.amount})</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
+                                            </p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <p className="font-bold">{tx.package} Package ({tx.amount})</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
-                                        </p>
+                                    <div className="flex items-center justify-between sm:justify-end gap-4">
+                                         <p className="text-xs font-mono text-muted-foreground hidden sm:block">ID: {tx.transactionCode}</p>
+                                        {getStatusBadge(tx.status)}
                                     </div>
                                 </div>
-                                <div className="flex items-center justify-between sm:justify-end gap-4">
-                                     <p className="text-xs font-mono text-muted-foreground hidden sm:block">ID: {tx.transactionCode}</p>
-                                    {getStatusBadge(tx.status)}
-                                </div>
-                            </div>
-                        ))}
-                         {transactions.length === 0 && <p className="text-center py-10 text-muted-foreground">No transactions yet.</p>}
+                            ))
+                        ) : (
+                            <p className="text-center py-10 text-muted-foreground">No transactions yet.</p>
+                        )}
                     </div>
                 </ScrollArea>
             </DialogContent>
@@ -796,15 +839,16 @@ function AddPaymentMethodForm({ onAdd, onCancel }: { onAdd: (method: Omit<Mobile
     )
 }
 
-const mockBlockedUsers = [mockUsers[4]];
+const mockBlockedUsers = [ ];
 
 function BlockedAccountsDialog({ children }: { children: React.ReactNode }) {
     const [blockedUsers, setBlockedUsers] = React.useState(mockBlockedUsers);
     const { toast } = useToast();
+    const appContext = React.useContext(AppContext);
 
     const handleUnblock = (userId: string) => {
         setBlockedUsers(prev => prev.filter(u => u.id !== userId));
-        const user = mockUsers.find(u => u.id === userId);
+        const user = appContext?.currentUser;
         toast({ title: `Unblocked ${user?.name}` });
     };
 

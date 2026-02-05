@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -12,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { mockUsers, User, Earning } from '@/lib/data';
+import type { User, PayoutRequest, SavedAccount } from '@/lib/data';
 import { formatNumber, formatTime } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/components/app-shell';
 import { getPayoutRequests as fetchPayoutHistory, createPayoutRequest } from '@/services/monetizationService';
+import { updateUser } from '@/services/userService';
 
 
 const minWithdrawal = {
@@ -31,27 +31,6 @@ type PayoutProvider = 'orange' | 'mtn';
 type PlatformCurrency = 'gold' | 'diamond';
 type RealCurrency = 'USD' | 'LD';
 
-type PayoutRequest = {
-    id: string;
-    timestamp: Date;
-    amount: number;
-    platformCurrency: PlatformCurrency;
-    realCurrency: RealCurrency;
-    finalAmount: number;
-    provider: PayoutProvider;
-    status: 'processing' | 'pending' | 'completed' | 'rejected' | 'cancelled';
-}
-
-type SavedAccount = {
-    id: string;
-    provider: PayoutProvider;
-    name: string;
-    accountNumber: string;
-}
-
-const mockSavedAccounts: SavedAccount[] = [
-    { id: 'saved-1', provider: 'orange', name: 'Amos Kortu', accountNumber: '0778451835' },
-];
 
 export default function CashOutPage() {
   const router = useRouter();
@@ -59,7 +38,6 @@ export default function CashOutPage() {
   const appContext = React.useContext(AppContext);
   
   const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>([]);
-  const [savedAccounts, setSavedAccounts] = React.useState<SavedAccount[]>(mockSavedAccounts);
   const [saveAccount, setSaveAccount] = React.useState(true);
 
   const [step, setStep] = React.useState(1);
@@ -76,6 +54,8 @@ export default function CashOutPage() {
   
   if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   const { currentUser, setCurrentUser } = appContext;
+
+  const savedAccounts = currentUser.savedAccounts || [];
 
   React.useEffect(() => {
     const loadHistory = async () => {
@@ -142,6 +122,20 @@ export default function CashOutPage() {
 
     setSubmissionState('loading');
     try {
+        const isNewAccount = !savedAccounts.some(acc => acc.accountNumber === accountNumber);
+        if (saveAccount && isNewAccount && provider) {
+            const newAccount: SavedAccount = {
+                id: `sa-${Date.now()}`,
+                provider: provider,
+                name: accountName,
+                accountNumber: accountNumber,
+            };
+            const updatedSavedAccounts = [...savedAccounts, newAccount];
+            await updateUser(currentUser.id, { savedAccounts: updatedSavedAccounts });
+            setCurrentUser({ ...currentUser, savedAccounts: updatedSavedAccounts });
+        }
+
+
         await createPayoutRequest({
             user: currentUser,
             amount: parseFloat(withdrawAmount),
@@ -454,14 +448,14 @@ function RecentPayouts({ history, onCancel }: { history: PayoutRequest[], onCanc
 }
 
 function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCancel: (id: string) => void}) {
-    const isCancellable = request.status === 'processing' && (new Date().getTime() - request.timestamp.getTime()) < 2 * 60 * 1000;
+    const isCancellable = request.status === 'processing' && (new Date().getTime() - new Date(request.timestamp).getTime()) < 2 * 60 * 1000;
     const [, setForceRender] = React.useState(0);
 
     React.useEffect(() => {
         if (isCancellable) {
             const timer = setTimeout(() => {
                 setForceRender(n => n + 1);
-            }, 2 * 60 * 1000 - (new Date().getTime() - request.timestamp.getTime()));
+            }, 2 * 60 * 1000 - (new Date().getTime() - new Date(request.timestamp).getTime()));
             return () => clearTimeout(timer);
         }
     }, [isCancellable, request.timestamp]);
@@ -470,9 +464,9 @@ function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCa
         <div className="p-4 rounded-lg bg-secondary">
             <div className="flex justify-between items-start">
                 <div>
-                    <p className="font-bold">{request.realCurrency === 'USD' ? '$' : ''}{request.finalAmount.toFixed(2)} {request.realCurrency}</p>
-                    <p className="text-sm text-muted-foreground">From {request.amount} {request.platformCurrency === 'gold' ? '🪙' : '💎'}</p>
-                     <p className="text-xs text-muted-foreground mt-1">{request.timestamp.toLocaleString()}</p>
+                    <p className="font-bold">{request.currency === 'USD' ? '$' : ''}{request.amount.toFixed(2)} {request.currency}</p>
+                    <p className="text-sm text-muted-foreground">From {request.platformCurrency}</p>
+                     <p className="text-xs text-muted-foreground mt-1">{new Date(request.timestamp).toLocaleString()}</p>
                 </div>
                  {isCancellable ? (
                     <Button variant="destructive" size="sm" onClick={() => onCancel(request.id)}>Cancel</Button>
@@ -522,3 +516,4 @@ function StatusTracker({ status }: { status: PayoutRequest['status'] }) {
         </div>
     );
 }
+
