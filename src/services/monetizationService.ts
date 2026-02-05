@@ -1,9 +1,8 @@
-
 'use server';
 
 import { databases, ID } from '@/lib/appwrite';
 import { Query } from 'appwrite';
-import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User } from '@/lib/data';
+import type { CurrencyPackage, Transaction, PayoutRequest, PurchaseRequest, MobileMoneyAccount, ConversionRates, User, Earning } from '@/lib/data';
 import { getUser } from './userService';
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
@@ -111,6 +110,38 @@ export async function getTransactions(userId?: string): Promise<Transaction[]> {
       ...doc,
       date: new Date(doc.$createdAt),
    })) as Transaction[];
+}
+
+export async function getEarnings(userId: string): Promise<Earning[]> {
+  if (!userId) return [];
+
+  const response = await databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [
+    Query.equal('toUserId', userId),
+    Query.orderDesc('$createdAt'),
+  ]);
+
+  const earningsPromises = response.documents.map(async (doc): Promise<Earning | null> => {
+    try {
+      const fromUser = await getUser(doc.fromUserId);
+      if (!fromUser) return null;
+
+      return {
+        id: doc.$id,
+        type: doc.type,
+        from: fromUser,
+        amount: doc.cost, // 'cost' in transaction log is the amount transferred
+        currency: doc.currency,
+        timestamp: new Date(doc.$createdAt),
+        // 'post' is optional and not currently logged, so we omit it
+      };
+    } catch (e) {
+      console.error(`Failed to process earning for transaction ${doc.$id}`, e);
+      return null;
+    }
+  });
+
+  const earnings = await Promise.all(earningsPromises);
+  return earnings.filter(e => e !== null) as Earning[];
 }
 
 export async function addTransaction(transaction: Omit<Transaction, 'id' | 'date'> & { userId: string }): Promise<string> {

@@ -51,7 +51,7 @@ import {
   Info,
   BadgeHelp,
 } from 'lucide-react';
-import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, mockEarnings, type Earning, type Post, allMockSongs } from '@/lib/data';
+import { mockCreatorAnalytics, mockUsers, mockTrendingItems, type CreatorAnalyticsData, type GuideArticleContent, mockPosts, mockAudienceData, mockTrafficSourceData, mockHeatmapData, type Challenge, type Badge as BadgeType, mockBadges, type User, type Earning, type Post, allMockSongs } from '@/lib/data';
 import { formatNumber, cn, isTippingEligible } from '@/lib/utils';
 import {
   Select,
@@ -62,7 +62,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
 import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -82,6 +82,7 @@ import { CreatePostForm } from '@/components/create-post-form';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { getEarnings } from '@/services/monetizationService';
 
 
 const navItems = ["Home", "Insights", "Content", "Engagement", "Earnings"];
@@ -815,7 +816,27 @@ function TopFansCard({ topFans, creator }: { topFans: User[], creator: User }) {
 
 
 function EarningsDashboard({ user }: { user: User }) {
-    
+    const { toast } = useToast();
+    const [earnings, setEarnings] = React.useState<Earning[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        const fetchEarnings = async () => {
+            if (!user) return;
+            setIsLoading(true);
+            try {
+                const fetchedEarnings = await getEarnings(user.id);
+                setEarnings(fetchedEarnings);
+            } catch (error) {
+                console.error("Failed to fetch earnings:", error);
+                toast({ variant: "destructive", title: "Could not load earnings data." });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchEarnings();
+    }, [user, toast]);
+
     const earningsByDay = React.useMemo(() => {
         const data: { [key: string]: { gold: number, diamonds: number }} = {};
         for(let i=0; i<30; i++) {
@@ -824,17 +845,17 @@ function EarningsDashboard({ user }: { user: User }) {
             const dateString = format(date, 'MMM d');
             data[dateString] = { gold: 0, diamonds: 0};
         }
-        mockEarnings.forEach(earning => {
+        earnings.forEach(earning => {
             const dateString = format(earning.timestamp, 'MMM d');
             if(data[dateString]) {
                 data[dateString][earning.currency] += earning.amount;
             }
         });
         return Object.entries(data).map(([date, values]) => ({ date, ...values })).reverse();
-    }, []);
+    }, [earnings]);
 
-    const totalGold = mockEarnings.reduce((acc, curr) => curr.currency === 'gold' ? acc + curr.amount : acc, 0);
-    const totalDiamonds = mockEarnings.reduce((acc, curr) => curr.currency === 'diamond' ? acc + curr.amount : acc, 0);
+    const totalGold = earnings.reduce((acc, curr) => curr.currency === 'gold' ? acc + curr.amount : acc, 0);
+    const totalDiamonds = earnings.reduce((acc, curr) => curr.currency === 'diamond' ? acc + curr.amount : acc, 0);
 
     const chartConfig = {
       gold: {
@@ -846,6 +867,19 @@ function EarningsDashboard({ user }: { user: User }) {
         color: "hsl(var(--chart-2))",
       },
     } satisfies import('@/components/ui/chart').ChartConfig;
+
+
+    if (isLoading) {
+        return (
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <Card><CardContent className="p-12"><Loader2 className="animate-spin mx-auto"/></CardContent></Card>
+                    <Card><CardContent className="p-12"><Loader2 className="animate-spin mx-auto"/></CardContent></Card>
+                </div>
+                <Card><CardContent className="p-24"><Loader2 className="animate-spin mx-auto"/></CardContent></Card>
+            </div>
+        )
+    }
 
 
     return (
@@ -909,27 +943,33 @@ function EarningsDashboard({ user }: { user: User }) {
                 <CardHeader><CardTitle>Recent Earnings</CardTitle></CardHeader>
                 <CardContent>
                     <ScrollArea className="h-72">
-                        <div className="space-y-4">
-                        {mockEarnings.map(earning => (
-                            <div key={earning.id} className="flex items-center">
-                                <div className="p-2 rounded-full bg-secondary mr-3">
-                                   {earning.type === 'gift' ? <Gift className="h-5 w-5 text-secondary-foreground"/> : <MoreVertical className="h-5 w-5 text-secondary-foreground"/>}
-                                </div>
-                                <div className="flex-1">
-                                    <p className="text-sm font-semibold">
-                                        {earning.type === 'gift' && `Gift from @${earning.from.username}`}
-                                        {earning.type === 'unlock' && `Post unlock by @${earning.from.username}`}
-                                        {earning.type === 'subscription' && `New subscriber @${earning.from.username}`}
-                                        {earning.type === 'tip' && `Tip from @${earning.from.username}`}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">{format(earning.timestamp, 'MMM d, yyyy')}</p>
-                                </div>
-                                <p className={cn("font-bold text-sm", earning.currency === 'gold' ? 'text-amber-500' : 'text-blue-500')}>
-                                    + {earning.amount} {earning.currency === 'gold' ? '🪙' : '💎'}
-                                </p>
+                        {earnings.length > 0 ? (
+                            <div className="space-y-4">
+                                {earnings.map(earning => (
+                                    <div key={earning.id} className="flex items-center">
+                                        <div className="p-2 rounded-full bg-secondary mr-3">
+                                           {earning.type === 'gift' ? <Gift className="h-5 w-5 text-secondary-foreground"/> : <MoreVertical className="h-5 w-5 text-secondary-foreground"/>}
+                                        </div>
+                                        <div className="flex-1">
+                                            <p className="text-sm font-semibold">
+                                                {earning.type === 'gift' && `Gift from @${earning.from.username}`}
+                                                {earning.type === 'unlock' && `Post unlock by @${earning.from.username}`}
+                                                {earning.type === 'subscription' && `New subscriber @${earning.from.username}`}
+                                                {earning.type === 'tip' && `Tip from @${earning.from.username}`}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">{format(earning.timestamp, 'MMM d, yyyy')}</p>
+                                        </div>
+                                        <p className={cn("font-bold text-sm", earning.currency === 'gold' ? 'text-amber-500' : 'text-blue-500')}>
+                                            + {earning.amount} {earning.currency === 'gold' ? '🪙' : '💎'}
+                                        </p>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
-                        </div>
+                        ) : (
+                             <div className="text-center py-10 text-muted-foreground">
+                                No earnings in the last 30 days.
+                             </div>
+                        )}
                     </ScrollArea>
                 </CardContent>
             </Card>
@@ -1068,4 +1108,5 @@ function ConversionRatesCard() {
         </Card>
     );
 }
+
 
