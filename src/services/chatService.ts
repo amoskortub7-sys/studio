@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, orderBy, Timestamp, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy, Timestamp, addDoc, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
 import type { Conversation, User, Message } from '@/lib/data';
 import { getUser } from './userService';
 
@@ -62,16 +62,9 @@ export async function getConversations(userId: string): Promise<Conversation[]> 
             .map((id: string) => usersMap.get(id))
             .filter(Boolean) as User[];
         
-        // Ensure messages array exists and timestamps are converted
-        const messages = (convoData.messages || []).map((msg: any) => ({
-            ...msg,
-            timestamp: msg.timestamp instanceof Timestamp ? msg.timestamp : new Timestamp(msg.timestamp.seconds, msg.timestamp.nanoseconds)
-        }));
-
         return {
             ...convoData,
             participants,
-            messages,
         } as Conversation;
     });
 
@@ -86,8 +79,8 @@ export async function createConversationInDb(participants: User[]): Promise<stri
     const newConversationData = {
         type: participants.length > 2 ? 'group' : 'direct',
         participantIds: participantIds,
-        messages: [],
         lastMessageTimestamp: serverTimestamp(),
+        lastMessageContent: 'New conversation created.',
         name: participants.length > 2 ? `Group with ${participants.slice(1).map(p => p.name.split(' ')[0]).join(', ')}` : '',
         adminIds: participants.length > 2 ? [participants[0].id] : [],
         unreadCount: 0,
@@ -98,4 +91,40 @@ export async function createConversationInDb(participants: User[]): Promise<stri
     const conversationRef = collection(db, 'conversations');
     const docRef = await addDoc(conversationRef, newConversationData);
     return docRef.id;
+}
+
+
+export async function sendMessageToDb(conversationId: string, message: Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>) {
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const convoRef = doc(db, 'conversations', conversationId);
+    const messagesRef = collection(convoRef, 'messages');
+    
+    // Add the new message to the 'messages' subcollection
+    await addDoc(messagesRef, {
+        ...message,
+        timestamp: serverTimestamp(),
+        status: 'sent',
+        reactions: [],
+    });
+
+    // Determine preview content
+    let previewContent = '';
+    if (message.content) {
+        previewContent = message.content;
+    } else if (message.image) {
+        previewContent = 'Sent an image';
+    } else if (message.voiceMemo) {
+        previewContent = 'Sent a voice message';
+    } else if (message.poll) {
+        previewContent = 'Sent a poll';
+    } else {
+        previewContent = 'New Message';
+    }
+    
+    // Update the parent conversation document with the latest message info
+    await updateDoc(convoRef, {
+        lastMessageContent: previewContent,
+        lastMessageTimestamp: serverTimestamp(),
+    });
 }

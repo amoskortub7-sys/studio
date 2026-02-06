@@ -1,7 +1,4 @@
 
-
-
-
 'use client';
 
 import * as React from 'react';
@@ -46,7 +43,7 @@ import {
     FileVideo,
     MapPin,
 } from 'lucide-react';
-import { getImage, allMockThemes, mockPosts } from '@/lib/data';
+import { getImage, allMockThemes } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,7 +74,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
 import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import { sendMessageToDb } from '@/services/chatService';
 
 
 export default function MessagesPage() {
@@ -101,39 +100,27 @@ export default function MessagesPage() {
     const callDuration = searchParams.get('callDuration');
     const callType = searchParams.get('callType');
     
-    if (callEnded === 'true' && conversationId && callDuration && currentUser) {
-      const convoToUpdate = conversations.find(c => c.id === conversationId);
-      if (convoToUpdate) {
-        const durationFormatted = formatTime(parseInt(callDuration, 10));
-        const callMessageContent = `${callType === 'video' ? 'Video' : 'Audio'} call ended • ${durationFormatted}`;
-        
-        // Prevent adding duplicate messages
-        const alreadyExists = convoToUpdate.messages.some(m => m.content === callMessageContent);
-
-        if (!alreadyExists) {
-            const callMessage: Message = {
-                id: `msg-call-${Date.now()}`,
+    const handleCallEnd = async () => {
+        if (callEnded === 'true' && conversationId && callDuration && currentUser) {
+            const durationFormatted = formatTime(parseInt(callDuration, 10));
+            const callMessageContent = `${callType === 'video' ? 'Video' : 'Audio'} call ended • ${durationFormatted}`;
+            
+            await sendMessageToDb(conversationId, {
                 sender: currentUser,
                 content: callMessageContent,
-                timestamp: Timestamp.now(),
-                status: 'read',
-                reactions: [],
-            };
-            const updatedMessages = [...convoToUpdate.messages, callMessage];
-            const updatedConvo = { ...convoToUpdate, messages: updatedMessages };
-            
-            updateConversation(updatedConvo);
-        }
+            });
 
-        // Clean up URL params to prevent re-triggering
-        const newParams = new URLSearchParams(searchParams.toString());
-        newParams.delete('callEnded');
-        newParams.delete('callDuration');
-        newParams.delete('callType');
-        router.replace(`/messages?${newParams.toString()}`, { scroll: false });
-      }
+            // Clean up URL params to prevent re-triggering
+            const newParams = new URLSearchParams(searchParams.toString());
+            newParams.delete('callEnded');
+            newParams.delete('callDuration');
+            newParams.delete('callType');
+            router.replace(`/messages?${newParams.toString()}`, { scroll: false });
+        }
     }
-  }, [searchParams, conversations, router, currentUser, updateConversation]);
+    
+    handleCallEnd();
+  }, [searchParams, currentUser, router]);
   
   const getParticipant = (convo: Conversation): User | undefined => {
     if (!currentUser) return undefined;
@@ -275,7 +262,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
 }
 
 function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, getParticipant, currentUser }: { convo: Conversation, isSelected: boolean, onClick: () => void; onUpdateConversation: (convo: Conversation) => void; getParticipant: (convo: Conversation) => User | undefined; currentUser: User;}) {
-  const lastMessage = convo.messages[convo.messages.length - 1];
+  const lastMessageContent = convo.lastMessageContent;
   const participant = getParticipant(convo);
   const isGroup = convo.type === 'group';
   
@@ -287,35 +274,18 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
   const avatarUser = isGroup ? undefined : participant;
   const avatarImage = isGroup ? convo.avatar : participant?.avatar;
 
-  const truncateMessage = (message: Message | undefined) => {
+  const truncateMessage = (message: string | undefined) => {
     if (!message) return 'No messages yet';
     
-    let content = message.content;
-    let prefix = '';
-    
-    if (isGroup && message.sender.id !== currentUser.id) {
-      prefix = `${getDisplayName(message.sender).split(' ')[0]}: `;
-    }
-
-    if (message.image) {
-        content = "Sent an image";
-    }
-    if (message.voiceMemo) {
-        content = "Sent a voice message";
-    }
-    if (message.poll) {
-        content = "Sent a poll";
-    }
-
-    const fullPreview = `${prefix}${content}`;
-    const words = fullPreview.split(' ');
+    const words = message.split(' ');
     if (words.length > 5) {
       return words.slice(0, 5).join(' ') + '...';
     }
-    return fullPreview;
+    return message;
   };
 
-  const formatTimestamp = (timestamp: Timestamp) => {
+  const formatTimestamp = (timestamp?: Timestamp) => {
+    if (!timestamp) return '';
     const date = timestamp.toDate();
     if (isToday(date)) return format(date, 'p');
     if (isYesterday(date)) return 'Yesterday';
@@ -361,11 +331,11 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
                 {convo.isMuted && <BellOff className="h-4 w-4 text-muted-foreground"/>}
             </p>
             <p className={cn("text-sm truncate", convo.unreadCount > 0 ? "font-bold text-foreground" : "text-muted-foreground")}>
-                 {truncateMessage(lastMessage)}
+                 {truncateMessage(lastMessageContent)}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
-            <span>{lastMessage ? formatTimestamp(lastMessage.timestamp) : ''}</span>
+            <span>{formatTimestamp(convo.lastMessageTimestamp)}</span>
             {convo.unreadCount > 0 && <Badge variant="secondary" className="bg-primary text-primary-foreground">{convo.unreadCount}</Badge>}
           </div>
         </button>
@@ -391,9 +361,8 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 }
 
 function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean;}) {
-    const [messages, setMessages] = React.useState(conversation.messages);
+    const [messages, setMessages] = React.useState<Message[]>([]);
     const [newMessage, setNewMessage] = React.useState('');
-    const [isTyping, setIsTyping] = React.useState(false);
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
     const [isRecording, setIsRecording] = React.useState(false);
     const recordingTimerRef = React.useRef<NodeJS.Timeout | null>(null);
@@ -423,34 +392,44 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
 
     React.useEffect(() => {
-        setMessages(conversation.messages);
-    }, [conversation])
+        if (!db || !conversation.id) return;
+        
+        const messagesRef = collection(db, 'conversations', conversation.id, 'messages');
+        const q = query(messagesRef, orderBy('timestamp', 'asc'));
 
-    const sendMessage = (messageData: Partial<Message>) => {
-        const message: Message = {
-            id: `msg-${Date.now()}`,
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const newMessages: Message[] = [];
+            querySnapshot.forEach((doc) => {
+                newMessages.push({ id: doc.id, ...doc.data() } as Message);
+            });
+            setMessages(newMessages);
+        });
+
+        // Cleanup listener on unmount
+        return () => unsubscribe();
+    }, [conversation.id]);
+
+    const sendMessage = async (messageData: Partial<Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>>) => {
+        if (!currentUser) return;
+        
+        const messagePayload = {
             sender: currentUser,
             content: '',
-            timestamp: Timestamp.now(),
-            status: 'sent',
-            reactions: [],
             ...messageData,
         };
-        const newMessages = [...messages, message];
-        onUpdateConversation({ ...conversation, messages: newMessages });
 
-        if (!isGroup) {
-            setIsTyping(true);
+        // Clear input field immediately
+        if (messageData.content) {
+            setNewMessage('');
         }
 
-        setTimeout(() => {
-          onUpdateConversation({ ...conversation, messages: newMessages.map(m => m.id === message.id ? {...m, status: 'delivered'} : m) });
-        }, 500);
-        
-        setTimeout(() => {
-           onUpdateConversation({ ...conversation, messages: newMessages.map(m => m.id === message.id ? {...m, status: 'read'} : m) });
-           if (!isGroup) setIsTyping(false);
-        }, 2000);
+        try {
+            await sendMessageToDb(conversation.id, messagePayload);
+        } catch (error) {
+            console.error("Failed to send message:", error);
+            toast({ variant: 'destructive', title: 'Message failed to send.' });
+            // Optionally, handle re-sending or show error on the message itself
+        }
     };
 
 
@@ -465,23 +444,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
     
     const handleReaction = (messageId: string, emoji: string) => {
-      const newMessages = messages.map(msg => {
-        if (msg.id === messageId) {
-          const existingReactionIndex = msg.reactions.findIndex(r => r.userId === currentUser.id);
-          if (existingReactionIndex > -1) {
-            const newReactions = [...msg.reactions];
-            if (newReactions[existingReactionIndex].emoji === emoji) {
-              return { ...msg, reactions: newReactions.filter((_, i) => i !== existingReactionIndex) };
-            }
-            newReactions[existingReactionIndex].emoji = emoji;
-            return { ...msg, reactions: newReactions };
-          } else {
-            return { ...msg, reactions: [...msg.reactions, { userId: currentUser.id, emoji }] };
-          }
-        }
-        return msg;
-      });
-      onUpdateConversation({ ...conversation, messages: newMessages });
+      // Reaction logic would be implemented here, likely updating the message document in Firestore.
+      // For now, we'll leave this as a placeholder.
+      toast({ title: `Reacted with ${emoji}` });
+      setIsPopoverOpen(false);
     };
 
     const handleSendImage = () => {
@@ -567,8 +533,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         toast({ title: messageId ? 'Message pinned!' : 'Message unpinned.' });
     };
 
-    const renderMessageGroup = (group: Message[], groupIndex: number) => {
-        const messageDate = group[0].timestamp.toDate();
+    const renderMessageGroup = (group: Message[], groupIndex: number, allGroups: Message[][]) => {
+        if (!group[0].timestamp) return null;
+        const messageDate = (group[0].timestamp as unknown as Timestamp).toDate();
         let dateLabel;
         
         const unreadMessageIndex = messages.findIndex(m => m.status !== 'read');
@@ -583,10 +550,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         
         let showDate = true;
         if (groupIndex > 0) {
-           const prevGroup = messageGroups[groupIndex - 1];
-           const lastMessageOfPrevGroup = prevGroup[prevGroup.length - 1];
-           if (isSameDay(messageDate, lastMessageOfPrevGroup.timestamp.toDate())) {
-               showDate = false;
+           const prevGroup = allGroups[groupIndex - 1];
+           if (prevGroup && prevGroup[0].timestamp) {
+               const lastMessageOfPrevGroup = prevGroup[prevGroup.length - 1];
+               if (isSameDay(messageDate, (lastMessageOfPrevGroup.timestamp as unknown as Timestamp).toDate())) {
+                   showDate = false;
+               }
            }
         }
 
@@ -601,7 +570,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 )}
                  {group.map((msg, index) => (
                     <React.Fragment key={msg.id}>
-                        {(groupIndex === unreadMessageIndex || (groupIndex > 0 && messageGroups[groupIndex-1].some(m=>m.status!=='read') && msg.status === 'read')) && (
+                        {(groupIndex === unreadMessageIndex || (groupIndex > 0 && allGroups[groupIndex-1].some(m=>m.status!=='read') && msg.status === 'read')) && (
                            <div className="relative my-4 flex items-center justify-center">
                                 <Separator className="absolute top-1/2 -z-10 w-full text-primary" />
                                 <span className="bg-background px-2 text-xs text-primary font-semibold rounded-full">Unread messages</span>
@@ -615,8 +584,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }
 
     const messageGroups = messages.reduce((groups, message) => {
+        if (!message.timestamp) return groups;
         const lastGroup = groups[groups.length - 1];
-        if (lastGroup && isSameDay(lastGroup[0].timestamp.toDate(), message.timestamp.toDate())) {
+        if (lastGroup && lastGroup[0].timestamp && isSameDay((lastGroup[0].timestamp as unknown as Timestamp).toDate(), (message.timestamp as unknown as Timestamp).toDate())) {
             lastGroup.push(message);
         } else {
             groups.push([message]);
@@ -625,12 +595,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     }, [] as Message[][]);
 
     const renderMessageBubble = (msg: Message, group: Message[], index: number) => {
+        if (!msg.timestamp) return null;
         const prevMessage = group[index - 1];
         const nextMessage = group[index + 1];
         const isOwn = msg.sender.id === currentUser.id;
         
-        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (msg.timestamp.toDate().getTime() - prevMessage.timestamp.toDate().getTime() > 60000);
-        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMessage.timestamp.toDate().getTime() - msg.timestamp.toDate().getTime() > 60000);
+        const msgTimestamp = (msg.timestamp as unknown as Timestamp).toDate();
+        const prevMsgTimestamp = prevMessage?.timestamp ? (prevMessage.timestamp as unknown as Timestamp).toDate() : null;
+        const nextMsgTimestamp = nextMessage?.timestamp ? (nextMessage.timestamp as unknown as Timestamp).toDate() : null;
+
+        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (prevMsgTimestamp && (msgTimestamp.getTime() - prevMsgTimestamp.getTime() > 60000));
+        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMsgTimestamp && (nextMsgTimestamp.getTime() - msgTimestamp.getTime() > 60000));
 
         if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
             return (
@@ -719,17 +694,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-1 rounded-full">
                         <div className="flex gap-1">
-                            <button onClick={() => { handleReaction(msg.id, '❤️'); setIsPopoverOpen(false); }} className="p-2 rounded-full hover:bg-accent">❤️</button>
-                            <button onClick={() => { handleReaction(msg.id, '👍'); setIsPopoverOpen(false); }} className="p-2 rounded-full hover:bg-accent">👍</button>
+                            <button onClick={() => { handleReaction(msg.id, '❤️'); }} className="p-2 rounded-full hover:bg-accent">❤️</button>
+                            <button onClick={() => { handleReaction(msg.id, '👍'); }} className="p-2 rounded-full hover:bg-accent">👍</button>
                         </div>
                       </PopoverContent>
                     </Popover>
                     {isLastInGroup && !isOwn && (
-                        <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp.toDate(), 'p')}</p>
+                        <p className="text-right text-xs text-muted-foreground/70">{format(msgTimestamp, 'p')}</p>
                     )}
                     {isOwn && (
                         <div className="flex items-center gap-1 justify-end">
-                            <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp.toDate(), 'p')}</p>
+                            <p className="text-right text-xs text-muted-foreground/70">{format(msgTimestamp, 'p')}</p>
                             <ReadReceipt status={msg.status} />
                         </div>
                     )}
@@ -825,7 +800,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
        
         <div className="flex-1 overflow-y-auto" ref={scrollAreaRef}>
           <div className="p-4 sm:p-6 flex flex-col gap-1">
-            {messageGroups.map((group, index) => renderMessageGroup(group, index))}
+            {messageGroups.map((group, index) => renderMessageGroup(group, index, messageGroups))}
             {messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20 flex-grow">
                     <UserAvatar user={participant!} className="w-24 h-24 mb-4" />
@@ -1024,8 +999,8 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
     };
 
     const mediaMessages = React.useMemo(() => {
-        return conversation.messages.filter(m => m.image);
-    }, [conversation.messages]);
+        return []; // Messages are no longer stored on the conversation object
+    }, []);
 
 
     return (

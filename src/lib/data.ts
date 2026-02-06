@@ -232,8 +232,8 @@ export type Conversation = {
   participants: User[];
   participantIds?: string[]; // For Firestore querying
   adminIds?: string[]; // For group chats
-  messages: Message[];
   lastMessageTimestamp?: Timestamp; // For sorting
+  lastMessageContent?: string;
   unreadCount: number;
   isPinned?: boolean;
   isMuted?: boolean;
