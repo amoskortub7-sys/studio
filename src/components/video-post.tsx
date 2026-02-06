@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -39,7 +38,7 @@ import { useToast } from '@/hooks/use-toast';
 import { GiftingDialog } from './gifting-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { BoostPostDialog } from './boost-post-dialog';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 
 
 const CONTENT_LENGTH_THRESHOLD = 100;

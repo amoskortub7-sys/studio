@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -17,7 +18,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { User, mockConversations } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { Skeleton } from './ui/skeleton';
 import { getFollowing, toggleFollow } from '@/services/userService';
 
