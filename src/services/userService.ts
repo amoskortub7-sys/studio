@@ -50,25 +50,26 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
 
     if (!userSnap.exists()) {
         const { email, displayName, photoURL } = user;
-        const username = (displayName || email?.split('@')[0] || `user${Date.now()}`).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const username = (additionalData.username || displayName || email?.split('@')[0] || `user${Date.now()}`).toLowerCase().replace(/[^a-z0-9]/g, '');
 
         const newUser: Omit<User, 'id'> = {
-            name: displayName || 'New User',
+            name: additionalData.name || displayName || 'New User',
             username: username,
+            dob: additionalData.dob ? Timestamp.fromDate(additionalData.dob) : undefined,
+            gender: additionalData.gender || 'Prefer not to say',
             avatar: { id: 'default-avatar', imageUrl: photoURL || `https://picsum.photos/seed/${user.uid}/400/400`, description: 'avatar', imageHint: 'person' },
             coverPhoto: { id: 'default-cover', imageUrl: `https://picsum.photos/seed/${user.uid}-cover/1500/500`, description: 'cover', imageHint: 'landscape' },
             bio: 'Welcome to my VIMore profile!',
             role: 'user',
             followers: 0,
             following: 0,
-            gold: 100, // Starting bonus
-            diamonds: 10, // Starting bonus
+            gold: 100,
+            diamonds: 10,
             createdAt: Timestamp.now(),
-            ...additionalData
         };
 
         await setDoc(userRef, newUser);
-        // await createWelcomeNotification(user.uid); // This service is not implemented yet
+        // await createWelcomeNotification(user.uid);
         return { id: user.uid, ...newUser } as User;
     }
     
