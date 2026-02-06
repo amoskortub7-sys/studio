@@ -6,7 +6,7 @@ import * as React from 'react';
 import { PageHeader } from '@/components/music/page-header';
 import type { MusicFeedItem, User } from '@/lib/data';
 import { FeedItemCard } from '@/components/music/feed-item-card';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getMusicFeedForUser } from '@/services/musicService';
 import { getFollowing, toggleFollow } from '@/services/userService';
 import { Loader2 } from 'lucide-react';

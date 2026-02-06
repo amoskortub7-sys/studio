@@ -11,7 +11,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { updateUser } from '@/services/userService';
 
 export default function CompleteProfilePage() {

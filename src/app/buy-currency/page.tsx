@@ -30,7 +30,7 @@ import { Separator } from '@/components/ui/separator';
 import { ContactSupportDialog } from '@/app/settings/page';
 import type { CurrencyPackage, MobileMoneyAccount } from '@/lib/data';
 import { getMonetizationConfig, getPaymentDetails, createPurchaseRequest, getTransactions } from '@/services/monetizationService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 
 
 type Currency = 'gold' | 'diamond';

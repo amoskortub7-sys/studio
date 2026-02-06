@@ -52,7 +52,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatTime } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { Badge } from '@/components/ui/badge';
 import { format, isToday, isYesterday, formatDistanceToNow, isSameDay } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -72,7 +72,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 // import { generateChatBackground } from '@/ai/flows/generate-chat-background'; // Disabled: Groq does not support image models.
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getUsers } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -133,6 +133,7 @@ export default function MessagesPage() {
   }, [searchParams, conversations, router, currentUser, updateConversation]);
   
   const getParticipant = (convo: Conversation): User | undefined => {
+    if (!currentUser) return undefined;
     if (convo.type === 'direct' && convo.participants) {
       return convo.participants.find(p => p.id !== currentUser.id);
     }
@@ -150,7 +151,7 @@ export default function MessagesPage() {
 
   // On mobile, if a conversation is selected, we render ONLY the ChatView.
   // We wrap it in a div that ensures it takes full screen height.
-  if (isMobile && selectedConvo) {
+  if (isMobile && selectedConvo && currentUser) {
     return (
       <div className="h-screen">
         <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
@@ -161,19 +162,21 @@ export default function MessagesPage() {
   return (
     <div className="flex h-screen flex-col md:flex-row">
       <div className={cn("w-full shrink-0 border-b md:w-96 md:border-b-0 md:border-r", selectedConvo?.id && isMobile && "hidden")}>
-        <ConversationList 
-          conversations={conversations}
-          onSelectConvo={handleSelectConvo}
-          selectedConvoId={selectedConvo?.id}
-          onUpdateConversation={updateConversation}
-          currentUser={currentUser}
-          getParticipant={getParticipant}
-          onCreateConversation={createConversation}
-        />
+        {currentUser ? (
+          <ConversationList 
+            conversations={conversations}
+            onSelectConvo={handleSelectConvo}
+            selectedConvoId={selectedConvo?.id}
+            onUpdateConversation={updateConversation}
+            currentUser={currentUser}
+            getParticipant={getParticipant}
+            onCreateConversation={createConversation}
+          />
+        ) : <Loader2 className="m-auto animate-spin" />}
       </div>
 
       <div className="hidden flex-1 flex-col md:flex">
-        {selectedConvo ? (
+        {selectedConvo && currentUser ? (
           <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">

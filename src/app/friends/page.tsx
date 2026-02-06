@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { getFriendSuggestions, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 
 export default function FriendsPage() {
   const { toast } = useToast();

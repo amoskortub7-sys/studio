@@ -92,7 +92,7 @@ import { getUsers, updateUser } from '@/services/userService';
 import { getPosts, createPost } from '@/services/postService';
 import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
 import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 
 
 export default function AdminDashboardPage() {

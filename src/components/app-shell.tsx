@@ -49,7 +49,8 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { account } from '@/lib/appwrite';
+import { auth } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 import { getUser, createUserDocument } from '@/services/userService';
 import { getNotifications } from '@/services/notificationService';
 import { SplashScreen } from './splash-screen';
@@ -87,31 +88,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const session = await account.get();
-        let userProfile = await getUser(session.$id);
-        
-        if (!userProfile) {
-            // This is likely a new user from OAuth. Create their profile.
-            userProfile = await createUserDocument(session, { name: session.name });
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in.
+        try {
+            let userProfile = await getUser(user.uid);
+            
+            if (!userProfile) {
+              // This is a new user. Create their profile document.
+              userProfile = await createUserDocument(user, { name: user.displayName || user.email?.split('@')[0] });
+            }
+            
+            setCurrentUser(userProfile);
+            
+            // Redirect to complete profile if needed
+            if (userProfile && !userProfile.dob && pathname !== '/signup/complete-profile') {
+              router.push('/signup/complete-profile');
+            }
+        } catch (error) {
+            console.error("Error fetching user profile:", error);
+            setCurrentUser(null);
+            // Optionally, sign out the user if profile fetch fails catastrophically
+            // auth.signOut();
         }
 
-        setCurrentUser(userProfile);
-
-        // Redirect to complete profile if needed
-        if (userProfile && !userProfile.dob && pathname !== '/signup/complete-profile') {
-            router.push('/signup/complete-profile');
-        }
-
-      } catch (error) {
+      } else {
+        // User is signed out.
         setCurrentUser(null);
-      } finally {
-        setAuthIsLoading(false);
       }
-    };
-    checkSession();
-  }, [pathname, router]);
+      setAuthIsLoading(false);
+    });
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
+  }, [router, pathname]);
+
 
   React.useEffect(() => {
     if (authIsLoading) return; // Don't redirect while checking auth status
@@ -162,7 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await account.deleteSession('current');
+    await auth.signOut();
     setCurrentUser(null);
     toast({ title: "Logged out successfully" });
     router.push('/login');

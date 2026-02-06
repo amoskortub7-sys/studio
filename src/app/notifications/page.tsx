@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { VerifiedBadge } from '@/components/verified-badge';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getNotifications } from '@/services/notificationService';
 import NotificationsLoading from './loading';
 

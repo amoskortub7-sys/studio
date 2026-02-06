@@ -19,7 +19,7 @@ import { PlaylistCard } from '@/components/music/playlist-card';
 import { AlbumCard } from '@/components/music/album-card';
 import { SongListItem } from '@/components/music/song-list-item';
 import { UserAvatar } from '@/components/user-avatar';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getFollowing } from '@/services/userService';
 import { getSavedAlbums, getSavedPlaylists } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';

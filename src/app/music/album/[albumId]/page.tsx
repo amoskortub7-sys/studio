@@ -15,7 +15,8 @@ import { BoostPostDialog } from '@/components/boost-post-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { getAlbumById } from '@/services/musicService';
 import { type Post, type Album } from '@/lib/data';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
+import { canUserBeTipped } from '@/lib/monetization-rules';
 
 export default function AlbumPage({ params }: { params: { albumId: string } }) {
   const { playSong, downloadPlaylist } = useMusicPlayer();
@@ -72,7 +73,7 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
 
   const creator = album.artist;
   const isOwnAlbum = creator?.id === currentUser.id;
-  const canBeTipped = creator.followers >= 10000;
+  const canBeTipped = creator ? canUserBeTipped(creator) : false;
 
 
   return (
@@ -117,7 +118,7 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
                     </Button>
                 </GiftingDialog>
             )}
-             {creator && !isOwnAlbum && canBeTipped && (
+             {canBeTipped && !isOwnAlbum && (
                 <SupportDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2 bg-amber-400/20 text-amber-600 hover:bg-amber-400/30">
                         <Heart className="h-6 w-6"/>

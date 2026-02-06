@@ -38,7 +38,7 @@ import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/us
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { languages, countries } from '@/lib/countries-languages';
-import { account } from '@/lib/appwrite';
+import { auth } from '@/lib/firebase';
 
 
 export default function SettingsPage() {
@@ -110,8 +110,9 @@ export default function SettingsPage() {
   }
 
   const handleLogout = () => {
+    auth.signOut();
     toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
-    router.push('/');
+    router.push('/login');
   }
 
   return (
@@ -470,67 +471,16 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
 }
 
 function LoginActivityDialog({ children }: { children: React.ReactNode }) {
-  const { toast } = useToast();
-  const [sessions, setSessions] = React.useState<any[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [isOpen, setIsOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    if (isOpen) {
-      setIsLoading(true);
-      account.listSessions()
-        .then(response => setSessions(response.sessions))
-        .catch(() => toast({ variant: 'destructive', title: 'Could not fetch sessions' }))
-        .finally(() => setIsLoading(false));
-    }
-  }, [isOpen, toast]);
-  
-  const handleLogout = (sessionId: string) => {
-    account.deleteSession(sessionId).then(() => {
-      setSessions(prev => prev.filter(s => s.$id !== sessionId));
-      toast({ title: 'Device Logged Out', description: 'The selected session has been terminated.' });
-    });
-  };
-
-  const handleLogoutAll = () => {
-    account.deleteSessions().then(() => {
-      toast({ title: 'Logged Out Everywhere', description: 'You have been logged out of all other sessions. Please log in again.' });
-      setIsOpen(false);
-      // Optional: force a page reload or redirect to login
-    });
-  };
-
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Login Activity</DialogTitle>
           <DialogDescription>
-            This is a list of devices that have logged into your account. Remove any you don't recognize.
+            Session management is an administrative feature in Firebase and is not available on the client. This feature will be available in a future version.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
-          {isLoading ? <Loader2 className="mx-auto animate-spin" /> : (
-            sessions.map(session => (
-              <div key={session.$id} className="flex items-center">
-                <Smartphone className="h-6 w-6 mr-4 text-muted-foreground" />
-                <div className="flex-1">
-                  <p className="font-semibold">{session.osName} on {session.deviceName || session.deviceBrand}</p>
-                  <p className="text-sm text-muted-foreground">{session.countryName} • {session.current ? 'Active now' : format(new Date(session.$createdAt), 'PPp')}</p>
-                </div>
-                {!session.current && (
-                  <Button variant="ghost" onClick={() => handleLogout(session.$id)}>Log out</Button>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="destructive" onClick={handleLogoutAll}>Log Out From Other Devices</Button>
-          </DialogClose>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -1102,20 +1052,27 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
 
 function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
-  const [provider, setProvider] = React.useState<string | null>(null);
+  const [providers, setProviders] = React.useState<string[]>([]);
+  const user = auth.currentUser;
 
   React.useEffect(() => {
-    account.get().then(acc => {
-      // The user object from `account.get()` contains the provider
-      if (acc.provider && acc.provider !== 'email') {
-        setProvider(acc.provider);
-      }
-    }).catch(() => {});
-  }, []);
+    if (user) {
+        const providerIds = user.providerData.map(p => p.providerId);
+        setProviders(providerIds);
+    }
+  }, [user]);
   
   const handleUnlink = (provider: string) => {
     toast({ variant: 'destructive', title: 'Unlinking is not supported yet.' });
   };
+  
+  const getProviderName = (providerId: string) => {
+      if (providerId.includes('google')) return 'Google';
+      if (providerId.includes('facebook')) return 'Facebook';
+      if (providerId.includes('apple')) return 'Apple';
+      if (providerId.includes('password')) return 'Email/Password';
+      return providerId;
+  }
 
   return (
     <Dialog>
@@ -1128,13 +1085,15 @@ function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {provider ? (
-            <div className="flex items-center p-3 rounded-lg border">
-              <div className="flex-1 flex items-center gap-4">
-                <p className="font-semibold capitalize">{provider}</p>
+          {providers.length > 0 ? (
+            providers.map(providerId => (
+              <div key={providerId} className="flex items-center p-3 rounded-lg border">
+                <div className="flex-1 flex items-center gap-4">
+                  <p className="font-semibold capitalize">{getProviderName(providerId)}</p>
+                </div>
+                {providerId !== 'password' && <Button variant="destructive" disabled>Unlink</Button>}
               </div>
-              <Button variant="destructive" disabled>Unlink</Button>
-            </div>
+            ))
           ) : (
              <p className="text-sm text-muted-foreground text-center">No accounts are linked.</p>
           )}

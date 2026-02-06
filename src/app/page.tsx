@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 // import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getPosts, updatePost } from '@/services/postService';
 import { Loader2 } from 'lucide-react';
 

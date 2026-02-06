@@ -36,7 +36,7 @@ import { useIsMobile } from '@/hooks/use-is-mobile';
 import { getEarnings } from '@/services/monetizationService';
 import { getPosts } from '@/services/postService';
 import { getFollowers } from '@/services/userService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { EarningsDashboard } from './earnings-dashboard';
 
 

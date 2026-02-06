@@ -6,7 +6,7 @@ import type { Song } from '@/lib/data';
 import { NowPlaying } from './now-playing';
 import { InterstitialAd } from './interstitial-ad';
 import { useToast } from '@/hooks/use-toast';
-import { AppContext } from '../app-shell';
+import { AppContext } from '@/context/app-context';
 import { updateUser } from '@/services/userService';
 
 type RepeatMode = 'off' | 'playlist' | 'song';

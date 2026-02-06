@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getPosts } from '@/services/postService';
 import { getFollowing } from '@/services/userService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 
 export default function ReelsPage() {
   const router = useRouter();

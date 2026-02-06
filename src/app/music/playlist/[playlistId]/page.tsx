@@ -14,7 +14,8 @@ import { VerifiedBadge } from '@/components/verified-badge';
 import { getPlaylistById } from '@/services/musicService';
 import { getUser } from '@/services/userService';
 import type { Playlist, User } from '@/lib/data';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
+import { canUserBeTipped } from '@/lib/monetization-rules';
 
 
 export default function PlaylistPage({ params }: { params: { playlistId: string } }) {
@@ -64,7 +65,7 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
   }
   
   const isOwnPlaylist = creator?.id === currentUser.id;
-  const canBeTipped = creator ? creator.followers >= 10000 : false;
+  const canBeTipped = creator ? canUserBeTipped(creator) : false;
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -111,7 +112,7 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
                     </Button>
                 </GiftingDialog>
             )}
-            {creator && !isOwnPlaylist && canBeTipped && (
+            {canBeTipped && !isOwnPlaylist && (
                 <SupportDialog currentUser={currentUser} creator={creator}>
                     <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2 bg-amber-400/20 text-amber-600 hover:bg-amber-400/30">
                         <Heart className="h-6 w-6"/>

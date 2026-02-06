@@ -36,7 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { LinkPreviewCard } from '@/components/link-preview-card';
@@ -45,7 +45,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
 // import { manageBoost } from '@/ai/flows/manage-boost-flow';
 import { Badge } from '@/components/ui/badge';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { createPost } from '@/services/postService';
 import { uploadFile } from '@/services/storageService';
 import { getUsers } from '@/services/userService';

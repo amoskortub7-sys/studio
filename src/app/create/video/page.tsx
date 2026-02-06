@@ -22,7 +22,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Song } from '@/lib/data';
 import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 
 
 export default function CreateVideoPage() {
