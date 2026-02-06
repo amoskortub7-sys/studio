@@ -94,6 +94,7 @@ import { getPosts, createPost } from '@/services/postService';
 import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
 import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
 import { AppContext } from '@/context/app-context';
+import { Timestamp } from 'firebase/firestore';
 
 
 export default function AdminDashboardPage() {
@@ -974,7 +975,7 @@ function SupportTicketsCard({ tickets, setTickets }: { tickets: SupportTicket[],
   const handleResolve = async (ticketId: string, response: string) => {
     try {
         await resolveSupportTicket(ticketId, response);
-        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: Timestamp.now() } : t));
+        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: Timestamp.fromDate(new Date()) } : t));
         const ticket = tickets.find(t => t.id === ticketId);
         toast({ title: "Response Sent", description: `Your response has been sent to @${ticket?.user.username}`});
     } catch(e) {

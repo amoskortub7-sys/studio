@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, arrayUnion, arrayRemove, increment, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, arrayUnion, arrayRemove, increment, writeBatch, limit } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
 import { createWelcomeNotification } from './notificationService';
@@ -71,8 +71,7 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
         };
 
         await setDoc(userRef, newUser);
-        // Welcome notification service is not yet migrated
-        // await createWelcomeNotification(user.uid);
+        await createWelcomeNotification(user.uid);
         return { id: user.uid, ...newUser } as User;
     }
     
@@ -139,7 +138,12 @@ export async function getFollowing(userId: string): Promise<User[]> {
     return followingUsers;
 }
 
-export async function deleteUserAccount(userId: string) { throw new Error("Service not migrated to Firebase yet."); }
+export async function deleteUserAccount(userId: string) { 
+    // This is a complex operation that should be handled by a Firebase Function
+    // to ensure all user data (posts, comments, storage files, etc.) is deleted.
+    // For now, we'll throw an error indicating it's not implemented.
+    throw new Error("User account deletion must be handled by a backend function.");
+}
 
 export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean) {
     if (!db) throw new Error("Firestore not initialized.");
@@ -173,6 +177,44 @@ export async function toggleFollow(currentUserId: string, targetUserId: string, 
     await batch.commit();
 }
 
-export async function toggleBlock(currentUserId: string, targetUserId: string, isCurrentlyBlocked: boolean) { throw new Error("Service not migrated to Firebase yet."); }
-export async function getBlockedUsers(userId: string) { throw new Error("Service not migrated to Firebase yet."); }
-export async function getFriendSuggestions(userId: string, limit?: number) { throw new Error("Service not migrated to Firebase yet."); }
+export async function toggleBlock(currentUserId: string, targetUserId: string, isCurrentlyBlocked: boolean) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const userRef = doc(db, 'users', currentUserId);
+    if (isCurrentlyBlocked) {
+        await updateDoc(userRef, { blockedUserIds: arrayRemove(targetUserId) });
+    } else {
+        await updateDoc(userRef, { blockedUserIds: arrayUnion(targetUserId) });
+    }
+}
+
+export async function getBlockedUsers(userId: string): Promise<User[]> {
+    if (!db) return [];
+    const user = await getUser(userId);
+    if (!user || !user.blockedUserIds || user.blockedUserIds.length === 0) {
+        return [];
+    }
+    // This is inefficient for large block lists due to multiple reads.
+    // In a real-world scenario, you might denormalize or use a different data structure.
+    const blockedUsers = await Promise.all(user.blockedUserIds.map(id => getUser(id)));
+    return blockedUsers.filter(Boolean) as User[];
+}
+
+
+export async function getFriendSuggestions(userId: string, limit: number = 10): Promise<User[]> {
+    if (!db) return [];
+    // This is a very basic suggestion algorithm.
+    // A real algorithm would be much more complex (e.g., friends of friends).
+    // Here, we just get some random users who are not the current user.
+    const currentUser = await getUser(userId);
+    const followingIds = currentUser?.followingIds || [];
+    
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, limit(limit + followingIds.length + 1));
+    const snapshot = await getDocs(q);
+
+    const suggestions = snapshot.docs
+        .map(doc => ({ id: doc.id, ...doc.data() } as User))
+        .filter(user => user.id !== userId && !followingIds.includes(user.id));
+        
+    return suggestions.slice(0, limit);
+}
