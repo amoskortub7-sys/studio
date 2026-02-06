@@ -157,7 +157,7 @@ export default function MessagesPage() {
             conversations={conversations}
             onSelectConvo={handleSelectConvo}
             selectedConvoId={selectedConvo?.id}
-            onUpdateConversation={onUpdateConversation}
+            onUpdateConversation={updateConversation}
             currentUser={currentUser}
             getParticipant={getParticipant}
             onCreateConversation={createConversation}
@@ -607,7 +607,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (prevMsgTimestamp && (msgTimestamp.getTime() - prevMsgTimestamp.getTime() > 60000));
         const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMsgTimestamp && (nextMsgTimestamp.getTime() - msgTimestamp.getTime() > 60000));
 
-        if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
+        if (!msg.sender || (msg.content.includes('call ended'))) {
             return (
                 <div key={msg.id} className="flex justify-center my-2">
                     <div className="text-xs text-muted-foreground bg-secondary rounded-full px-3 py-1">
