@@ -1,6 +1,7 @@
 
 
 
+
 'use client';
 
 import Image from 'next/image';
@@ -36,6 +37,7 @@ import { BoostPostDialog } from './boost-post-dialog';
 import { VerifiedBadge } from './verified-badge';
 import { AppContext } from '@/context/app-context';
 import { updatePost } from '@/services/postService';
+import { toggleSavePost } from '@/services/userService';
 import { summarizePost } from '@/ai/flows/summarize-post';
 import { Alert, AlertDescription } from './ui/alert';
 import { LinkPreviewCard } from './link-preview-card';
@@ -91,7 +93,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [post, setPost] = React.useState(initialPost);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
+  const { currentUser, setCurrentUser, isFreeMode } = appContext!;
 
   const [summary, setSummary] = React.useState<string | null>(null);
   const [isSummarizing, setIsSummarizing] = React.useState(false);
@@ -124,7 +126,6 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   if (!currentUser || !appContext) {
     return null; // Or a loading/error state
   }
-  const { isFreeMode } = appContext;
 
   const isOwnPost = post.author.id === currentUser.id;
   const isLocked = post.unlockPrice && !isUnlocked && !isOwnPost;
@@ -147,7 +148,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
       setUserReaction(type);
     }
     
-    const oldPostState = post;
+    const oldPostState = { ...post };
     setPost(prevPost => ({ ...prevPost, reactions: newReactions }));
 
     try {
@@ -222,18 +223,30 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   
   const reactions = post.reactions || [];
   
-  const handleSavePost = () => {
+  const handleSavePost = async () => {
     const wasSaved = isSaved;
+    
+    // Optimistic UI update
     setIsSaved(!wasSaved);
 
-    if (wasSaved) {
-        currentUser.savedPostIds = currentUser.savedPostIds?.filter(id => id !== post.id);
-        toast({ title: "Post removed from saved." });
-    } else {
-        currentUser.savedPostIds = [...(currentUser.savedPostIds || []), post.id];
-        toast({ title: "Post saved!" });
+    try {
+        await toggleSavePost(currentUser.id, post.id, !wasSaved);
+        
+        // Update user context
+        const newSavedPostIds = wasSaved 
+            ? (currentUser.savedPostIds || []).filter(id => id !== post.id)
+            : [...(currentUser.savedPostIds || []), post.id];
+
+        setCurrentUser({ ...currentUser, savedPostIds: newSavedPostIds });
+        
+        toast({ title: wasSaved ? "Post removed from saved." : "Post saved!" });
+
+    } catch(error) {
+        // Revert UI
+        setIsSaved(wasSaved);
+        toast({ variant: 'destructive', title: 'Could not save post.' });
     }
-  }
+  };
 
   const handleSummarize = async () => {
       if (summary) {

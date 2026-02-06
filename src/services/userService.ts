@@ -177,6 +177,21 @@ export async function toggleFollow(currentUserId: string, targetUserId: string, 
     await batch.commit();
 }
 
+export async function toggleSavePost(userId: string, postId: string, save: boolean) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const userRef = doc(db, 'users', userId);
+    
+    if (save) {
+        await updateDoc(userRef, {
+            savedPostIds: arrayUnion(postId)
+        });
+    } else {
+        await updateDoc(userRef, {
+            savedPostIds: arrayRemove(postId)
+        });
+    }
+}
+
 export async function toggleBlock(currentUserId: string, targetUserId: string, isCurrentlyBlocked: boolean) {
     if (!db) throw new Error("Firestore not initialized.");
     const userRef = doc(db, 'users', currentUserId);

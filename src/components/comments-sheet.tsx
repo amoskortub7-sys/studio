@@ -24,6 +24,10 @@ import { UserAvatar } from '@/components/user-avatar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { Post, Comment, User } from '@/lib/data';
 import { VerifiedBadge } from './verified-badge';
+import { formatDistanceToNow } from 'date-fns';
+import { addComment } from '@/services/postService';
+import { Timestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export function CommentsSheet({ post, children, currentUser }: { post: Post; children: React.ReactNode, currentUser: User }) {
   const isMobile = useIsMobile();
@@ -60,20 +64,34 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
   const [comments, setComments] = React.useState<Comment[]>(post.comments);
   const [newComment, setNewComment] = React.useState('');
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
-  const handlePostComment = (e: React.FormEvent) => {
+  const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim()) return;
 
-    const commentToAdd: Comment = {
-      id: `comment-${Date.now()}`,
+    const commentToAdd: Omit<Comment, 'id'> = {
       author: currentUser,
       content: newComment,
-      createdAt: 'Just now',
+      createdAt: Timestamp.now(),
     };
-
-    setComments([commentToAdd, ...comments]);
+    
+    const displayComment: Comment = { ...commentToAdd, id: `temp-${Date.now()}` } as Comment;
+    const oldComments = comments;
+    setComments([displayComment, ...comments]);
     setNewComment('');
+
+    try {
+      await addComment(post.id, commentToAdd);
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to post comment',
+            description: 'Please try again.'
+        });
+        // Revert optimistic update
+        setComments(oldComments);
+    }
   };
 
   React.useEffect(() => {
@@ -102,7 +120,7 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
                     <p className="whitespace-pre-wrap">{comment.content}</p>
                 </div>
                 <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">
-                    <span>{comment.createdAt}</span>
+                    <span>{comment.createdAt instanceof Timestamp ? formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true }) : comment.createdAt}</span>
                     <button className="font-semibold hover:underline">Like</button>
                     <button className="font-semibold hover:underline">Reply</button>
                 </div>

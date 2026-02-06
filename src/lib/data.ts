@@ -166,7 +166,7 @@ export type Comment = {
   id: string;
   author: User;
   content: string;
-  createdAt: string;
+  createdAt: Timestamp;
 };
 
 export type PostReaction = {

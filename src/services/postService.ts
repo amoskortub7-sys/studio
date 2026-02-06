@@ -2,8 +2,8 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
-import type { Post } from '@/lib/data';
+import { collection, getDocs, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import type { Post, Comment } from '@/lib/data';
 
 
 export async function getPosts(authorId?: string): Promise<Post[]> {
@@ -46,5 +46,22 @@ export async function updatePost(postId: string, data: Partial<Post>) {
     const postRef = doc(db, 'posts', postId);
     await updateDoc(postRef, data);
 }
+
+export async function addComment(postId: string, commentData: Omit<Comment, 'id'>) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const postRef = doc(db, 'posts', postId);
+
+    // Firestore doesn't support adding non-plain objects with arrayUnion,
+    // so we need to convert the User object to a plain object if it's a class instance.
+    const plainCommentData = {
+        ...commentData,
+        author: { ...commentData.author }
+    };
+    
+    await updateDoc(postRef, {
+        comments: arrayUnion(plainCommentData)
+    });
+}
+
 
 export async function initiateBoost(input: any) { throw new Error("Service not migrated to Firebase yet."); }
