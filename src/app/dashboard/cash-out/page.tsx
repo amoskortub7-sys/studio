@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -448,14 +449,14 @@ function RecentPayouts({ history, onCancel }: { history: PayoutRequest[], onCanc
 }
 
 function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCancel: (id: string) => void}) {
-    const isCancellable = request.status === 'processing' && (new Date().getTime() - new Date(request.timestamp).getTime()) < 2 * 60 * 1000;
+    const isCancellable = request.status === 'processing' && (new Date().getTime() - request.timestamp.toDate().getTime()) < 2 * 60 * 1000;
     const [, setForceRender] = React.useState(0);
 
     React.useEffect(() => {
         if (isCancellable) {
             const timer = setTimeout(() => {
                 setForceRender(n => n + 1);
-            }, 2 * 60 * 1000 - (new Date().getTime() - new Date(request.timestamp).getTime()));
+            }, 2 * 60 * 1000 - (new Date().getTime() - request.timestamp.toDate().getTime()));
             return () => clearTimeout(timer);
         }
     }, [isCancellable, request.timestamp]);
@@ -466,7 +467,7 @@ function PayoutHistoryItem({ request, onCancel }: { request: PayoutRequest, onCa
                 <div>
                     <p className="font-bold">{request.currency === 'USD' ? '$' : ''}{request.amount.toFixed(2)} {request.currency}</p>
                     <p className="text-sm text-muted-foreground">From {request.platformCurrency}</p>
-                     <p className="text-xs text-muted-foreground mt-1">{new Date(request.timestamp).toLocaleString()}</p>
+                     <p className="text-xs text-muted-foreground mt-1">{request.timestamp.toDate().toLocaleString()}</p>
                 </div>
                  {isCancellable ? (
                     <Button variant="destructive" size="sm" onClick={() => onCancel(request.id)}>Cancel</Button>

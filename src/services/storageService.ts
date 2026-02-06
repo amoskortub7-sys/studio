@@ -1,8 +1,24 @@
+
 'use server';
 
-// This service is being migrated from Appwrite to Firebase Storage.
-// All functions will be rewritten to use the Firebase SDK.
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { v4 as uuidv4 } from 'uuid';
 
 export async function uploadFile(file: File): Promise<string> {
-  throw new Error("Service not migrated to Firebase yet.");
+  if (!storage) {
+    throw new Error("Firebase Storage is not initialized. Please check your API keys.");
+  }
+
+  const fileId = uuidv4();
+  const fileExtension = file.name.split('.').pop();
+  const fileName = `${fileId}.${fileExtension}`;
+  
+  const storageRef = ref(storage, `uploads/${fileName}`);
+
+  await uploadBytes(storageRef, file);
+  
+  const downloadURL = await getDownloadURL(storageRef);
+  
+  return downloadURL;
 }

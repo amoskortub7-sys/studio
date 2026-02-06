@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -50,13 +51,14 @@ export default function NotificationsPage() {
   const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
   notifications.forEach(notif => {
-    if (notif.timestamp >= oneWeekAgo) {
-      if (notif.timestamp.getDate() === now.getDate() && notif.timestamp.getMonth() === now.getMonth() && notif.timestamp.getFullYear() === now.getFullYear()) {
+    const timestamp = notif.timestamp.toDate();
+    if (timestamp >= oneWeekAgo) {
+      if (timestamp.getDate() === now.getDate() && timestamp.getMonth() === now.getMonth() && timestamp.getFullYear() === now.getFullYear()) {
         today.push(notif);
       } else {
         thisWeek.push(notif);
       }
-    } else if (notif.timestamp >= oneMonthAgo) {
+    } else if (timestamp >= oneMonthAgo) {
       thisMonth.push(notif);
     }
   });
@@ -178,7 +180,7 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
                 {icon}
                 <div className="flex-1 space-y-1">
                     <div className="text-sm">{text}</div>
-                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(notification.timestamp, { addSuffix: true })}</p>
+                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(notification.timestamp.toDate(), { addSuffix: true })}</p>
                 </div>
                 {secondaryContent}
             </div>

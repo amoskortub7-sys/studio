@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -181,14 +182,14 @@ export default function AdminDashboardPage() {
         });
 
         let cumulativeUsers = 0;
-        const sortedUsers = allUsers.sort((a,b) => a.createdAt.getTime() - b.createdAt.getTime());
+        const sortedUsers = allUsers.sort((a,b) => a.createdAt.toDate().getTime() - b.createdAt.toDate().getTime());
 
         let userIndex = 0;
         for (let i = 0; i < data.length; i++) {
             const dayEnd = new Date(data[i].date);
             dayEnd.setHours(23, 59, 59, 999);
 
-            while(userIndex < sortedUsers.length && sortedUsers[userIndex].createdAt <= dayEnd) {
+            while(userIndex < sortedUsers.length && sortedUsers[userIndex].createdAt.toDate() <= dayEnd) {
                 cumulativeUsers++;
                 userIndex++;
             }
@@ -557,7 +558,7 @@ function PendingPayoutsCard({ requests, setRequests }: { requests: PayoutRequest
                                     <p className="font-medium capitalize">{req.provider} Money</p>
                                     <p className="text-xs text-muted-foreground">{req.accountName} - {req.accountNumber}</p>
                                 </TableCell>
-                                <TableCell>{format(new Date(req.timestamp), 'MMM d, yyyy')}</TableCell>
+                                <TableCell>{format(req.timestamp.toDate(), 'MMM d, yyyy')}</TableCell>
                                 <TableCell className="text-right">
                                     <Button variant="ghost" size="sm" className="text-green-600 hover:text-green-700" onClick={() => handleAction(req.id, 'completed')}>Approve</Button>
                                     <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={() => handleAction(req.id, 'rejected')}>Reject</Button>
@@ -582,7 +583,7 @@ function TransactionHistoryCard({ transactions, dateRange }: { transactions: Tra
     const history = React.useMemo(() => {
         if (!transactions) return [];
         return transactions.filter(tx => {
-            const txDate = new Date(tx.date);
+            const txDate = tx.date.toDate();
             const isInDateRange = !dateRange?.from || !dateRange?.to || (txDate >= dateRange.from && txDate <= dateRange.to);
             const matchesSearch = !searchTerm || tx.transactionCode?.toLowerCase().includes(searchTerm.toLowerCase());
             return isInDateRange && matchesSearch;
@@ -628,7 +629,7 @@ function TransactionHistoryCard({ transactions, dateRange }: { transactions: Tra
                     {history.map(tx => (
                         <TableRow key={tx.id}>
                             <TableCell className="font-mono text-xs">{tx.transactionCode}</TableCell>
-                            <TableCell>{format(new Date(tx.date), 'MMM d, yyyy')}</TableCell>
+                            <TableCell>{format(tx.date.toDate(), 'MMM d, yyyy')}</TableCell>
                             <TableCell>{tx.package}</TableCell>
                             <TableCell>{tx.price}</TableCell>
                             <TableCell>{getStatusBadge(tx.status)}</TableCell>
@@ -702,7 +703,7 @@ function UserManagementCard({ allUsers }: { allUsers: User[] }) {
                                     </div>
                                 </TableCell>
                                 <TableCell>{formatNumber(user.followers)}</TableCell>
-                                <TableCell>{format(new Date(user.createdAt), 'MMM d, yyyy')}</TableCell>
+                                <TableCell>{format(user.createdAt.toDate(), 'MMM d, yyyy')}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
@@ -797,7 +798,7 @@ function UserDetailsDialog({ user }: { user: User }) {
                         <div className="space-y-2 text-sm">
                             <p><strong>Followers:</strong> {formatNumber(user.followers)}</p>
                             <p><strong>Following:</strong> {formatNumber(user.following)}</p>
-                            <p><strong>Joined:</strong> {format(new Date(user.createdAt), 'MMM d, yyyy')}</p>
+                            <p><strong>Joined:</strong> {format(user.createdAt.toDate(), 'MMM d, yyyy')}</p>
                              <p><strong>Bio:</strong> {user.bio}</p>
                         </div>
                          <Separator className="my-4"/>
@@ -973,7 +974,7 @@ function SupportTicketsCard({ tickets, setTickets }: { tickets: SupportTicket[],
   const handleResolve = async (ticketId: string, response: string) => {
     try {
         await resolveSupportTicket(ticketId, response);
-        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: new Date() } : t));
+        setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'resolved', response, resolvedAt: Timestamp.now() } : t));
         const ticket = tickets.find(t => t.id === ticketId);
         toast({ title: "Response Sent", description: `Your response has been sent to @${ticket?.user.username}`});
     } catch(e) {
@@ -1026,7 +1027,7 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
               <UserAvatar user={ticket.user} className="h-6 w-6"/>
               <span>@{ticket.user.username}</span>
               <span>•</span>
-              <span>{format(new Date(ticket.timestamp), 'PPp')}</span>
+              <span>{format(ticket.timestamp.toDate(), 'PPp')}</span>
             </div>
           </div>
            <Badge variant={ticket.status === 'open' ? 'destructive' : 'secondary'}>{ticket.status}</Badge>

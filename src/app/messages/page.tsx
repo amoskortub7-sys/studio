@@ -1,5 +1,6 @@
 
 
+
 'use client';
 
 import * as React from 'react';
@@ -75,6 +76,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
 import { getUsers } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Timestamp } from 'firebase/firestore';
 
 
 export default function MessagesPage() {
@@ -112,7 +114,7 @@ export default function MessagesPage() {
                 id: `msg-call-${Date.now()}`,
                 sender: currentUser,
                 content: callMessageContent,
-                timestamp: new Date(),
+                timestamp: Timestamp.now(),
                 status: 'read',
                 reactions: [],
             };
@@ -167,7 +169,7 @@ export default function MessagesPage() {
             conversations={conversations}
             onSelectConvo={handleSelectConvo}
             selectedConvoId={selectedConvo?.id}
-            onUpdateConversation={updateConversation}
+            onUpdateConversation={onUpdateConversation}
             currentUser={currentUser}
             getParticipant={getParticipant}
             onCreateConversation={createConversation}
@@ -312,7 +314,8 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     return fullPreview;
   };
 
-  const formatTimestamp = (date: Date) => {
+  const formatTimestamp = (timestamp: Timestamp) => {
+    const date = timestamp.toDate();
     if (isToday(date)) return format(date, 'p');
     if (isYesterday(date)) return 'Yesterday';
     return format(date, 'P');
@@ -427,7 +430,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             id: `msg-${Date.now()}`,
             sender: currentUser,
             content: '',
-            timestamp: new Date(),
+            timestamp: Timestamp.now(),
             status: 'sent',
             reactions: [],
             ...messageData,
@@ -564,7 +567,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     };
 
     const renderMessageGroup = (group: Message[], groupIndex: number) => {
-        const messageDate = group[0].timestamp;
+        const messageDate = group[0].timestamp.toDate();
         let dateLabel;
         
         const unreadMessageIndex = messages.findIndex(m => m.status !== 'read');
@@ -581,7 +584,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         if (groupIndex > 0) {
            const prevGroup = messageGroups[groupIndex - 1];
            const lastMessageOfPrevGroup = prevGroup[prevGroup.length - 1];
-           if (isSameDay(messageDate, lastMessageOfPrevGroup.timestamp)) {
+           if (isSameDay(messageDate, lastMessageOfPrevGroup.timestamp.toDate())) {
                showDate = false;
            }
         }
@@ -612,7 +615,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
     const messageGroups = messages.reduce((groups, message) => {
         const lastGroup = groups[groups.length - 1];
-        if (lastGroup && isSameDay(lastGroup[0].timestamp, message.timestamp)) {
+        if (lastGroup && isSameDay(lastGroup[0].timestamp.toDate(), message.timestamp.toDate())) {
             lastGroup.push(message);
         } else {
             groups.push([message]);
@@ -625,8 +628,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const nextMessage = group[index + 1];
         const isOwn = msg.sender.id === currentUser.id;
         
-        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (msg.timestamp.getTime() - prevMessage.timestamp.getTime() > 60000);
-        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMessage.timestamp.getTime() - msg.timestamp.getTime() > 60000);
+        const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (msg.timestamp.toDate().getTime() - prevMessage.timestamp.toDate().getTime() > 60000);
+        const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMessage.timestamp.toDate().getTime() - msg.timestamp.toDate().getTime() > 60000);
 
         if (!msg.sender || (msg.content.includes('call ended') && msg.sender.id === currentUser.id)) {
             return (
@@ -721,11 +724,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                       </PopoverContent>
                     </Popover>
                     {isLastInGroup && !isOwn && (
-                        <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
+                        <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp.toDate(), 'p')}</p>
                     )}
                     {isOwn && (
                         <div className="flex items-center gap-1 justify-end">
-                            <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp, 'p')}</p>
+                            <p className="text-right text-xs text-muted-foreground/70">{format(msg.timestamp.toDate(), 'p')}</p>
                             <ReadReceipt status={msg.status} />
                         </div>
                     )}

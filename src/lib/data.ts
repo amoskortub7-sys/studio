@@ -2,6 +2,7 @@
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
+import type { Timestamp } from 'firebase/firestore';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -17,7 +18,7 @@ export type User = {
   adminRole?: 'financial' | 'moderator';
   isSuperAdmin?: boolean;
   isVerified?: boolean;
-  lastVerified?: Date;
+  lastVerified?: Timestamp;
   isOnline?: boolean;
   pronouns?: string;
   work?: string;
@@ -37,12 +38,12 @@ export type User = {
   savedAlbumIds?: string[];
   savedPlaylistIds?: string[];
   creatorBalance?: { gold: number; diamonds: number; };
-  createdAt: Date;
+  createdAt: Timestamp;
   // For tipping eligibility
   totalPlays?: number;
   totalDownloads?: number;
   // New fields
-  dob?: Date;
+  dob?: Timestamp;
   gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
   region?: string;
   interests?: string[];
@@ -55,7 +56,7 @@ export type User = {
 export type Transaction = {
     id: string;
     userId: string;
-    date: Date;
+    date: Timestamp;
     package?: string; // For purchases
     currency?: 'gold' | 'diamond';
     amount?: number;
@@ -74,10 +75,10 @@ export type SupportTicket = {
     user: User;
     subject: string;
     message: string;
-    timestamp: Date;
+    timestamp: Timestamp;
     status: 'open' | 'in_progress' | 'resolved';
     response?: string;
-    resolvedAt?: Date;
+    resolvedAt?: Timestamp;
 }
 
 export type Earning = {
@@ -87,7 +88,7 @@ export type Earning = {
   amount: number;
   currency: 'gold' | 'diamond';
   post?: Post;
-  timestamp: Date;
+  timestamp: Timestamp;
 };
 
 export type Song = {
@@ -181,7 +182,7 @@ export type Post = {
   reactions?: PostReaction[];
   comments: Comment[];
   shares: number;
-  createdAt: string;
+  createdAt: Timestamp;
   isPinned?: boolean;
   isBoosted?: boolean;
   isSponsored?: boolean;
@@ -207,7 +208,7 @@ export type Message = {
   image?: ImagePlaceholder;
   voiceMemo?: VoiceMemo;
   poll?: Poll;
-  timestamp: Date;
+  timestamp: Timestamp;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
 };
@@ -307,7 +308,7 @@ export type PurchaseRequest = {
   user: User;
   transaction: Transaction;
   screenshot: string;
-  timestamp: Date;
+  timestamp: Timestamp;
   status: 'pending' | 'approved' | 'rejected';
 };
 
@@ -320,7 +321,7 @@ export type PayoutRequest = {
     provider: 'orange' | 'mtn';
     accountName: string;
     accountNumber: string;
-    timestamp: Date;
+    timestamp: Timestamp;
     status: 'pending' | 'completed' | 'rejected' | 'processing' | 'cancelled';
 };
 
@@ -357,7 +358,7 @@ export type ConversionRates = {
 type BaseNotification = {
   id: string;
   userId: string;
-  timestamp: Date;
+  timestamp: Timestamp;
   read: boolean;
 };
 
