@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -48,24 +49,15 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { auth } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { getUser, createUserDocument } from '@/services/userService';
+import { getNotifications } from '@/services/notificationService';
+import { getConversations, createConversationInDb } from '@/services/chatService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
-
-// Firebase imports will be added in the next phase
-// import { auth } from '@/lib/firebase';
-// import { onAuthStateChanged } from 'firebase/auth';
-// import { getUser, createUserDocument } from '@/services/userService';
-
-
-export const AppContext = React.createContext<{
-    currentUser: UserType | null;
-    conversations: Conversation[];
-    updateConversation: (updatedConvo: Conversation) => void;
-    createConversation: (newConvo: Conversation) => void;
-    setCurrentUser: (user: UserType | null) => void;
-    isFreeMode: boolean;
-    toggleFreeMode: () => void;
-} | null>(null);
+import { AppContext } from '@/context/app-context';
+import { Timestamp } from 'firebase/firestore';
 
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -89,23 +81,61 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
-    // THIS IS TEMPORARILY DISABLED FOR MIGRATION
-    // In the next step, we will implement Firebase onAuthStateChanged here.
-    const checkSession = async () => {
-      // Simulating a logged-out state during migration
-      setCurrentUser(null);
+    if (!auth) {
+      console.warn("Firebase not initialized. User authentication is disabled.");
       setAuthIsLoading(false);
-    };
-    checkSession();
-  }, [pathname, router]);
+      return;
+    }
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in.
+        try {
+            let userProfile = await getUser(user.uid);
+            
+            if (!userProfile) {
+              // This is a new user. Create their profile document.
+              userProfile = await createUserDocument(user, { name: user.displayName || user.email?.split('@')[0] });
+            }
+            
+            setCurrentUser(userProfile);
+
+            if (userProfile) {
+              getConversations(userProfile.id).then(userConversations => {
+                setConversations(userConversations);
+              }).catch(err => {
+                console.error("Failed to fetch conversations:", err);
+              });
+            }
+            
+        } catch (error) {
+            console.error("Error fetching user profile:", error);
+            setCurrentUser(null);
+            // Optionally, sign out the user if profile fetch fails catastrophically
+            // auth.signOut();
+        }
+
+      } else {
+        // User is signed out.
+        setCurrentUser(null);
+        setConversations([]); // Clear conversations on logout
+      }
+      setAuthIsLoading(false);
+    });
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
+  }, [router, pathname]);
+
 
   React.useEffect(() => {
-    if (authIsLoading) return;
+    if (authIsLoading) return; // Don't redirect while checking auth status
 
+    // If there's no user and we are on a protected page, redirect to login.
     if (!currentUser && !isPublicPage) {
       router.push('/login');
     }
     
+    // If a user is "logged in" and they are on a public page, redirect them home.
     if (currentUser && isPublicPage) {
       router.push('/');
     }
@@ -146,7 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    // Firebase logout will be implemented here
+    if (auth) {
+      await auth.signOut();
+    }
     setCurrentUser(null);
     toast({ title: "Logged out successfully" });
     router.push('/login');
@@ -160,6 +192,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     notifications: 0,
   });
 
+  React.useEffect(() => {
+    if (!currentUser) return;
+    
+    const fetchNotifs = async () => {
+        try {
+            const userNotifications = await getNotifications(currentUser.id);
+            const unreadCount = userNotifications.filter(n => !n.read).length;
+            setNotifications(prev => ({ ...prev, notifications: unreadCount }));
+
+            // Simulate unread messages
+            const unreadMessages = Math.floor(Math.random() * 3);
+            setNotifications(prev => ({...prev, messages: unreadMessages}));
+        } catch (error) {
+            console.error("Failed to fetch notifications count", error);
+        }
+    }
+    
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 30000); // Poll every 30 seconds
+    
+    return () => clearInterval(interval);
+
+  }, [currentUser]);
+
+
   const clearNotification = (section: keyof typeof notifications) => {
     setNotifications(prev => ({ ...prev, [section]: 0 }));
   };
@@ -171,21 +228,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   };
   
-  const handleCreateConversation = (newConvo: Conversation) => {
-    if (newConvo.type === 'direct') {
-        const existingConvo = conversations.find(c => 
-            c.type === 'direct' &&
-            c.participants.length === 2 &&
-            c.participants.every(p => newConvo.participants.some(np => np.id === p.id))
-        );
-        if (existingConvo) {
-            router.push(`/messages?conversationId=${existingConvo.id}`);
-            return;
+  const handleCreateConversation = async (participants: UserType[]) => {
+    if (!currentUser) return;
+    
+    // Check for existing direct message with the same two participants
+    if (participants.length === 2) {
+        const otherParticipant = participants.find(p => p.id !== currentUser.id);
+        if (otherParticipant) {
+            const existingConvo = conversations.find(c => 
+                c.type === 'direct' &&
+                c.participantIds?.length === 2 &&
+                c.participantIds?.includes(currentUser.id) &&
+                c.participantIds?.includes(otherParticipant.id)
+            );
+            if (existingConvo) {
+                router.push(`/messages?conversationId=${existingConvo.id}`);
+                return;
+            }
         }
     }
-    setConversations(prev => [newConvo, ...prev]);
-    router.push(`/messages?conversationId=${newConvo.id}`);
-  }
+
+    try {
+        const newConversationId = await createConversationInDb(participants);
+        
+        // Optimistically create the conversation object for the local state
+        const newConvo: Conversation = {
+            id: newConversationId,
+            type: participants.length > 2 ? 'group' : 'direct',
+            participants: participants,
+            participantIds: participants.map(p => p.id),
+            messages: [],
+            unreadCount: 0,
+            name: participants.length > 2 ? `Group with ${participants.map(p => p.name.split(' ')[0]).join(', ')}` : undefined,
+            adminIds: participants.length > 2 ? [participants[0].id] : undefined,
+            isPinned: false,
+            isMuted: false,
+            lastMessageTimestamp: Timestamp.now(),
+        };
+
+        setConversations(prev => [newConvo, ...prev].sort((a, b) => (b.lastMessageTimestamp?.toMillis() ?? 0) - (a.lastMessageTimestamp?.toMillis() ?? 0)));
+        router.push(`/messages?conversationId=${newConversationId}`);
+    } catch (error) {
+        console.error("Failed to create conversation:", error);
+        toast({
+            variant: "destructive",
+            title: "Could not start chat",
+            description: "There was an error creating the conversation. Please try again."
+        });
+    }
+  };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
 
@@ -221,12 +312,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
   }
   
-  // A non-null currentUser is required for protected pages.
-  // This check is important during migration.
+  // This should not be reachable if the logic is correct, but as a safeguard:
   if (!currentUser) {
      return (
          <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <p>Redirecting to login...</p>
          </div>
       )
   }

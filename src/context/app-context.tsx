@@ -7,7 +7,7 @@ export const AppContext = React.createContext<{
     currentUser: User | null;
     conversations: Conversation[];
     updateConversation: (updatedConvo: Conversation) => void;
-    createConversation: (newConvo: Conversation) => void;
+    createConversation: (participants: User[]) => Promise<void>;
     setCurrentUser: (user: User | null) => void;
     isFreeMode: boolean;
     toggleFreeMode: () => void;

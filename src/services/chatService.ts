@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy, Timestamp, addDoc, serverTimestamp } from 'firebase/firestore';
 import type { Conversation, User, Message } from '@/lib/data';
 import { getUser } from './userService';
 
@@ -76,4 +76,26 @@ export async function getConversations(userId: string): Promise<Conversation[]> 
     });
 
     return hydratedConversations;
+}
+
+export async function createConversationInDb(participants: User[]): Promise<string> {
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const participantIds = participants.map(p => p.id);
+
+    const newConversationData = {
+        type: participants.length > 2 ? 'group' : 'direct',
+        participantIds: participantIds,
+        messages: [],
+        lastMessageTimestamp: serverTimestamp(),
+        name: participants.length > 2 ? `Group with ${participants.slice(1).map(p => p.name.split(' ')[0]).join(', ')}` : '',
+        adminIds: participants.length > 2 ? [participants[0].id] : [],
+        unreadCount: 0,
+        isPinned: false,
+        isMuted: false,
+    };
+    
+    const conversationRef = collection(db, 'conversations');
+    const docRef = await addDoc(conversationRef, newConversationData);
+    return docRef.id;
 }

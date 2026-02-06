@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -172,27 +173,10 @@ function UserListCard({ users, onAction, title, description, friendsList, follow
   
   const handleMessage = (user: User) => {
     if (!currentUser || !appContext) return;
-    const { conversations, createConversation } = appContext;
-
-    const existingConvo = conversations.find(c => 
-      c.type === 'direct' &&
-      c.participants.length === 2 &&
-      c.participants.some(p => p.id === user.id) &&
-      c.participants.some(p => p.id === currentUser.id)
-    );
-
-    if (existingConvo) {
-      router.push(`/messages?conversationId=${existingConvo.id}`);
-    } else {
-      const newConvo: Conversation = {
-        id: `dm-${Date.now()}`,
-        type: 'direct',
-        participants: [currentUser, user],
-        messages: [],
-        unreadCount: 0,
-      };
-      createConversation(newConvo);
-    }
+    const { createConversation } = appContext;
+    
+    // The logic to check for existing conversations is now centralized in AppShell's createConversation
+    createConversation([currentUser, user]);
   };
 
   const getButton = (user: User) => {

@@ -1,6 +1,7 @@
 
 
 
+
 'use client';
 
 import * as React from 'react';
@@ -74,7 +75,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
-import { getUsers } from '@/services/userService';
+import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Timestamp } from 'firebase/firestore';
 
@@ -194,7 +195,7 @@ export default function MessagesPage() {
   );
 }
 
-function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpdateConversation, currentUser, getParticipant, onCreateConversation }: { conversations: Conversation[], onSelectConvo: (convoId: string) => void; selectedConvoId?: string; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; onCreateConversation: (convo: Conversation) => void;}) {
+function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpdateConversation, currentUser, getParticipant, onCreateConversation }: { conversations: Conversation[], onSelectConvo: (convoId: string) => void; selectedConvoId?: string; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; onCreateConversation: (participants: User[]) => Promise<void>;}) {
   const [searchQuery, setSearchQuery] = React.useState('');
 
   const filteredConversations = conversations.filter(convo => {
@@ -1159,15 +1160,26 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
     const [allUsers, setAllUsers] = React.useState<User[]>([]);
     const [isLoading, setIsLoading] = React.useState(true);
     const appContext = React.useContext(AppContext);
+    const [isCreating, setIsCreating] = React.useState(false);
+    const [search, setSearch] = React.useState('');
 
     React.useEffect(() => {
-        getUsers().then(users => {
+        if(!appContext?.currentUser) return;
+        getFollowing(appContext.currentUser.id).then(users => {
             setAllUsers(users);
             setIsLoading(false);
         });
-    }, []);
+    }, [appContext?.currentUser]);
 
-    const nonMemberFriends = allUsers.filter(u => u.id !== appContext?.currentUser?.id && !currentMembers.some(cm => cm.id === u.id));
+    const currentUser = appContext?.currentUser;
+
+    if (!currentUser) return null;
+
+    const nonMemberFriends = allUsers.filter(u => 
+        !currentMembers.some(cm => cm.id === u.id) &&
+        (u.name.toLowerCase().includes(search.toLowerCase()) || 
+         (u.username && u.username.toLowerCase().includes(search.toLowerCase())))
+    );
 
     const handleToggleUser = (user: User) => {
         setSelectedUsers(prev => 
@@ -1176,10 +1188,25 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
                 : [...prev, user]
         );
     };
+    
+    const handleAdd = async () => {
+        setIsCreating(true);
+        await onAddMembers(selectedUsers);
+        setIsCreating(false);
+    };
 
     return (
         <div className="flex flex-col gap-4">
-             <ScrollArea className="h-96 mt-4 -mx-4">
+             <div className="relative mt-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search users..." 
+                    className="pl-9"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                />
+            </div>
+             <ScrollArea className="h-96 -mx-4">
                     <div className="flex flex-col gap-2 px-4">
                         {isLoading ? (
                             Array.from({ length: 5 }).map((_, i) => (
@@ -1210,7 +1237,10 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
                         )}
                     </div>
             </ScrollArea>
-            <Button onClick={() => onAddMembers(selectedUsers)} disabled={selectedUsers.length === 0}>Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Members</Button>
+            <Button onClick={handleAdd} disabled={selectedUsers.length === 0 || isCreating}>
+                {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Add {selectedUsers.length > 0 ? selectedUsers.length : ''} Members
+            </Button>
         </div>
     );
 }
@@ -1265,27 +1295,27 @@ function ReadReceipt({ status }: { status: Message['status'] }) {
     return null;
 }
 
-function NewMessageDialog({ onCreateConversation, children }: { onCreateConversation: (conversation: Conversation) => void, children: React.ReactNode }) {
+function NewMessageDialog({ onCreateConversation, children }: { onCreateConversation: (participants: User[]) => Promise<void>, children: React.ReactNode }) {
     const [search, setSearch] = React.useState('');
     const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
     const [allUsers, setAllUsers] = React.useState<User[]>([]);
     const [isLoading, setIsLoading] = React.useState(true);
+    const [isCreating, setIsCreating] = React.useState(false);
     const appContext = React.useContext(AppContext);
     
     React.useEffect(() => {
-        getUsers().then(users => {
+        if(!appContext?.currentUser) return;
+        getFollowing(appContext.currentUser.id).then(users => {
             setAllUsers(users);
             setIsLoading(false);
         });
-    }, []);
+    }, [appContext?.currentUser]);
 
     const currentUser = appContext?.currentUser;
 
     if (!currentUser) return null;
 
-    const friends = allUsers.filter(u => u.id !== currentUser.id);
-
-    const filteredFriends = friends.filter(friend => 
+    const filteredFriends = allUsers.filter(friend => 
         friend.name.toLowerCase().includes(search.toLowerCase()) ||
         (friend.username && friend.username.toLowerCase().includes(search.toLowerCase()))
     );
@@ -1298,32 +1328,15 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
       );
     };
 
-    const handleStartChat = () => {
+    const handleStartChat = async () => {
         if (selectedUsers.length === 0) return;
+        setIsCreating(true);
+
+        const participants = [currentUser, ...selectedUsers];
         
-        let newConvo: Conversation;
-        if (selectedUsers.length > 1) {
-            // Create Group
-            newConvo = {
-                id: `group-${Date.now()}`,
-                type: 'group',
-                name: `Group with ${selectedUsers.map(u => u.name.split(' ')[0]).join(', ')}`,
-                participants: [currentUser, ...selectedUsers],
-                adminIds: [currentUser.id],
-                messages: [],
-                unreadCount: 0,
-            };
-        } else {
-            // Create Direct Message
-            newConvo = {
-                id: `dm-${Date.now()}`,
-                type: 'direct',
-                participants: [currentUser, selectedUsers[0]],
-                messages: [],
-                unreadCount: 0,
-            };
-        }
-        onCreateConversation(newConvo);
+        await onCreateConversation(participants);
+        
+        setIsCreating(false);
         setSelectedUsers([]);
         setSearch('');
     };
@@ -1338,7 +1351,7 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                  <div className="relative mt-4">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
-                        placeholder="Search users..." 
+                        placeholder="Search users you follow..." 
                         className="pl-9"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -1381,7 +1394,8 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                     </div>
                 </ScrollArea>
                 <DialogClose asChild>
-                    <Button onClick={handleStartChat} disabled={selectedUsers.length === 0}>
+                    <Button onClick={handleStartChat} disabled={selectedUsers.length === 0 || isCreating}>
+                        {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Start Chat
                     </Button>
                 </DialogClose>
