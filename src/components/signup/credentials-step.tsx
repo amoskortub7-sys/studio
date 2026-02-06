@@ -1,10 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
 
@@ -35,27 +35,25 @@ export function CredentialsStep({ data, updateData, nextStep, prevStep }: StepPr
   };
 
   return (
-    <Card>
-      <form onSubmit={handleNext}>
-        <CardHeader>
-          <CardTitle>Account Security</CardTitle>
-          <CardDescription>Set up your email and password for logging in.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </div>
-        </CardContent>
-        <CardFooter className="grid grid-cols-2 gap-4">
+    <div className="space-y-6">
+       <div className="text-center space-y-2">
+        <h1 className="text-3xl font-bold">Account Security</h1>
+        <p className="text-muted-foreground">Set up your email and password for logging in.</p>
+      </div>
+      <form onSubmit={handleNext} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </div>
+        <div className="grid grid-cols-2 gap-4 pt-2">
           <Button type="button" variant="outline" onClick={prevStep}>Back</Button>
           <Button type="submit">Next</Button>
-        </CardFooter>
+        </div>
       </form>
-    </Card>
+    </div>
   );
 }

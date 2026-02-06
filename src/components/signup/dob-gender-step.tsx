@@ -1,9 +1,9 @@
+
 'use client';
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -36,13 +36,12 @@ export function DobGenderStep({ data, updateData, nextStep, prevStep }: StepProp
   };
 
   return (
-    <Card>
-      <form onSubmit={handleNext}>
-        <CardHeader>
-          <CardTitle>A Little More About You</CardTitle>
-          <CardDescription>This information helps us personalize your experience.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+    <div className="space-y-6">
+      <div className="text-center space-y-2">
+        <h1 className="text-3xl font-bold">A Little More About You</h1>
+        <p className="text-muted-foreground">This information helps us personalize your experience.</p>
+      </div>
+      <form onSubmit={handleNext} className="space-y-4">
           <div className="space-y-2">
             <Label>Date of Birth</Label>
             <Popover>
@@ -52,7 +51,7 @@ export function DobGenderStep({ data, updateData, nextStep, prevStep }: StepProp
                   {dob ? format(dob, "PPP") : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
+              <PopoverContent className="w-auto p-0" align="start">
                 <Calendar mode="single" selected={dob} onSelect={setDob} fromYear={1920} toYear={new Date().getFullYear() - 13} captionLayout="dropdown-buttons" initialFocus />
               </PopoverContent>
             </Popover>
@@ -71,12 +70,11 @@ export function DobGenderStep({ data, updateData, nextStep, prevStep }: StepProp
               </SelectContent>
             </Select>
           </div>
-        </CardContent>
-        <CardFooter className="grid grid-cols-2 gap-4">
-          <Button type="button" variant="outline" onClick={prevStep}>Back</Button>
-          <Button type="submit">Next</Button>
-        </CardFooter>
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <Button type="button" variant="outline" onClick={prevStep}>Back</Button>
+            <Button type="submit">Next</Button>
+          </div>
       </form>
-    </Card>
+    </div>
   );
 }

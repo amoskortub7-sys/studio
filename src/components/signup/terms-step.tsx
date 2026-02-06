@@ -1,10 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
@@ -50,39 +50,39 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Final Step</CardTitle>
-        <CardDescription>Please review our terms before creating your account.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-start space-x-3 rounded-md border p-4">
-          <Checkbox id="terms" checked={agreed} onCheckedChange={(checked) => setAgreed(!!checked)} />
-          <div className="grid gap-1.5 leading-none">
-            <Label htmlFor="terms" className="font-medium cursor-pointer">
-              Agree to our terms and policies
-            </Label>
-            <p className="text-sm text-muted-foreground">
-              By signing up, you agree to our{' '}
-              <Link href="/terms-of-service" className="text-primary hover:underline" target="_blank">
-                Terms of Service
-              </Link>{' '}
-              and{' '}
-              <Link href="/privacy-policy" className="text-primary hover:underline" target="_blank">
-                Privacy Policy
-              </Link>
-              .
-            </p>
-          </div>
+    <div className="space-y-6">
+      <div className="text-center space-y-2">
+        <h1 className="text-3xl font-bold">Final Step</h1>
+        <p className="text-muted-foreground">Please review our terms before creating your account.</p>
+      </div>
+      
+      <div className="flex items-start space-x-3 rounded-md border p-4">
+        <Checkbox id="terms" checked={agreed} onCheckedChange={(checked) => setAgreed(!!checked)} />
+        <div className="grid gap-1.5 leading-none">
+          <Label htmlFor="terms" className="font-medium cursor-pointer">
+            Agree to our terms and policies
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            By signing up, you agree to our{' '}
+            <Link href="/terms-of-service" className="text-primary hover:underline" target="_blank">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy-policy" className="text-primary hover:underline" target="_blank">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
-      </CardContent>
-      <CardFooter className="grid grid-cols-2 gap-4">
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
         <Button type="button" variant="outline" onClick={prevStep} disabled={isLoading}>Back</Button>
         <Button onClick={handleSignup} disabled={!agreed || isLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Agree & Sign Up
         </Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </div>
   );
 }
