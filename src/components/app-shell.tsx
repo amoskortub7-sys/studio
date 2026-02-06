@@ -55,16 +55,7 @@ import { getUser, createUserDocument } from '@/services/userService';
 import { getNotifications } from '@/services/notificationService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
-
-export const AppContext = React.createContext<{
-    currentUser: UserType | null;
-    conversations: Conversation[];
-    updateConversation: (updatedConvo: Conversation) => void;
-    createConversation: (newConvo: Conversation) => void;
-    setCurrentUser: (user: UserType | null) => void;
-    isFreeMode: boolean;
-    toggleFreeMode: () => void;
-} | null>(null);
+import { AppContext } from '@/context/app-context';
 
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -88,6 +79,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // This effect handles redirection based on auth state.
   React.useEffect(() => {
+    if (!auth) {
+      console.warn("Firebase not initialized. User authentication is disabled.");
+      setAuthIsLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         // User is signed in.
@@ -173,7 +169,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await auth.signOut();
+    if (auth) {
+      await auth.signOut();
+    }
     setCurrentUser(null);
     toast({ title: "Logged out successfully" });
     router.push('/login');

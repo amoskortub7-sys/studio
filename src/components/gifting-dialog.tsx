@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -15,7 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from './ui/separator';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { processTransaction } from '@/ai/flows/process-transaction';
 
 const mockGoldGifts: GiftType[] = [

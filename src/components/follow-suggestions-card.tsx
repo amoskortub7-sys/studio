@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { getUsers } from '@/services/userService';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 
 export function FollowSuggestionsCard() {
   const { toast } = useToast();

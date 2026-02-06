@@ -55,7 +55,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Label } from './ui/label';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { createPost } from '@/services/postService';
 import { uploadFile } from '@/services/storageService';
 import { getUsers } from '@/services/userService';

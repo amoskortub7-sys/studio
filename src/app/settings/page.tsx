@@ -32,7 +32,7 @@ import Link from 'next/link';
 import { Textarea } from '@/components/ui/textarea';
 import { createSupportTicket } from '@/services/supportService';
 import { getTransactions } from '@/services/monetizationService';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { subscribeToCreator } from '@/services/monetizationService';
 import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/userService';
 import { useLocale, useTranslations } from 'next-intl';
@@ -110,7 +110,9 @@ export default function SettingsPage() {
   }
 
   const handleLogout = () => {
-    auth.signOut();
+    if (auth) {
+      auth.signOut();
+    }
     toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
     router.push('/login');
   }
@@ -1053,7 +1055,7 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
 function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const [providers, setProviders] = React.useState<string[]>([]);
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
 
   React.useEffect(() => {
     if (user) {
