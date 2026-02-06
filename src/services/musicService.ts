@@ -2,9 +2,10 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, getDoc, query, where, orderBy, limit as firestoreLimit, addDoc, serverTimestamp, doc } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, limit as firestoreLimit, addDoc, serverTimestamp, doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import type { Song, Album, User, Playlist, MusicFeedItem } from '@/lib/data';
 import { getFollowing, getUser } from './userService';
+import { formatDistanceToNow } from 'date-fns';
 
 export async function getSongs(limit?: number, sortBy: keyof Song = 'streams'): Promise<Song[]> {
     if (!db) return [];
@@ -12,6 +13,22 @@ export async function getSongs(limit?: number, sortBy: keyof Song = 'streams'): 
     const q = query(songsRef, orderBy(sortBy, 'desc'), ...(limit ? [firestoreLimit(limit)] : []));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Song));
+}
+
+export async function getSongsByIds(songIds: string[]): Promise<Song[]> {
+    if (!db || songIds.length === 0) return [];
+    const songs: Song[] = [];
+    // Firestore 'in' query is limited to 30 items per query.
+    const chunks: string[][] = [];
+    for (let i = 0; i < songIds.length; i += 30) {
+        chunks.push(songIds.slice(i, i + 30));
+    }
+    for (const chunk of chunks) {
+        const q = query(collection(db, "songs"), where('__name__', 'in', chunk));
+        const snapshot = await getDocs(q);
+        songs.push(...snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Song)));
+    }
+    return songs;
 }
 
 export async function getAlbums(limit?: number, sortBy: keyof Album = 'streams'): Promise<Album[]> {
@@ -37,7 +54,7 @@ export async function getAlbumById(albumId: string): Promise<Album | null> {
 
     if (!albumSnap.exists()) return null;
 
-    const albumData = albumSnap.data() as Album;
+    const albumData = { id: albumSnap.id, ...albumSnap.data() } as Album;
 
     // Fetch songs for the album
     const songsRef = collection(db, 'songs');
@@ -154,4 +171,36 @@ export async function getSavedAlbums(userId: string): Promise<Album[]> {
 
 export async function getSavedPlaylists(userId: string): Promise<Playlist[]> {
     return getSavedItems<Playlist>(userId, 'savedPlaylistIds', 'playlists');
+}
+
+export async function createPlaylist(playlistData: Omit<Playlist, 'id' | 'songs' | 'createdAt'>): Promise<string> {
+    if (!db) throw new Error("Firestore not initialized.");
+    const playlistRef = collection(db, 'playlists');
+    const newPlaylist = {
+        ...playlistData,
+        songs: [],
+        createdAt: serverTimestamp(),
+    };
+    const docRef = await addDoc(playlistRef, newPlaylist);
+    return docRef.id;
+}
+
+export async function addSongToPlaylist(playlistId: string, song: Song) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const playlistRef = doc(db, 'playlists', playlistId);
+    
+    // Ensure nested objects are plain JS objects for Firestore
+    const plainSong = JSON.parse(JSON.stringify(song));
+
+    await updateDoc(playlistRef, {
+        songs: arrayUnion(plainSong)
+    });
+}
+
+export async function getPlaylistsForUser(userId: string): Promise<Playlist[]> {
+    if (!db) return [];
+    const playlistsRef = collection(db, 'playlists');
+    const q = query(playlistsRef, where('createdBy', '==', userId), orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Playlist));
 }

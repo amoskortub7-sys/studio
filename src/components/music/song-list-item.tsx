@@ -1,12 +1,15 @@
+
 'use client';
 
 import Image from 'next/image';
-import { MoreHorizontal, Play, Download, Check } from 'lucide-react';
+import { MoreHorizontal, Play, Download, Check, Plus } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import type { Song } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '../verified-badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { AddToPlaylistDialog } from './add-to-playlist-dialog';
 
 interface SongListItemProps {
   song: Song;
@@ -58,9 +61,20 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
         <button onClick={handleDownload} className={cn("p-2 text-muted-foreground hover:text-foreground", isDownloaded(song.id) && "text-primary")}>
             {isDownloaded(song.id) ? <Check className="h-5 w-5" /> : <Download className="h-5 w-5" />}
         </button>
-        <button className="p-2 text-muted-foreground hover:text-foreground">
-            <MoreHorizontal className="h-5 w-5" />
-        </button>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button className="p-2 text-muted-foreground hover:text-foreground">
+                    <MoreHorizontal className="h-5 w-5" />
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+                <AddToPlaylistDialog song={song}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                        <Plus className="mr-2 h-4 w-4"/> Add to Playlist
+                    </DropdownMenuItem>
+                </AddToPlaylistDialog>
+            </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );

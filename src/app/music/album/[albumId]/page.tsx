@@ -3,8 +3,8 @@
 
 import * as React from 'react';
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
-import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp, Loader2 } from 'lucide-react';
+import { notFound, useRouter } from 'next/navigation';
+import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp, Loader2, Plus, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -14,6 +14,7 @@ import { VerifiedBadge } from '@/components/verified-badge';
 import { BoostPostDialog } from '@/components/boost-post-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { getAlbumById } from '@/services/musicService';
+import { toggleSaveAlbum } from '@/services/userService';
 import { type Post, type Album } from '@/lib/data';
 import { AppContext } from '@/context/app-context';
 import { canUserBeTipped } from '@/lib/monetization-rules';
@@ -25,9 +26,10 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
   
   const [album, setAlbum] = React.useState<Album | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isSaved, setIsSaved] = React.useState(false);
   
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
+  const { currentUser, setCurrentUser } = appContext || {};
 
   React.useEffect(() => {
     const fetchAlbum = async () => {
@@ -35,19 +37,21 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
       const fetchedAlbum = await getAlbumById(albumId);
       if (fetchedAlbum) {
         setAlbum(fetchedAlbum);
+        if (currentUser?.savedAlbumIds?.includes(albumId)) {
+          setIsSaved(true);
+        }
       } else {
         notFound();
       }
       setIsLoading(false);
     }
     fetchAlbum();
-  }, [albumId]);
+  }, [albumId, currentUser]);
   
   if (isLoading || !album || !currentUser) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
   
-  // Create a mock post object for the boost dialog
   const mockPostForBoosting: Post = {
     id: `album-boost-${album.id}`,
     author: album.artist,
@@ -70,6 +74,23 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
       downloadPlaylist(album.songs);
     }
   }
+
+  const handleToggleSave = async () => {
+    if (!currentUser || !setCurrentUser) return;
+    const wasSaved = isSaved;
+    setIsSaved(!wasSaved);
+    try {
+        await toggleSaveAlbum(currentUser.id, albumId, !wasSaved);
+        const newSavedAlbumIds = wasSaved
+            ? currentUser.savedAlbumIds?.filter(id => id !== albumId)
+            : [...(currentUser.savedAlbumIds || []), albumId];
+        setCurrentUser({ ...currentUser, savedAlbumIds: newSavedAlbumIds });
+        toast({ title: wasSaved ? 'Removed from your library' : 'Saved to your library' });
+    } catch (e) {
+        setIsSaved(wasSaved);
+        toast({ variant: 'destructive', title: 'Could not save album.' });
+    }
+  };
 
   const creator = album.artist;
   const isOwnAlbum = creator?.id === currentUser.id;
@@ -102,9 +123,9 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
                 <PlayCircle className="h-6 w-6"/>
                 Play
             </Button>
-             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
-                <Shuffle className="h-6 w-6"/>
-                Shuffle
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleToggleSave}>
+              {isSaved ? <Check className="h-6 w-6"/> : <Plus className="h-6 w-6"/>}
+              {isSaved ? 'Saved' : 'Save'}
             </Button>
             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleDownloadAlbum}>
                 <Download className="h-6 w-6"/>

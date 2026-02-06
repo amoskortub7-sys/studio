@@ -233,3 +233,33 @@ export async function getFriendSuggestions(userId: string, limit: number = 10): 
         
     return suggestions.slice(0, limit);
 }
+
+export async function toggleSaveAlbum(userId: string, albumId: string, save: boolean) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const userRef = doc(db, 'users', userId);
+    
+    if (save) {
+        await updateDoc(userRef, {
+            savedAlbumIds: arrayUnion(albumId)
+        });
+    } else {
+        await updateDoc(userRef, {
+            savedAlbumIds: arrayRemove(albumId)
+        });
+    }
+}
+
+export async function toggleSavePlaylist(userId: string, playlistId: string, save: boolean) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const userRef = doc(db, 'users', userId);
+    
+    if (save) {
+        await updateDoc(userRef, {
+            savedPlaylistIds: arrayUnion(playlistId)
+        });
+    } else {
+        await updateDoc(userRef, {
+            savedPlaylistIds: arrayRemove(playlistId)
+        });
+    }
+}

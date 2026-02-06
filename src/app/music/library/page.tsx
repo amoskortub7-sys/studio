@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Play, Download, Check, Loader2 } from 'lucide-react';
+import { Play, Download, Check, Loader2, PlusCircle } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -21,12 +21,9 @@ import { SongListItem } from '@/components/music/song-list-item';
 import { UserAvatar } from '@/components/user-avatar';
 import { AppContext } from '@/context/app-context';
 import { getFollowing } from '@/services/userService';
-import { getSavedAlbums, getSavedPlaylists } from '@/services/musicService';
+import { getSavedAlbums, getSavedPlaylists, getSongsByIds } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';
-import { databases } from '@/lib/appwrite';
-
-const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
-const SONGS_COLLECTION_ID = process.env.NEXT_PUBLIC_APPWRITE_SONGS_COLLECTION_ID!;
+import { CreatePlaylistDialog } from '@/components/music/create-playlist-dialog';
 
 export default function LibraryPage() {
   const { likedSongs, downloadedSongs } = useMusicPlayer();
@@ -38,6 +35,7 @@ export default function LibraryPage() {
   const [savedPlaylists, setSavedPlaylists] = React.useState<Playlist[]>([]);
   const [savedAlbums, setSavedAlbums] = React.useState<Album[]>([]);
   const [likedSongsList, setLikedSongsList] = React.useState<Song[]>([]);
+  const [downloadedSongsList, setDownloadedSongsList] = React.useState<Song[]>([]);
 
   const [isLoading, setIsLoading] = React.useState(true);
 
@@ -49,23 +47,29 @@ export default function LibraryPage() {
         const followingPromise = getFollowing(currentUser.id);
         const albumsPromise = getSavedAlbums(currentUser.id);
         const playlistsPromise = getSavedPlaylists(currentUser.id);
-        
-        let likedSongsPromise: Promise<Song[]> = Promise.resolve([]);
-        if (likedSongs.size > 0) {
-            const likedSongIds = Array.from(likedSongs);
-            likedSongsPromise = databases.listDocuments(DATABASE_ID, SONGS_COLLECTION_ID, [
-                databases.Query.equal('$id', likedSongIds)
-            ]).then(res => res.documents as Song[]);
-        }
 
-        const [following, albums, playlists, fetchedLikedSongs] = await Promise.all([followingPromise, albumsPromise, playlistsPromise, likedSongsPromise]);
+        const likedSongIds = Array.from(likedSongs);
+        const downloadedSongIds = Array.from(downloadedSongs);
+
+        const likedSongsPromise = likedSongIds.length > 0 ? getSongsByIds(likedSongIds) : Promise.resolve([]);
+        const downloadedSongsPromise = downloadedSongIds.length > 0 ? getSongsByIds(downloadedSongIds) : Promise.resolve([]);
+
+        const [following, albums, playlists, fetchedLikedSongs, fetchedDownloadedSongs] = await Promise.all([
+            followingPromise, 
+            albumsPromise, 
+            playlistsPromise, 
+            likedSongsPromise, 
+            downloadedSongsPromise
+        ]);
 
         setFollowedArtists(following.filter(u => u.role === 'artist'));
         setSavedAlbums(albums);
         setSavedPlaylists(playlists);
         setLikedSongsList(fetchedLikedSongs);
+        setDownloadedSongsList(fetchedDownloadedSongs);
 
       } catch (error) {
+        console.error(error);
         toast({
           variant: 'destructive',
           title: 'Could not load your library.',
@@ -75,17 +79,16 @@ export default function LibraryPage() {
       }
     };
     fetchData();
-  }, [currentUser, likedSongs, toast]);
+  }, [currentUser, likedSongs, downloadedSongs, toast]);
 
 
   if (!currentUser) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   }
 
-  const downloadedSongsList = React.useMemo(() => {
-    // This is a simplified mock. In a real app, you'd fetch song details for downloaded IDs.
-    return [];
-  }, [downloadedSongs]);
+  const handlePlaylistCreated = (newPlaylist: Playlist) => {
+    setSavedPlaylists(prev => [newPlaylist, ...prev]);
+  };
 
   return (
     <div className="container mx-auto max-w-5xl py-4 sm:py-6">
@@ -110,6 +113,11 @@ export default function LibraryPage() {
         </ScrollArea>
 
         <TabsContent value="playlists" className="mt-6">
+           <CreatePlaylistDialog onPlaylistCreated={handlePlaylistCreated}>
+                <Button className="mb-4 gap-2">
+                    <PlusCircle className="h-5 w-5"/> Create Playlist
+                </Button>
+           </CreatePlaylistDialog>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {isLoading ? <Loader2 className="animate-spin"/> : savedPlaylists.length > 0 ? (
               savedPlaylists.map((playlist) => (

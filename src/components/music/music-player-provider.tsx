@@ -48,6 +48,8 @@ interface MusicPlayerContextType extends MusicPlayerState {
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
 
+const DOWNLOADED_SONGS_KEY = 'vimoremusic_downloaded_songs';
+
 const initialState: MusicPlayerState = {
   currentSong: null,
   playlist: [],
@@ -63,7 +65,13 @@ const initialState: MusicPlayerState = {
 
 
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<MusicPlayerState>(initialState);
+  const [state, setState] = useState<MusicPlayerState>(() => {
+    // Load initial downloaded songs from localStorage
+    const downloadedSongs = typeof window !== 'undefined'
+      ? new Set<string>(JSON.parse(window.localStorage.getItem(DOWNLOADED_SONGS_KEY) || '[]'))
+      : new Set<string>();
+    return { ...initialState, downloadedSongs };
+  });
   const { toast } = useToast();
   const appContext = useContext(AppContext);
 
@@ -81,7 +89,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
   
   useEffect(() => {
-    // Load liked songs from user object on mount
+    // Load liked songs from user object when it becomes available
     if (appContext?.currentUser?.likedSongIds) {
       setPlayerState({ likedSongs: new Set(appContext.currentUser.likedSongIds) });
     }
@@ -246,7 +254,6 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         audioRef.current.pause();
         audioRef.current.src = '';
     }
-    // Keep liked and downloaded songs
     setPlayerState({
       ...initialState,
       likedSongs: state.likedSongs,
@@ -276,7 +283,9 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
         adCount: 1,
         onComplete: () => {
           cacheUrls([song.src, song.album.cover.imageUrl]);
-          setPlayerState({ downloadedSongs: new Set(state.downloadedSongs).add(song.id) });
+          const newDownloaded = new Set(state.downloadedSongs).add(song.id);
+          localStorage.setItem(DOWNLOADED_SONGS_KEY, JSON.stringify(Array.from(newDownloaded)));
+          setPlayerState({ downloadedSongs: newDownloaded });
           toast({ title: "Download started!", description: "The song will be available offline shortly." });
         }
       }
@@ -292,6 +301,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
           cacheUrls(urlsToCache);
           const newDownloadedSongs = new Set(state.downloadedSongs);
           songs.forEach(song => newDownloadedSongs.add(song.id));
+          localStorage.setItem(DOWNLOADED_SONGS_KEY, JSON.stringify(Array.from(newDownloadedSongs)));
           setPlayerState({ downloadedSongs: newDownloadedSongs });
           toast({ title: "Album download started!", description: "Songs will be available offline shortly." });
         }
