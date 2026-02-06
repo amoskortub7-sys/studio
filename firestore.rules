@@ -1,3 +1,9 @@
-
-// This file is now obsolete as the project has been migrated to Appwrite.
-// Database rules should now be configured in the Appwrite console.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // By default, lock down all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

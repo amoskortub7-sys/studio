@@ -6,12 +6,12 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: `
       default-src 'self';
-      script-src 'self' 'unsafe-eval' 'unsafe-inline';
+      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.gstatic.com https://apis.google.com;
       child-src 'self';
       style-src 'self' 'unsafe-inline' fonts.googleapis.com;
       img-src * blob: data:;
-      media-src 'self' storage.googleapis.com *.appwrite.io;
-      connect-src 'self' https://fra.cloud.appwrite.io *.agora.io *.agoraio.cn;
+      media-src 'self' storage.googleapis.com;
+      connect-src 'self' https://*.googleapis.com;
       font-src 'self' fonts.gstatic.com;
       form-action 'self';
     `.replace(/\s{2,}/g, ' ').trim()
@@ -73,9 +73,9 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'fra.cloud.appwrite.io',
+        hostname: 'firebasestorage.googleapis.com',
         port: '',
-        pathname: '/v1/storage/buckets/**',
+        pathname: '/v0/b/**',
       },
     ],
   },

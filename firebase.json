@@ -1,4 +1,8 @@
-
-// This file is now obsolete as the project has been migrated to Appwrite.
-// Firebase configuration is no longer needed.
-{}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

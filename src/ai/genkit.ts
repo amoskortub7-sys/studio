@@ -1,2 +1,16 @@
-// AI functionality is temporarily disabled to resolve installation issues.
-// This file will be restored once the environment is stable.
+import { genkit, configureGenkit } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
+import { dotprompt } from '@genkit-ai/dotprompt';
+
+configureGenkit({
+  plugins: [
+    googleAI({
+      apiKey: process.env.GEMINI_API_KEY,
+    }),
+    dotprompt(),
+  ],
+  logLevel: 'debug',
+  enableTracingAndMetrics: true,
+});
+
+export { ai } from 'genkit';
