@@ -33,7 +33,7 @@ import { GiftingDialog } from './gifting-dialog';
 import { PostAnalyticsDialog } from './post-analytics-dialog';
 import { BoostPostDialog } from './boost-post-dialog';
 import { VerifiedBadge } from './verified-badge';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { updatePost } from '@/services/postService';
 import { summarizePost } from '@/ai/flows/summarize-post';
 import { Alert, AlertDescription } from './ui/alert';
@@ -790,3 +790,5 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
     </Button>
   );
 }
+
+    

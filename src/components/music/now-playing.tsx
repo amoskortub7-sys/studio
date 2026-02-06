@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -24,7 +23,7 @@ import { formatTime, cn } from '@/lib/utils';
 import { useMemo, useContext } from 'react';
 import { motion, useAnimation } from 'framer-motion';
 import { SupportDialog } from '../support-dialog';
-import { AppContext } from '../app-shell';
+import { AppContext } from '@/context/app-context';
 import React from 'react';
 
 const DRAG_THRESHOLD = 100;

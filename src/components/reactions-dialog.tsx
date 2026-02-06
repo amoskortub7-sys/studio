@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -27,7 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getFollowers, getFollowing, toggleFollow } from '@/services/userService';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { Skeleton } from './ui/skeleton';
 
 export function ReactionsDialog({ post, reactions, children }: { post: Post, reactions: PostReaction[], children: React.ReactNode }) {

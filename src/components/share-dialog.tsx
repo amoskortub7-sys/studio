@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -15,7 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Post } from '@/lib/data';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 import { createPost } from '@/services/postService';
 
 export function ShareDialog({ children, post, postUrl }: { children: React.ReactNode, post?: Post, postUrl: string }) {
