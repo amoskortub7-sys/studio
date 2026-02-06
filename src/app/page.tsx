@@ -7,11 +7,11 @@ import { Post } from '@/lib/data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
-// import { rankFeedContent } from '@/ai/flows/rank-feed-content';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/context/app-context';
-import { getPosts, updatePost } from '@/services/postService';
-import { Loader2 } from 'lucide-react';
+import { updatePost } from '@/services/postService';
+import { db } from '@/lib/firebase';
+import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
@@ -22,43 +22,47 @@ export default function HomePage() {
   const currentUser = appContext?.currentUser;
 
   React.useEffect(() => {
-    const fetchPosts = async () => {
-      if (!currentUser) return;
-      
-      setIsLoading(true);
-      try {
-        const allPosts = await getPosts();
-        
-        // AI ranking is disabled.
-        const rankedPosts = allPosts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-        setPosts(rankedPosts);
-
-      } catch (error) {
-        console.error("Failed to get posts:", error);
-        toast({
-          variant: "destructive",
-          title: "Could not load feed",
-          description: "There was an issue fetching posts from the server.",
-        });
-        setPosts([]); // Set to empty on error
-      } finally {
-        setIsLoading(false);
-      }
+    if (!currentUser || !db) {
+      // If there's no user or db, stop loading. AppShell will handle redirection.
+      setIsLoading(false);
+      return;
     };
+    
+    const postsRef = collection(db, 'posts');
+    const q = query(postsRef, orderBy('createdAt', 'desc'));
 
-    fetchPosts();
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const postsData = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        // Ensure createdAt is a Timestamp object, as it can be null on the client initially
+        const createdAt = data.createdAt instanceof Timestamp ? data.createdAt : Timestamp.now();
+        return {
+          id: doc.id,
+          ...data,
+          createdAt,
+        } as Post;
+      });
+      setPosts(postsData);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Failed to listen for post updates:", error);
+      toast({
+        variant: "destructive",
+        title: "Could not load feed",
+        description: "There was an issue connecting to the server.",
+      });
+      setIsLoading(false);
+    });
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
   }, [currentUser, toast]);
 
 
   const handleBoostPost = async (postId: string) => {
     try {
         await updatePost(postId, { isBoosted: true });
-        setPosts(prevPosts => 
-          prevPosts.map(p => 
-            p.id === postId ? { ...p, isBoosted: true } : p
-          )
-        );
+        // The real-time listener will automatically update the UI.
         toast({
           title: "Post Boosted!",
           description: "Your post is now being shown to a wider audience.",
