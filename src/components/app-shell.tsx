@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -97,10 +96,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             
             setCurrentUser(userProfile);
             
-            // Redirect to complete profile if needed
-            if (userProfile && !userProfile.dob && pathname !== '/signup/complete-profile') {
-              router.push('/signup/complete-profile');
-            }
         } catch (error) {
             console.error("Error fetching user profile:", error);
             setCurrentUser(null);
