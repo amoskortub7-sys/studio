@@ -2,8 +2,9 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion } from 'firebase/firestore';
 import type { Post, Comment } from '@/lib/data';
+import { createCommentNotification, createMentionNotification } from './notificationService';
 
 
 export async function getPosts(authorId?: string): Promise<Post[]> {
@@ -38,6 +39,18 @@ export async function createPost(postData: any): Promise<string> {
         reactions: [],
     };
     const docRef = await addDoc(postsRef, newPost);
+    
+    // Check for mentions in content
+    const mentionRegex = /@([\w_]+)/g;
+    const mentions = postData.content.match(mentionRegex);
+    if (mentions) {
+        const uniqueMentions = [...new Set(mentions.map((m:string) => m.substring(1)))];
+        const fullPostDataForNotification = { id: docRef.id, ...newPost } as Post; // create a full post object
+        for (const username of uniqueMentions) {
+            await createMentionNotification(postData.author, username, fullPostDataForNotification);
+        }
+    }
+
     return docRef.id;
 }
 
@@ -61,6 +74,12 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
     await updateDoc(postRef, {
         comments: arrayUnion(plainCommentData)
     });
+
+    const postSnap = await getDoc(postRef);
+    if (postSnap.exists()) {
+        const post = postSnap.data() as Post;
+        await createCommentNotification(commentData.author, {id: postSnap.id, ...post}, commentData.content);
+    }
 }
 
 

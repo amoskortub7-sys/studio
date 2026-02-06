@@ -5,7 +5,7 @@ import { db } from '@/lib/firebase';
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, arrayUnion, arrayRemove, increment, writeBatch, limit } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
-import { createWelcomeNotification } from './notificationService';
+import { createWelcomeNotification, createFollowNotification } from './notificationService';
 
 export async function getUsers(): Promise<User[]> {
     if (!db) {
@@ -71,7 +71,8 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
         };
 
         await setDoc(userRef, newUser);
-        await createWelcomeNotification(user.uid);
+        // Temporarily disable welcome notification to prevent race conditions during signup
+        // await createWelcomeNotification(user.uid);
         return { id: user.uid, ...newUser } as User;
     }
     
@@ -175,6 +176,13 @@ export async function toggleFollow(currentUserId: string, targetUserId: string, 
     }
 
     await batch.commit();
+
+    if (!isCurrentlyFollowing) {
+        const currentUser = await getUser(currentUserId);
+        if (currentUser) {
+            await createFollowNotification(currentUser, targetUserId);
+        }
+    }
 }
 
 export async function toggleSavePost(userId: string, postId: string, save: boolean) {
@@ -215,7 +223,7 @@ export async function getBlockedUsers(userId: string): Promise<User[]> {
 }
 
 
-export async function getFriendSuggestions(userId: string, limit: number = 10): Promise<User[]> {
+export async function getFriendSuggestions(userId: string, limitCount: number = 10): Promise<User[]> {
     if (!db) return [];
     // This is a very basic suggestion algorithm.
     // A real algorithm would be much more complex (e.g., friends of friends).
@@ -224,14 +232,14 @@ export async function getFriendSuggestions(userId: string, limit: number = 10): 
     const followingIds = currentUser?.followingIds || [];
     
     const usersRef = collection(db, 'users');
-    const q = query(usersRef, limit(limit + followingIds.length + 1));
+    const q = query(usersRef, limit(limitCount + followingIds.length + 1));
     const snapshot = await getDocs(q);
 
     const suggestions = snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data() } as User))
         .filter(user => user.id !== userId && !followingIds.includes(user.id));
         
-    return suggestions.slice(0, limit);
+    return suggestions.slice(0, limitCount);
 }
 
 export async function toggleSaveAlbum(userId: string, albumId: string, save: boolean) {

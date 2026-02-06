@@ -2,10 +2,11 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, getDoc, query, where, orderBy, limit as firestoreLimit, addDoc, serverTimestamp, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, limit as firestoreLimit, addDoc, serverTimestamp, doc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
 import type { Song, Album, User, Playlist, MusicFeedItem } from '@/lib/data';
 import { getFollowing, getUser } from './userService';
 import { formatDistanceToNow } from 'date-fns';
+import { createNewReleaseNotification } from './notificationService';
 
 export async function getSongs(limit?: number, sortBy: keyof Song = 'streams'): Promise<Song[]> {
     if (!db) return [];
@@ -84,6 +85,11 @@ export async function createAlbum(albumData: any): Promise<string> {
         streams: 0,
     };
     const docRef = await addDoc(albumRef, newAlbum);
+    
+    // Notify followers
+    const fullAlbumData = { id: docRef.id, ...newAlbum, songs: [] } as Album;
+    await createNewReleaseNotification(albumData.artist, fullAlbumData);
+    
     return docRef.id;
 }
 

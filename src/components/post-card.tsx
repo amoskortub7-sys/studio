@@ -1,7 +1,4 @@
 
-
-
-
 'use client';
 
 import Image from 'next/image';
@@ -23,7 +20,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { ImageLightbox } from './image-lightbox';
 import { ShareDialog } from './share-dialog';
@@ -43,6 +40,7 @@ import { Alert, AlertDescription } from './ui/alert';
 import { LinkPreviewCard } from './link-preview-card';
 import { canUserReceiveGifts } from '@/lib/monetization-rules';
 import { formatDistanceToNow } from 'date-fns';
+import { createLikeNotification } from '@/services/notificationService';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -137,6 +135,9 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const handleReaction = async (type: PostReaction['type']) => {
     const existingReaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
     let newReactions: PostReaction[];
+    const wasLiked = userReaction === 'like';
+    const isNowLiking = type === 'like' && !wasLiked;
+
 
     // Optimistically update UI
     if (existingReaction && existingReaction.type === type) {
@@ -153,6 +154,9 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
 
     try {
       await updatePost(post.id, { reactions: newReactions });
+      if (isNowLiking) {
+          await createLikeNotification(currentUser, post);
+      }
     } catch (error) {
       // Revert UI on error
       setPost(oldPostState);
@@ -186,7 +190,9 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   };
 
   const handlePointerUp = () => {
-    clearTimeout(longPressTimer.current);
+    if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+    }
   };
 
   const handleUnlock = () => {
