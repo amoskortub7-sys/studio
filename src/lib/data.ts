@@ -230,8 +230,10 @@ export type Conversation = {
   name?: string; // Group name
   avatar?: ImagePlaceholder; // Group avatar
   participants: User[];
+  participantIds?: string[]; // For Firestore querying
   adminIds?: string[]; // For group chats
   messages: Message[];
+  lastMessageTimestamp?: Timestamp; // For sorting
   unreadCount: number;
   isPinned?: boolean;
   isMuted?: boolean;

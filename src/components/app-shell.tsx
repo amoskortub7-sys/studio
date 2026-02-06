@@ -52,6 +52,7 @@ import { auth } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUser, createUserDocument } from '@/services/userService';
 import { getNotifications } from '@/services/notificationService';
+import { getConversations } from '@/services/chatService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
 import { AppContext } from '@/context/app-context';
@@ -95,6 +96,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }
             
             setCurrentUser(userProfile);
+
+            if (userProfile) {
+              getConversations(userProfile.id).then(userConversations => {
+                setConversations(userConversations);
+              }).catch(err => {
+                console.error("Failed to fetch conversations:", err);
+              });
+            }
             
         } catch (error) {
             console.error("Error fetching user profile:", error);
@@ -106,6 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       } else {
         // User is signed out.
         setCurrentUser(null);
+        setConversations([]); // Clear conversations on logout
       }
       setAuthIsLoading(false);
     });
