@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Input } from './ui/input';
 import { processTransaction } from '@/ai/flows/process-transaction';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 
 interface SupportDialogProps {
   creator: User;

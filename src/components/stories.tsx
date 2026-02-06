@@ -10,7 +10,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { AppContext } from './app-shell';
+import { AppContext } from '@/context/app-context';
 
 export function Stories() {
   const appContext = React.useContext(AppContext);
