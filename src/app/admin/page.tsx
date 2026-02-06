@@ -90,9 +90,10 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { getUsers, updateUser } from '@/services/userService';
-import { getPosts, createPost } from '@/services/postService';
+import { getPosts, createPost, deletePost } from '@/services/postService';
 import { getMonetizationConfig, updateMonetizationConfig, getPaymentDetails, updatePaymentDetails, getPurchaseRequests, updatePurchaseRequestStatus, getPayoutRequests, updatePayoutRequestStatus, getTransactions } from '@/services/monetizationService';
 import { getSupportTickets, resolveSupportTicket } from '@/services/supportService';
+import { createAnnouncement } from '@/services/notificationService';
 import { AppContext } from '@/context/app-context';
 import { Timestamp } from 'firebase/firestore';
 
@@ -291,13 +292,13 @@ export default function AdminDashboardPage() {
                     <div className="flex justify-end">
                        <CreateSponsoredPostDialog />
                     </div>
-                    <ContentModerationCard allPosts={allPosts} />
+                    <ContentModerationCard allPosts={allPosts} setAllPosts={setAllPosts} />
                 </TabsContent>
             )}
             
             {(!adminRole || adminRole === undefined) && (
                 <TabsContent value="users" className="mt-6 space-y-6">
-                    <UserManagementCard allUsers={allUsers}/>
+                    <UserManagementCard allUsers={allUsers} setAllUsers={setAllUsers}/>
                 </TabsContent>
             )}
 
@@ -648,17 +649,28 @@ function TransactionHistoryCard({ transactions, dateRange }: { transactions: Tra
   )
 }
 
-function UserManagementCard({ allUsers }: { allUsers: User[] }) {
+function UserManagementCard({ allUsers, setAllUsers }: { allUsers: User[], setAllUsers: React.Dispatch<React.SetStateAction<User[]>> }) {
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = React.useState('');
     const totalUsers = allUsers.length;
 
-    const handleAction = (user: User, action: 'suspend' | 'ban') => {
-        toast({
-            title: `User ${action === 'suspend' ? 'Suspended' : 'Banned'}`,
-            description: `@${user.username} has been ${action === 'suspend' ? 'suspended' : 'banned'}.`,
-            variant: 'destructive'
-        });
+    const handleAction = async (user: User, action: 'suspend' | 'ban' | 'activate') => {
+        try {
+            const newStatus = action === 'activate' ? 'active' : action;
+            await updateUser(user.id, { status: newStatus });
+            setAllUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
+            toast({
+                title: `User ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}d`,
+                description: `@${user.username}'s status has been updated.`,
+                variant: newStatus === 'active' ? 'default' : 'destructive'
+            });
+        } catch (error) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: `Could not update status for @${user.username}.`
+            });
+        }
     }
 
     const filteredUsers = allUsers.filter(user => 
@@ -698,7 +710,7 @@ function UserManagementCard({ allUsers }: { allUsers: User[] }) {
                                     <div className="flex items-center gap-2">
                                         <UserAvatar user={user} className="h-8 w-8" />
                                         <div>
-                                            <p className="font-medium">{user.name}</p>
+                                            <p className="font-medium flex items-center">{user.name} {user.status && user.status !== 'active' && <Badge variant="destructive" className="ml-2">{user.status}</Badge>}</p>
                                             <p className="text-xs text-muted-foreground">@{user.username}</p>
                                         </div>
                                     </div>
@@ -716,9 +728,15 @@ function UserManagementCard({ allUsers }: { allUsers: User[] }) {
                                             <UserDetailsDialog user={user}>
                                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View Details</DropdownMenuItem>
                                             </UserDetailsDialog>
-                                            <DropdownMenuItem onClick={() => handleAction(user, 'suspend')}>
-                                                <AlertTriangle className="mr-2 h-4 w-4"/> Suspend User
-                                            </DropdownMenuItem>
+                                            {user.status === 'suspended' ? (
+                                                <DropdownMenuItem onClick={() => handleAction(user, 'activate')}>
+                                                    <ShieldCheck className="mr-2 h-4 w-4 text-green-600"/> Activate User
+                                                </DropdownMenuItem>
+                                            ) : (
+                                                <DropdownMenuItem onClick={() => handleAction(user, 'suspend')}>
+                                                    <AlertTriangle className="mr-2 h-4 w-4"/> Suspend User
+                                                </DropdownMenuItem>
+                                            )}
                                             <DropdownMenuItem className="text-destructive" onClick={() => handleAction(user, 'ban')}>
                                                 <XCircle className="mr-2 h-4 w-4"/> Ban User
                                             </DropdownMenuItem>
@@ -1061,7 +1079,7 @@ function SupportTicketItem({ ticket, onResolve }: { ticket: SupportTicket, onRes
 }
 
 
-function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
+function ContentModerationCard({ allPosts, setAllPosts }: { allPosts: Post[], setAllPosts: React.Dispatch<React.SetStateAction<Post[]>> }) {
     const { toast } = useToast();
     const [flaggedPosts, setFlaggedPosts] = React.useState<(Post & { moderationResult: any })[]>([]);
     const [isLoading, setIsLoading] = React.useState(false);
@@ -1078,13 +1096,29 @@ function ContentModerationCard({ allPosts }: { allPosts: Post[] }) {
         setIsLoading(false);
     };
 
-    const handleAction = (postId: string, action: 'ignore' | 'remove') => {
-        setFlaggedPosts(prev => prev.filter(p => p.id !== postId));
+    const handleAction = async (postId: string, action: 'ignore' | 'remove') => {
         const post = flaggedPosts.find(p => p.id === postId);
-        toast({
-            title: `Post ${action === 'ignore' ? 'Ignored' : 'Removed'}`,
-            description: `Post by @${post?.author.username} has been processed.`,
-        });
+        if (!post) return;
+
+        if (action === 'remove') {
+            try {
+                await deletePost(postId);
+                setAllPosts(prev => prev.filter(p => p.id !== postId));
+                setFlaggedPosts(prev => prev.filter(p => p.id !== postId));
+                toast({
+                    title: 'Post Removed',
+                    description: `Post by @${post.author.username} has been deleted.`,
+                });
+            } catch (error) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the post.' });
+            }
+        } else { // 'ignore'
+            setFlaggedPosts(prev => prev.filter(p => p.id !== postId));
+            toast({
+                title: 'Post Ignored',
+                description: `Flag for post by @${post.author.username} has been dismissed.`,
+            });
+        }
     }
 
     return (
@@ -1458,20 +1492,28 @@ function AnnouncementCard() {
     const { toast } = useToast();
     const [message, setMessage] = React.useState('');
     const [target, setTarget] = React.useState('all');
+    const [isSending, setIsSending] = React.useState(false);
 
-    const handleSend = () => {
+    const handleSend = async () => {
         if (!message.trim()) {
             toast({ variant: 'destructive', title: 'Message cannot be empty.' });
             return;
         }
-        // In a real app, this would trigger a backend function.
-        // For now, we just show a toast.
-        toast({
-            title: 'Announcement Sent!',
-            description: `Your message has been sent to: ${target}`,
-        });
-        setMessage('');
-        setTarget('all');
+        setIsSending(true);
+        try {
+            await createAnnouncement(message, target);
+            toast({
+                title: 'Announcement Sent!',
+                description: `Your message is being delivered to: ${target}`,
+            });
+            setMessage('');
+            setTarget('all');
+        } catch (error) {
+            console.error("Failed to send announcement:", error);
+            toast({ variant: 'destructive', title: 'Failed to send announcement.' });
+        } finally {
+            setIsSending(false);
+        }
     }
 
     return (
@@ -1499,15 +1541,16 @@ function AnnouncementCard() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Users</SelectItem>
-                            <SelectItem value="creators_top">Top Creators (>50k followers)</SelectItem>
+                            <SelectItem value="creators_top">Top Creators (&gt;50k followers)</SelectItem>
                             <SelectItem value="creators_growing">Growing Creators (1k-50k followers)</SelectItem>
-                            <SelectItem value="users_new">New Users (<1k followers)</SelectItem>
+                            <SelectItem value="users_new">New Users (&lt;1k followers)</SelectItem>
                             <SelectItem value="admins">Admins Only</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
-                <Button onClick={handleSend} disabled={!message.trim()}>
-                    <Send className="mr-2 h-4 w-4" /> Send Announcement
+                <Button onClick={handleSend} disabled={!message.trim() || isSending}>
+                    {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                    {isSending ? 'Sending...' : 'Send Announcement'}
                 </Button>
             </CardContent>
         </Card>

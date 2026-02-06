@@ -51,6 +51,7 @@ export type User = {
   savedAccounts?: SavedAccount[];
   blockedUserIds?: string[];
   likedSongIds?: string[];
+  status?: 'active' | 'suspended' | 'banned';
 };
 
 export type Transaction = {

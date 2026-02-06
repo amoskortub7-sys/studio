@@ -138,3 +138,59 @@ export async function getNotifications(userId: string): Promise<AppNotification[
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AppNotification));
 }
+
+export async function createAnnouncement(message: string, target: string) {
+    if (!db) throw new Error("Firestore not initialized.");
+    
+    let usersQuery;
+    const usersRef = collection(db, 'users');
+
+    // Firestore has limitations on complex queries. '!=' and multiple inequalities on different fields are not supported.
+    // For a production app, this would require a more robust solution, possibly denormalizing data (e.g., an 'isAdmin' field) or using a search service.
+    // For this demonstration, we'll handle the targets with queries Firestore supports well.
+    switch(target) {
+        case 'creators_top':
+            usersQuery = query(usersRef, where('followers', '>', 50000)); // Assuming role='artist' is implicit or not strictly needed for this example
+            break;
+        case 'creators_growing':
+            usersQuery = query(usersRef, where('followers', '>=', 1000), where('followers', '<=', 50000));
+            break;
+        case 'users_new':
+            usersQuery = query(usersRef, where('followers', '<', 1000));
+            break;
+        case 'admins':
+             // This is a simplified query. A robust solution would query for each admin role and superadmin status.
+            usersQuery = query(usersRef, where('adminRole', 'in', ['financial', 'moderator']));
+            break;
+        case 'all':
+        default:
+            // WARNING: Querying all users is not scalable and can be expensive.
+            // This is for demonstration purposes only. Use with caution in production.
+            usersQuery = query(usersRef); 
+            break;
+    }
+
+    const usersSnap = await getDocs(usersQuery);
+    if (usersSnap.empty) {
+        console.log(`No users found for target: ${target}`);
+        return;
+    }
+
+    const batch = writeBatch(db);
+    const notificationsRef = collection(db, 'notifications');
+    
+    usersSnap.forEach(userDoc => {
+        const notificationData = {
+            userId: userDoc.id,
+            type: 'welcome', // Re-using 'welcome' type for its structure (title + body)
+            title: 'Platform Announcement',
+            body: message,
+            read: false,
+            timestamp: Timestamp.now()
+        };
+        const newNotifRef = doc(notificationsRef);
+        batch.set(newNotifRef, notificationData);
+    });
+
+    await batch.commit();
+}

@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion, deleteDoc } from 'firebase/firestore';
 import type { Post, Comment } from '@/lib/data';
 import { createCommentNotification, createMentionNotification } from './notificationService';
 
@@ -80,6 +80,12 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
         const post = postSnap.data() as Post;
         await createCommentNotification(commentData.author, {id: postSnap.id, ...post}, commentData.content);
     }
+}
+
+export async function deletePost(postId: string) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const postRef = doc(db, 'posts', postId);
+    await deleteDoc(postRef);
 }
 
 
