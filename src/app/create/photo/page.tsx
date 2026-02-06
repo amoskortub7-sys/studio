@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
     X,
     UploadCloud,
@@ -13,15 +13,21 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { AppContext } from '@/context/app-context';
+import { createStory } from '@/services/storyService';
 
 export default function CreatePhotoPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isStory = searchParams.get('story') === 'true';
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const appContext = React.useContext(AppContext);
 
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   const [isDragOver, setIsDragOver] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
 
   const handleFileSelect = (files: FileList | null) => {
@@ -56,7 +62,7 @@ export default function CreatePhotoPage() {
       setImagePreviews(prev => prev.filter((_, i) => i !== index));
   }
   
-  const handleNext = () => {
+  const handleAction = async () => {
     if (imageFiles.length === 0) {
         toast({
             variant: "destructive",
@@ -66,14 +72,29 @@ export default function CreatePhotoPage() {
         return;
     }
     
-    // The `imagePreviews` state already holds the base64 data URIs.
-    const urls = imagePreviews;
-    
-    const params = new URLSearchParams();
-    urls.forEach(url => params.append('mediaUrl', url));
-    params.set('mediaType', 'image');
-
-    router.push(`/create/post?${params.toString()}`);
+    if (isStory) {
+        if (!appContext?.currentUser) {
+            toast({ variant: "destructive", title: "You must be logged in to create a story." });
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            const pages = imagePreviews.map(url => ({ dataUrl: url, duration: 5 })); // 5s duration per image
+            await createStory(appContext.currentUser.id, pages);
+            toast({ title: "Story posted successfully!" });
+            router.push('/');
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Failed to post story.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    } else {
+        const urls = imagePreviews;
+        const params = new URLSearchParams();
+        urls.forEach(url => params.append('mediaUrl', url));
+        params.set('mediaType', 'image');
+        router.push(`/create/post?${params.toString()}`);
+    }
   }
 
   const handleDragEvents = (e: React.DragEvent<HTMLDivElement>, isOver: boolean) => {
@@ -105,9 +126,10 @@ export default function CreatePhotoPage() {
         <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
           <X />
         </Button>
-        <h1 className="font-semibold">Upload Photos</h1>
-        <Button disabled={imageFiles.length === 0} onClick={handleNext}>
-            Next
+        <h1 className="font-semibold">{isStory ? "Create Story" : "Upload Photos"}</h1>
+        <Button disabled={imageFiles.length === 0 || isSubmitting} onClick={handleAction}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isStory ? "Add to Story" : "Next"}
         </Button>
       </header>
       
@@ -145,7 +167,7 @@ export default function CreatePhotoPage() {
         ) : (
              <div 
                 className={cn(
-                    "w-full h-2/3 max-w-2xl flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-600 transition-colors",
+                    "w-full h-2/3 max-w-2xl flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-600 transition-colors cursor-pointer",
                     isDragOver ? "border-primary bg-gray-900" : ""
                 )}
                 onClick={() => fileInputRef.current?.click()}

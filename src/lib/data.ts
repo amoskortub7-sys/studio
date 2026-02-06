@@ -121,13 +121,6 @@ export type Playlist = {
   songs: Song[];
 };
 
-export type StoryHighlight = {
-  id: string;
-  title: string;
-  cover: ImagePlaceholder;
-  pages: StoryPage[];
-};
-
 export type StoryPage = {
   id: string;
   image: ImagePlaceholder;
@@ -135,12 +128,26 @@ export type StoryPage = {
   duration: number; // in seconds
 };
 
-export type Story = {
-  id:string;
-  user: User;
+export type StoryHighlight = {
+  id: string;
+  title: string;
+  cover: ImagePlaceholder;
   pages: StoryPage[];
-  createdAt: string;
-}
+};
+
+export type Story = {
+  id: string;
+  userId: string;
+  user: { // Store a subset of user data for display
+    id: string;
+    name: string;
+    username: string;
+    avatar: ImagePlaceholder;
+  };
+  pages: StoryPage[];
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+};
 
 export type Poll = {
   question: string;

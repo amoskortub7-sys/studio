@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, Loader2 } from 'lucide-react';
 import type { Story } from '@/lib/data';
 import { UserAvatar } from './user-avatar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -11,30 +11,61 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { AppContext } from '@/context/app-context';
+import { getAllStoriesForUsers, type StoriesData } from '@/services/storyService';
+import { getFollowing } from '@/services/userService';
+import { Skeleton } from './ui/skeleton';
+
+function StorySkeleton() {
+    return (
+        <Card className="h-48 w-28 shrink-0 overflow-hidden">
+            <Skeleton className="w-full h-full" />
+        </Card>
+    );
+}
 
 export function Stories() {
   const appContext = React.useContext(AppContext);
+  const [stories, setStories] = React.useState<StoriesData[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
 
   if (!appContext) {
     return null;
   }
   
   const { isFreeMode, currentUser } = appContext;
+  
+  React.useEffect(() => {
+    if (!currentUser) return;
+
+    const fetchStories = async () => {
+      setIsLoading(true);
+      try {
+        const following = await getFollowing(currentUser.id);
+        const userIds = [currentUser.id, ...following.map(f => f.id)];
+        const fetchedStories = await getAllStoriesForUsers(userIds);
+        setStories(fetchedStories);
+      } catch (error) {
+        console.error("Failed to fetch stories:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchStories();
+  }, [currentUser]);
+
 
   if (isFreeMode || !currentUser) {
     return null;
   }
 
-  // In a real app, you would fetch stories from a service.
-  // For now, we use an empty array as the mock data has been removed.
-  const stories: Story[] = [];
+  const allUserIdsWithStories = stories.map(s => s.userId).join(',');
 
   return (
     <section>
         <ScrollArea className="w-full whitespace-nowrap">
             <div className="flex gap-2 p-2">
-                {/* Add your own story */}
-                 <Link href="/create/video">
+                <Link href="/create/photo?story=true">
                    <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
                         <Image
                             src={currentUser.avatar.imageUrl}
@@ -55,30 +86,33 @@ export function Stories() {
                     </Card>
                 </Link>
 
-                {/* Other users' stories */}
-                {stories.map((story) => (
-                    <Link key={story.id} href={`/stories/${story.user.username}`}>
-                        <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
-                            <Image
-                                src={story.pages[0].image.imageUrl}
-                                alt={`Story by ${story.user.name}`}
-                                fill
-                                className="object-cover transition-transform group-hover:scale-105"
-                                data-ai-hint={story.pages[0].image.imageHint}
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                            <CardContent className="absolute inset-0 flex flex-col p-2 text-white">
-                                <UserAvatar
-                                    user={story.user}
-                                    className={cn("h-9 w-9 border-2", story.user.id === 'user-1' ? 'border-blue-500' : 'border-primary')}
+                {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => <StorySkeleton key={i} />)
+                ) : (
+                    stories.map(({ user, stories }) => (
+                        <Link key={user.username} href={`/stories/${user.username}?users=${allUserIdsWithStories}`}>
+                            <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
+                                <Image
+                                    src={stories[0].pages[0].image.imageUrl}
+                                    alt={`Story by ${user.name}`}
+                                    fill
+                                    className="object-cover transition-transform group-hover:scale-105"
+                                    data-ai-hint={stories[0].pages[0].image.imageHint}
                                 />
-                                <div className="mt-auto">
-                                  <p className="w-full truncate text-xs font-semibold">{story.user.name}</p>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </Link>
-                ))}
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                                <CardContent className="absolute inset-0 flex flex-col p-2 text-white">
+                                    <UserAvatar
+                                        user={{...user, id: user.username}} // Dummy user obj for avatar
+                                        className={cn("h-9 w-9 border-2", user.id === currentUser.id ? 'border-blue-500' : 'border-primary')}
+                                    />
+                                    <div className="mt-auto">
+                                      <p className="w-full truncate text-xs font-semibold">{user.name}</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </Link>
+                    ))
+                )}
             </div>
             <ScrollBar orientation="horizontal" />
         </ScrollArea>

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import Image from 'next/image';
@@ -9,7 +8,7 @@ import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, Al
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
-import { mockStories, type User, Story, StoryHighlight, ImagePlaceholder, Post, type Conversation } from '@/lib/data';
+import { type User, Story, StoryHighlight, ImagePlaceholder, Post, type Conversation } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -31,7 +30,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { UserListDialog } from '@/components/user-list-dialog';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
@@ -141,28 +140,10 @@ export default function ProfilePage() {
 
   const handleMessage = () => {
     if (isCurrentUserProfile || !currentUser || !appContext || !user) return;
-    const { conversations, createConversation } = appContext;
-
-    const existingConvo = conversations.find(c => 
-      c.type === 'direct' &&
-      c.participants.length === 2 &&
-      c.participants.some(p => p.id === user.id) &&
-      c.participants.some(p => p.id === currentUser.id)
-    );
-
-    if (existingConvo) {
-      router.push(`/messages?conversationId=${existingConvo.id}`);
-    } else {
-      // Create a new conversation
-      const newConvo: Conversation = {
-        id: `dm-${Date.now()}`,
-        type: 'direct',
-        participants: [currentUser, user],
-        messages: [],
-        unreadCount: 0,
-      };
-      createConversation(newConvo);
-    }
+    const { createConversation } = appContext;
+    
+    // The logic to check for existing conversations is now centralized in AppShell's createConversation
+    createConversation([currentUser, user]);
   };
   
   const handleSubscribe = async () => {
@@ -227,17 +208,7 @@ export default function ProfilePage() {
   const closeLightbox = () => setIsLightboxOpen(false);
   
   const handleHighlightClick = (highlight: StoryHighlight) => {
-    const storyId = `story-highlight-${highlight.id}`;
-    const story: Story = {
-      id: storyId,
-      user: user,
-      pages: highlight.pages,
-      createdAt: "Highlights"
-    }
-    if (!mockStories.find(s => s.id === storyId)) {
-        mockStories.unshift(story);
-    }
-    router.push(`/stories/${user.username}?storyId=${storyId}`);
+    toast({ title: 'Coming Soon!', description: 'Story highlights are not yet implemented.'});
   };
 
   const handleProfileUpdate = async (updatedData: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => {
@@ -551,6 +522,8 @@ export default function ProfilePage() {
 
 
 function StoryHighlights({ highlights, onHighlightClick }: { highlights: StoryHighlight[], onHighlightClick: (highlight: StoryHighlight) => void }) {
+  if (!highlights || highlights.length === 0) return null;
+  
   return (
     <div>
         <h2 className="font-bold text-lg text-left">Story Highlights</h2>
