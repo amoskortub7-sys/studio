@@ -101,13 +101,30 @@ export async function updatePurchaseRequestStatus(id: string, status: 'approved'
 
 export async function createPayoutRequest(request: any): Promise<string> {
     if (!db) throw new Error("Firestore not initialized.");
+    
     const requestRef = collection(db, 'payoutRequests');
-    const docRef = await addDoc(requestRef, {
+    
+    // Deduct from creator balance immediately when the request is created
+    const userRef = doc(db, 'users', request.user.id);
+
+    const batch = writeBatch(db);
+
+    // Create the payout request
+    const newPayoutRef = doc(requestRef);
+    batch.set(newPayoutRef, {
         ...request,
         timestamp: Timestamp.now(),
         status: 'pending',
     });
-    return docRef.id;
+
+    // Deduct the balance from the creator
+    batch.update(userRef, {
+        [`creatorBalance.${request.platformCurrency}`]: increment(-request.amount),
+    });
+
+    await batch.commit();
+    
+    return newPayoutRef.id;
 }
 
 
@@ -123,6 +140,18 @@ export async function updatePayoutRequestStatus(id: string, status: 'completed' 
     if (!db) throw new Error("Firestore not initialized.");
     const requestRef = doc(db, 'payoutRequests', id);
     await updateDoc(requestRef, { status });
+
+    // If rejected, refund the amount to the creator
+    if (status === 'rejected') {
+        const requestSnap = await getDoc(requestRef);
+        const requestData = requestSnap.data() as PayoutRequest;
+        if (requestData) {
+            const userRef = doc(db, 'users', requestData.user.id);
+            await updateDoc(userRef, {
+                [`creatorBalance.${requestData.platformCurrency}`]: increment(requestData.amount),
+            });
+        }
+    }
 }
 
 // --- Transactions and Earnings ---

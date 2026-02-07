@@ -19,8 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from "@/lib/utils";
 import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/context/app-context';
-import { getPayoutRequests as fetchPayoutHistory, createPayoutRequest } from '@/services/monetizationService';
+import { getPayoutRequests as fetchPayoutHistory } from '@/services/monetizationService';
 import { updateUser } from '@/services/userService';
+import { requestPayoutVerification } from '@/services/verificationService';
 
 
 const minWithdrawal = {
@@ -40,7 +41,6 @@ export default function CashOutPage() {
   
   const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
-  const verificationTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   // Form State
   const [step, setStep] = React.useState(1);
@@ -63,13 +63,6 @@ export default function CashOutPage() {
         setPayoutHistory(history as any);
     };
     loadHistory();
-
-    // Cleanup timer on unmount
-    return () => {
-        if (verificationTimerRef.current) {
-            clearTimeout(verificationTimerRef.current);
-        }
-    };
   }, []);
 
   const convertedAmount = React.useMemo(() => {
@@ -113,63 +106,16 @@ export default function CashOutPage() {
       setWithdrawAmount('');
       setRealCurrency(null);
       setSaveAccount(true);
-      if (verificationTimerRef.current) {
-        clearTimeout(verificationTimerRef.current);
-      }
   }
 
   const handleRequestVerification = async () => {
-    if (!realCurrency || finalAmount <= 0) {
-        toast({ variant: 'destructive', title: 'Invalid Amount' });
+    if (!realCurrency || finalAmount <= 0 || !platformCurrency || !provider) {
+        toast({ variant: 'destructive', title: 'Invalid Payout Details' });
         return;
     }
     setIsLoading(true);
-    // Simulate sending an email verification
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    toast({
-        title: 'Verification Required',
-        description: 'A confirmation link has been sent to your email. Please verify within 2 minutes.'
-    });
-    setStep(4); // Move to verification step
-
-    // Set a timer to expire the request
-    verificationTimerRef.current = setTimeout(() => {
-        toast({
-            variant: 'destructive',
-            title: 'Request Expired',
-            description: 'Your cash out request has expired. Please try again.'
-        });
-        resetForm();
-    }, 2 * 60 * 1000); // 2 minutes
-  };
-
-  const handleConfirmPayout = async () => {
-    if (verificationTimerRef.current) {
-        clearTimeout(verificationTimerRef.current);
-    }
-    
-    if (!realCurrency || finalAmount <= 0 || !platformCurrency || !provider || !currentUser?.email) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Missing required information to process request.' });
-      return;
-    }
-
-    setIsLoading(true);
     try {
-        const isNewAccount = !savedAccounts.some(acc => acc.accountNumber === accountNumber);
-        if (saveAccount && isNewAccount && provider) {
-            const newAccount: SavedAccount = {
-                id: `sa-${Date.now()}`,
-                provider: provider,
-                name: accountName,
-                accountNumber: accountNumber,
-            };
-            const updatedSavedAccounts = [...savedAccounts, newAccount];
-            await updateUser(currentUser.id, { savedAccounts: updatedSavedAccounts });
-            setCurrentUser({ ...currentUser, savedAccounts: updatedSavedAccounts });
-        }
-
-        await createPayoutRequest({
+        const payoutDetails = {
             user: currentUser,
             amount: parseFloat(withdrawAmount),
             currency: realCurrency,
@@ -177,26 +123,15 @@ export default function CashOutPage() {
             provider,
             accountName,
             accountNumber,
-        });
-
-        if (platformCurrency && currentUser.creatorBalance) {
-          const newBalance = (currentUser.creatorBalance[platformCurrency] || 0) - parseFloat(withdrawAmount);
-          const updatedUser = { ...currentUser, creatorBalance: { ...(currentUser.creatorBalance || {}), [platformCurrency]: newBalance } };
-          setCurrentUser(updatedUser);
-        }
-
-        setStep(5); // Move to success step
-
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Submission Failed',
-            description: error.message || 'Could not submit your payout request.',
-        });
+        };
+        await requestPayoutVerification(payoutDetails);
+        setStep(4); // Move to "check your email" step
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not start verification process.' });
     } finally {
         setIsLoading(false);
     }
-  }
+  };
   
   const handleCancelRequest = (requestId: string) => {
     setPayoutHistory(prev => prev.map(p => p.id === requestId ? {...p, status: 'cancelled'} : p));
@@ -398,26 +333,14 @@ export default function CashOutPage() {
                 </CardContent>
              </>
         )
-      case 4: // Awaiting email verification
+      case 4:
         return (
             <CardContent className="p-6 text-center space-y-4">
                 <MailCheck className="mx-auto h-16 w-16 text-primary" />
                 <h2 className="text-2xl font-bold">Check Your Email</h2>
                 <p className="text-muted-foreground">We've sent a verification link to your registered email address. Please click the link within 2 minutes to confirm your cash-out request.</p>
-                <p className="text-xs text-muted-foreground">(For this prototype, click the button below to simulate confirmation)</p>
-                <Button className="mt-2" onClick={handleConfirmPayout} disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Simulate Email Confirmation
-                </Button>
-            </CardContent>
-        );
-      case 5: // Success
-        return (
-             <CardContent className="p-6 text-center space-y-4">
-                <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
-                <h2 className="text-2xl font-bold">Request Submitted!</h2>
-                <p className="text-muted-foreground">Your payout request has been received. You can track its status in the "Recent Payouts" section on your dashboard.</p>
-                <Button className="mt-2" onClick={resetForm}>Request Another Payout</Button>
+                <p className="text-muted-foreground mt-4">Once confirmed, your request will be sent for review.</p>
+                <Button className="mt-2" onClick={resetForm}>Start a New Request</Button>
             </CardContent>
         );
       default:
