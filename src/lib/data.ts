@@ -258,6 +258,17 @@ export type Conversation = {
   nicknames?: { [userId: string]: string };
 };
 
+export type CallSession = {
+  id: string;
+  channelName: string;
+  caller: Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
+  receiver: Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
+  status: 'ringing' | 'answered' | 'declined' | 'missed' | 'ended';
+  type: 'audio' | 'video';
+  createdAt: Timestamp;
+};
+
+
 type NewAlbumFeedItem = {
   id: string;
   type: 'new-album';

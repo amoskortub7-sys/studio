@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import type { User, Conversation } from '@/lib/data';
+import type { User, Conversation, CallSession } from '@/lib/data';
 
 export const AppContext = React.createContext<{
     currentUser: User | null;
@@ -12,4 +12,6 @@ export const AppContext = React.createContext<{
     setCurrentUser: (user: User | null) => void;
     isFreeMode: boolean;
     toggleFreeMode: () => void;
+    incomingCall: CallSession | null;
+    setIncomingCall: (call: CallSession | null) => void;
 } | null>(null);

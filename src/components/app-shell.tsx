@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { type Conversation, type User as UserType } from '@/lib/data';
+import { type Conversation, type User as UserType, type CallSession } from '@/lib/data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
@@ -48,15 +48,16 @@ import { VIMoreLogo } from './icons/logo';
 import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUser, createUserDocument } from '@/services/userService';
 import { getNotifications } from '@/services/notificationService';
-import { getConversations, createConversationInDb } from '@/services/chatService';
+import { getConversations, createConversationInDb, updateCallStatus } from '@/services/chatService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
 import { AppContext } from '@/context/app-context';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, collection, query, where, onSnapshot } from 'firebase/firestore';
+import { IncomingCallScreen } from '@/components/incoming-call-screen';
 
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
+  const [incomingCall, setIncomingCall] = React.useState<CallSession | null>(null);
 
   const [authIsLoading, setAuthIsLoading] = React.useState(true);
   const [splashScreenFinished, setSplashScreenFinished] = React.useState(false);
@@ -139,6 +141,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.push('/');
     }
   }, [currentUser, isPublicPage, authIsLoading, router, pathname]);
+  
+  // Real-time listener for incoming calls
+  React.useEffect(() => {
+    if (!db || !currentUser) return;
+
+    const callsRef = collection(db, 'calls');
+    const q = query(
+      callsRef,
+      where('receiver.id', '==', currentUser.id),
+      where('status', '==', 'ringing')
+    );
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!snapshot.empty) {
+        const callDoc = snapshot.docs[0];
+        setIncomingCall({ id: callDoc.id, ...callDoc.data() } as CallSession);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -278,6 +301,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
+  
+  const handleAnswerCall = (call: CallSession) => {
+    updateCallStatus(call.id, 'answered');
+    setIncomingCall(null);
+    router.push(`/call?callSessionId=${call.id}`);
+  };
+
+  const handleDeclineCall = (call: CallSession) => {
+    updateCallStatus(call.id, 'declined');
+    setIncomingCall(null);
+  };
 
 
   const CreatePostButton = (
@@ -294,6 +328,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setCurrentUser: setCurrentUser,
       isFreeMode,
       toggleFreeMode,
+      incomingCall,
+      setIncomingCall,
   };
   
   const showSplashScreen = authIsLoading || (!isPublicPage && !currentUser);
@@ -320,13 +356,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )
   }
 
+  const renderApp = () => (
+    <>
+      {incomingCall && (
+        <IncomingCallScreen
+          call={incomingCall}
+          onAnswer={() => handleAnswerCall(incomingCall)}
+          onDecline={() => handleDeclineCall(incomingCall)}
+        />
+      )}
+      {children}
+    </>
+  );
+
   if (isMusicPage) {
-    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+    return <AppContext.Provider value={appContextValue}><main>{renderApp()}</main></AppContext.Provider>;
   }
 
   if (isMobile) {
     if (!showNav) {
-      return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
+      return <AppContext.Provider value={appContextValue}><main>{renderApp()}</main></AppContext.Provider>;
     }
     return (
       <AppContext.Provider value={appContextValue}>
@@ -493,7 +542,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
 
-        <main className={cn("pt-14 pb-20", currentSong && "pt-32")}>{children}</main>
+        <main className={cn("pt-14 pb-20", currentSong && "pt-32")}>{renderApp()}</main>
       </div>
       </AppContext.Provider>
     );
@@ -589,7 +638,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">
         {currentSong && <MiniPlayer variant="top" />}
         <div className={cn(currentSong && "pt-24")}>
-            {children}
+            {renderApp()}
         </div>
         {showBottomAd && (
             <div className="fixed bottom-0 right-0 z-20 p-4" style={{width: 'calc(100% - 16rem)'}}>

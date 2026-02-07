@@ -2,8 +2,8 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, orderBy, Timestamp, addDoc, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
-import type { Conversation, User, Message } from '@/lib/data';
+import { collection, query, where, getDocs, orderBy, Timestamp, addDoc, serverTimestamp, updateDoc, doc, setDoc } from 'firebase/firestore';
+import type { Conversation, User, Message, CallSession } from '@/lib/data';
 import { getUser } from './userService';
 
 // Helper function to fetch multiple users efficiently
@@ -131,4 +131,30 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
         lastMessageContent: previewContent,
         lastMessageTimestamp: serverTimestamp(),
     });
+}
+
+
+// --- Call Management ---
+export async function createCallSession(caller: User, receiver: User, type: 'audio' | 'video', channelName: string): Promise<string> {
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const callDocRef = doc(db, 'calls', channelName);
+    
+    const callSession: Omit<CallSession, 'id'> = {
+        channelName,
+        caller: { id: caller.id, name: caller.name, username: caller.username, avatar: caller.avatar },
+        receiver: { id: receiver.id, name: receiver.name, username: receiver.username, avatar: receiver.avatar },
+        status: 'ringing',
+        type,
+        createdAt: Timestamp.now(),
+    };
+
+    await setDoc(callDocRef, callSession);
+    return callDocRef.id;
+}
+
+export async function updateCallStatus(callId: string, status: CallSession['status']) {
+    if (!db) throw new Error("Firestore not initialized.");
+    const callDocRef = doc(db, 'calls', callId);
+    await updateDoc(callDocRef, { status });
 }

@@ -46,7 +46,7 @@ import {
     FileText,
 } from 'lucide-react';
 import { getImage, allMockThemes } from '@/lib/data';
-import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll, DocumentAttachment } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll, DocumentAttachment, CallSession } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -78,7 +78,7 @@ import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
-import { sendMessageToDb } from '@/services/chatService';
+import { sendMessageToDb, createCallSession } from '@/services/chatService';
 import { uploadFile } from '@/services/storageService';
 
 
@@ -170,7 +170,7 @@ export default function MessagesPage() {
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo && currentUser ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+          <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -364,6 +364,7 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
 }
 
 function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean;}) {
+    const router = useRouter();
     const [messages, setMessages] = React.useState<Message[]>([]);
     const [newMessage, setNewMessage] = React.useState('');
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
@@ -452,6 +453,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         }
     }
     
+    const handleStartCall = async (type: 'audio' | 'video') => {
+        if (!participant) return;
+        try {
+            const sessionId = await createCallSession(currentUser, participant, type, conversation.id);
+            router.push(`/call?callSessionId=${sessionId}`);
+        } catch (error) {
+            console.error("Failed to start call", error);
+            toast({ variant: "destructive", title: "Could not start call." });
+        }
+    };
+
     const handleReaction = (messageId: string, emoji: string) => {
       // Reaction logic would be implemented here, likely updating the message document in Firestore.
       // For now, we'll leave this as a placeholder.
@@ -917,16 +929,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <div className="ml-auto flex items-center gap-2">
                 {!isGroup && participant && (
                     <>
-                        <Link href={`/call?callType=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
-                            <Button variant="ghost" size="icon">
-                                <Phone className="h-6 w-6 text-muted-foreground" />
-                            </Button>
-                        </Link>
-                        {!isFreeMode && <Link href={`/call?callType=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
-                            <Button variant="ghost" size="icon">
-                                <Video className="h-6 w-6 text-muted-foreground" />
-                            </Button>
-                        </Link>}
+                        <Button variant="ghost" size="icon" onClick={() => handleStartCall('audio')}>
+                            <Phone className="h-6 w-6 text-muted-foreground" />
+                        </Button>
+                        {!isFreeMode && (
+                          <Button variant="ghost" size="icon" onClick={() => handleStartCall('video')}>
+                              <Video className="h-6 w-6 text-muted-foreground" />
+                          </Button>
+                        )}
                     </>
                 )}
                  <DropdownMenu>
