@@ -39,6 +39,7 @@ export async function createPost(postData: any): Promise<string> {
         shares: 0,
         comments: [],
         reactions: [],
+        ...(postData.author.isSuperAdmin && { isBoosted: true }),
     };
     const docRef = await addDoc(postsRef, newPost);
     

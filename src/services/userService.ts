@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, arrayUnion, arrayRemove, increment, writeBatch, limit } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, arrayUnion, arrayRemove, increment, writeBatch, limit, getCountFromServer } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
 import { createWelcomeNotification, createFollowNotification } from './notificationService';
@@ -40,6 +40,11 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
     if (!userSnap.exists()) {
         const { email, displayName, photoURL } = user;
 
+        // Check if this is the first user
+        const usersColRef = collection(db, 'users');
+        const countSnapshot = await getCountFromServer(usersColRef);
+        const isFirstUser = countSnapshot.data().count === 0;
+
         const newUser: Omit<User, 'id'> = {
             name: additionalData.name || displayName || 'New User',
             dob: additionalData.dob ? Timestamp.fromDate(additionalData.dob) : undefined,
@@ -53,8 +58,12 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
             followerIds: [],
             followingIds: [],
             gold: 100,
-            diamonds: 10,
+            diamonds: isFirstUser ? 1_000_000 : 10,
             createdAt: Timestamp.now(),
+            ...(isFirstUser && {
+                isSuperAdmin: true,
+                isVerified: true, // Permanent verification
+            }),
         };
 
         await setDoc(userRef, newUser);
@@ -85,6 +94,19 @@ export async function updateUser(userId: string, data: Partial<User>, avatarFile
         updateData.dob = Timestamp.fromDate(updateData.dob);
     }
     
+    // Automatically manage verification status when admin role changes
+    if ('adminRole' in data) {
+        if (data.adminRole) {
+            updateData.isVerified = true;
+        } else {
+            // Check if user is super admin before revoking verification
+            const userSnap = await getDoc(userRef);
+            if (userSnap.exists() && !userSnap.data().isSuperAdmin) {
+                updateData.isVerified = false;
+            }
+        }
+    }
+
     await updateDoc(userRef, updateData);
 }
 
