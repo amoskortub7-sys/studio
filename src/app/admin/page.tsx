@@ -35,6 +35,9 @@ import {
   Diamond,
   UploadCloud,
   X,
+  Database,
+  BrainCircuit,
+  Phone,
 } from 'lucide-react';
 import {
   LineChart,
@@ -44,6 +47,11 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  AreaChart,
+  Area,
 } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -217,6 +225,7 @@ export default function AdminDashboardPage() {
         { value: 'users', label: 'Users', role: undefined },
         { value: 'roles', label: 'Admin Roles', role: 'super' },
         { value: 'support', label: 'Support', role: undefined },
+        { value: 'billing', label: 'Billing', role: 'super' },
     ];
     
     const visibleTabs = tabs.filter(tab => {
@@ -328,6 +337,12 @@ export default function AdminDashboardPage() {
              {(!adminRole || adminRole === undefined) && (
                 <TabsContent value="support" className="mt-6 space-y-6">
                     <SupportTicketsCard tickets={supportTickets} setTickets={setSupportTickets} />
+                </TabsContent>
+             )}
+             
+             {isAdminSuper && (
+                <TabsContent value="billing" className="mt-6 space-y-6">
+                    <BillingDashboard />
                 </TabsContent>
              )}
         </Tabs>
@@ -1684,4 +1699,256 @@ function CreateSponsoredPostDialog() {
       </DialogContent>
     </Dialog>
   );
+}
+
+
+// --- Billing Dashboard Components ---
+
+function BillingDashboard() {
+  // Use React.useMemo to simulate data fetching and calculation
+  const billingData = React.useMemo(() => {
+    // 1. Mock raw usage data (replace with actual API calls in production)
+    const usage = {
+      firestoreReads: 5_250_000,
+      firestoreWrites: 1_800_000,
+      storageGB: 120,
+      geminiTokens: 25_000_000,
+      imagenRequests: 850,
+      agoraAudioMinutes: 45_000,
+      agoraVideoMinutes: 22_000,
+    };
+
+    // 2. Define pricing (simplified from actual pricing pages)
+    const pricing = {
+      firestoreReads: 0.06 / 100000,
+      firestoreWrites: 0.18 / 100000,
+      storageGB: 0.026,
+      geminiTokens: 0.000125 / 1000, // price per char/token
+      imagenRequests: 0.020, // price per image
+      agoraAudio: 0.00099, // price per minute
+      agoraVideo: 0.0039, // price per minute
+    };
+
+    // 3. Define free tier limits
+    const freeTiers = {
+      firestoreReads: 50000,
+      firestoreWrites: 20000,
+      storageGB: 5,
+      geminiTokens: 0,
+      imagenRequests: 0,
+      agoraAudio: 10000,
+      agoraVideo: 10000,
+    };
+    
+    // 4. Calculate costs
+    const calculateCost = (usage: number, free: number, price: number) => {
+        return Math.max(0, usage - free) * price;
+    }
+
+    const firebaseReadsCost = calculateCost(usage.firestoreReads, freeTiers.firestoreReads, pricing.firestoreReads);
+    const firebaseWritesCost = calculateCost(usage.firestoreWrites, freeTiers.firestoreWrites, pricing.firestoreWrites);
+    const firebaseStorageCost = calculateCost(usage.storageGB, freeTiers.storageGB, pricing.storageGB);
+    const firebaseTotal = firebaseReadsCost + firebaseWritesCost + firebaseStorageCost;
+
+    const geminiCost = calculateCost(usage.geminiTokens, freeTiers.geminiTokens, pricing.geminiTokens);
+    const imagenCost = calculateCost(usage.imagenRequests, freeTiers.imagenRequests, pricing.imagenRequests);
+    const googleAiTotal = geminiCost + imagenCost;
+
+    const agoraAudioCost = calculateCost(usage.agoraAudioMinutes, freeTiers.agoraAudio, pricing.agoraAudio);
+    const agoraVideoCost = calculateCost(usage.agoraVideoMinutes, freeTiers.agoraVideo, pricing.agoraVideo);
+    const agoraTotal = agoraAudioCost + agoraVideoCost;
+    
+    const totalSpend = firebaseTotal + googleAiTotal + agoraTotal;
+    
+    // Simple projection
+    const dayOfMonth = new Date().getDate();
+    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    const projectedSpend = dayOfMonth > 0 ? (totalSpend / dayOfMonth) * daysInMonth : 0;
+
+    return {
+        totalSpend,
+        projectedSpend,
+        firebase: {
+            total: firebaseTotal,
+            reads: { usage: usage.firestoreReads, cost: firebaseReadsCost },
+            writes: { usage: usage.firestoreWrites, cost: firebaseWritesCost },
+            storage: { usage: usage.storageGB, cost: firebaseStorageCost },
+        },
+        googleAi: {
+            total: googleAiTotal,
+            gemini: { usage: usage.geminiTokens, cost: geminiCost },
+            imagen: { usage: usage.imagenRequests, cost: imagenCost },
+        },
+        agora: {
+            total: agoraTotal,
+            audio: { usage: usage.agoraAudioMinutes, cost: agoraAudioCost },
+            video: { usage: usage.agoraVideoMinutes, cost: agoraVideoCost },
+        }
+    }
+  }, []);
+  
+  const billingCycleStart = new Date();
+  billingCycleStart.setDate(26);
+  if (new Date().getDate() < 26) {
+    billingCycleStart.setMonth(billingCycleStart.getMonth() - 1);
+  }
+  const billingCycleEnd = new Date(billingCycleStart);
+  billingCycleEnd.setMonth(billingCycleEnd.getMonth() + 1);
+  billingCycleEnd.setDate(25);
+
+  return (
+    <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <BillingKpiCard 
+                title="Current Monthly Spend" 
+                value={`$${billingData.totalSpend.toFixed(2)}`}
+                description={`Billing cycle: ${format(billingCycleStart, 'MMM d')} - ${format(billingCycleEnd, 'MMM d')}`}
+            />
+            <BillingKpiCard 
+                title="Projected Monthly Spend" 
+                value={`$${billingData.projectedSpend.toFixed(2)}`}
+                description="Based on current usage trends."
+            />
+             <BillingKpiCard 
+                title="Free Tier Usage" 
+                value="Active"
+                description="Costs are calculated after free tier usage is applied."
+            />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <FirebaseUsageCard data={billingData.firebase} />
+            <GoogleAiUsageCard data={billingData.googleAi} />
+            <AgoraUsageCard data={billingData.agora} />
+        </div>
+    </div>
+  )
+}
+
+function BillingKpiCard({ title, value, description }: { title: string, value: string, description: string }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p className="text-3xl font-bold">{value}</p>
+                <p className="text-xs text-muted-foreground mt-1">{description}</p>
+            </CardContent>
+        </Card>
+    );
+}
+
+const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))"];
+
+function FirebaseUsageCard({ data }: { data: any }) {
+    const chartData = [
+        { name: 'Reads', value: data.reads.cost },
+        { name: 'Writes', value: data.writes.cost },
+        { name: 'Storage', value: data.storage.cost },
+    ].filter(d => d.value > 0);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Database/> Firebase & Firestore</CardTitle>
+                <CardDescription>Total: <span className="font-bold text-foreground">${data.total.toFixed(2)}</span></CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+                <div className="space-y-4">
+                    <UsageItem label="Reads" value={formatNumber(data.reads.usage)} cost={data.reads.cost.toFixed(2)} />
+                    <UsageItem label="Writes" value={formatNumber(data.writes.usage)} cost={data.writes.cost.toFixed(2)} />
+                    <UsageItem label="Storage" value={`${data.storage.usage} GB`} cost={data.storage.cost.toFixed(2)} />
+                </div>
+                <div className="h-40">
+                    <ResponsiveContainer width="100%" height="100%">
+                         <PieChart>
+                            <Pie data={chartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label>
+                               {chartData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                               ))}
+                            </Pie>
+                             <Tooltip formatter={(value) => `$${Number(value).toFixed(2)}`} />
+                         </PieChart>
+                    </ResponsiveContainer>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function GoogleAiUsageCard({ data }: { data: any }) {
+    const chartData = [
+        { name: 'Gemini', value: data.gemini.cost },
+        { name: 'Imagen', value: data.imagen.cost },
+    ].filter(d => d.value > 0);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><BrainCircuit/> Google AI Platform</CardTitle>
+                <CardDescription>Total: <span className="font-bold text-foreground">${data.total.toFixed(2)}</span></CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+                <div className="space-y-4">
+                    <UsageItem label="Gemini Tokens" value={formatNumber(data.gemini.usage)} cost={data.gemini.cost.toFixed(2)} />
+                    <UsageItem label="Imagen Requests" value={formatNumber(data.imagen.usage)} cost={data.imagen.cost.toFixed(2)} />
+                </div>
+                <div className="h-40">
+                     <ResponsiveContainer width="100%" height="100%">
+                         <PieChart>
+                            <Pie data={chartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label>
+                               {chartData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                               ))}
+                            </Pie>
+                             <Tooltip formatter={(value) => `$${Number(value).toFixed(2)}`} />
+                         </PieChart>
+                    </ResponsiveContainer>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function AgoraUsageCard({ data }: { data: any }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Phone/> Agora Video & Voice</CardTitle>
+                <CardDescription>Total: <span className="font-bold text-foreground">${data.total.toFixed(2)}</span></CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+                <div className="space-y-4">
+                    <UsageItem label="Video Minutes" value={formatNumber(data.video.usage)} cost={data.video.cost.toFixed(2)} />
+                    <UsageItem label="Audio Minutes" value={formatNumber(data.audio.usage)} cost={data.audio.cost.toFixed(2)} />
+                </div>
+                 <div className="h-40">
+                     <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={[{name: 'Audio', cost: data.audio.cost}, {name: 'Video', cost: data.video.cost}]}>
+                            <defs>
+                                <linearGradient id="colorUv" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                </linearGradient>
+                            </defs>
+                            <XAxis dataKey="name" fontSize={12} />
+                            <YAxis fontSize={10} tickFormatter={(value) => `$${value}`}/>
+                            <Tooltip formatter={(value) => `$${Number(value).toFixed(2)}`} />
+                            <Area type="monotone" dataKey="cost" stroke="hsl(var(--primary))" fill="url(#colorUv)" />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function UsageItem({ label, value, cost }: { label: string, value: string, cost: string }) {
+    return (
+         <div>
+            <p className="font-semibold">{label}</p>
+            <p className="text-sm text-muted-foreground">{value}</p>
+            <p className="text-sm font-bold">${cost}</p>
+        </div>
+    )
 }
