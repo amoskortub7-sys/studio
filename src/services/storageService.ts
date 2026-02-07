@@ -5,7 +5,7 @@ import { storage } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 
-export async function uploadFile(file: File): Promise<string> {
+export async function uploadFile(file: File, userId: string): Promise<string> {
   if (!storage) {
     throw new Error("Firebase Storage is not initialized. Please check your API keys.");
   }
@@ -14,7 +14,7 @@ export async function uploadFile(file: File): Promise<string> {
   const fileExtension = file.name.split('.').pop();
   const fileName = `${fileId}.${fileExtension}`;
   
-  const storageRef = ref(storage, `uploads/${fileName}`);
+  const storageRef = ref(storage, `uploads/${userId}/${fileName}`);
 
   await uploadBytes(storageRef, file);
   

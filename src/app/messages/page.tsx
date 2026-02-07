@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -195,7 +196,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
       return convo.name?.toLowerCase().includes(lowerCaseQuery);
     }
     const participant = getParticipant(convo);
-    return participant?.name.toLowerCase().includes(lowerCaseQuery) || participant?.username.toLowerCase().includes(lowerCaseQuery);
+    return participant?.name.toLowerCase().includes(lowerCaseQuery);
   });
   
   const pinned = filteredConversations.filter(c => c.isPinned);
@@ -477,7 +478,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     
         toast({ title: "Uploading image..." });
         try {
-            const imageUrl = await uploadFile(file);
+            const imageUrl = await uploadFile(file, currentUser.id);
             sendMessage({
                 image: {
                     id: `img-${Date.now()}`,
@@ -502,7 +503,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
     const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (!file) return;
+        if (!file || !currentUser) return;
 
         const video = document.createElement('video');
         video.preload = 'metadata';
@@ -513,7 +514,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             } else {
                 toast({ title: "Uploading video..." });
                 try {
-                    const videoUrl = await uploadFile(file);
+                    const videoUrl = await uploadFile(file, currentUser.id);
                     await sendMessage({ video: videoUrl });
                     toast({ title: "Video sent!" });
                 } catch (error) {
@@ -537,7 +538,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     
         toast({ title: "Uploading document..." });
         try {
-            const documentUrl = await uploadFile(file);
+            const documentUrl = await uploadFile(file, currentUser.id);
             sendMessage({
                 document: {
                     url: documentUrl,
@@ -585,7 +586,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             const audioFile = new File([audioBlob], `voicememo-${Date.now()}.webm`, { type: 'audio/webm' });
             
             try {
-                const audioUrl = await uploadFile(audioFile);
+                if (!currentUser) throw new Error("User not found");
+                const audioUrl = await uploadFile(audioFile, currentUser.id);
                 sendMessage({
                     voiceMemo: { src: audioUrl, duration: recordingDuration }
                 });
@@ -651,7 +653,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const textBefore = text.substring(0, atIndex);
         const textAfter = text.substring(atIndex + mentionQuery.length + 1);
         
-        const newText = `${textBefore}@${user.username} ${textAfter}`;
+        const newText = `${textBefore}@${user.id} ${textAfter}`;
         setNewMessage(newText);
         setShowMentionPopover(false);
     };
@@ -781,9 +783,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             
             return parts.map((part, i) => {
                 if (part.match(regex)) {
-                    const username = part.substring(1);
+                    const userId = part.substring(1);
                     return (
-                        <Link key={i} href={`/profile/${username}`} className="font-semibold text-primary hover:underline">
+                        <Link key={i} href={`/profile/${userId}`} className="font-semibold text-primary hover:underline">
                             {part}
                         </Link>
                     )
@@ -1092,7 +1094,7 @@ function ChatHeader({ conversation, participant, currentUser, onUpdateConversati
     
     if (participant) {
         return (
-            <Link href={`/profile/${participant.username}`} className="flex items-center gap-3">
+            <Link href={`/profile/${participant.id}`} className="flex items-center gap-3">
                 <UserAvatar user={participant} isOnline={participant.isOnline} />
                 <div className="flex-1">
                     <p className="font-semibold">{getDisplayName(participant)}</p>
@@ -1124,18 +1126,18 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
         toast({ title: 'Group name updated!' });
     };
     
-    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
             setAvatar(file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const result = reader.result as string;
-                setAvatarPreview(result);
-                onUpdateConversation({ ...conversation, avatar: { ...(conversation.avatar || getImage('album-art-1')), imageUrl: result } });
+            try {
+                const url = await uploadFile(file, currentUser.id);
+                setAvatarPreview(url);
+                onUpdateConversation({ ...conversation, avatar: { ...(conversation.avatar || getImage('album-art-1')), imageUrl: url } });
                 toast({ title: 'Group avatar updated!' });
-            };
-            reader.readAsDataURL(file);
+            } catch {
+                toast({ variant: 'destructive', title: 'Failed to upload avatar.' });
+            }
         }
     };
     
@@ -1238,9 +1240,9 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
                                     const userNickname = getDisplayName(user);
                                     return (
                                         <div key={user.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-accent group">
-                                            <Link href={`/profile/${user.username}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
+                                            <Link href={`/profile/${user.id}`}><UserAvatar user={user} isOnline={user.isOnline}/></Link>
                                             <div className="text-left flex-1">
-                                                <Link href={`/profile/${user.username}`} className="font-semibold hover:underline flex items-center gap-2">
+                                                <Link href={`/profile/${user.id}`} className="font-semibold hover:underline flex items-center gap-2">
                                                     {userNickname}
                                                     {userIsAdmin && <Crown className="w-4 h-4 text-amber-500"/>}
                                                 </Link>
@@ -1330,8 +1332,7 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
 
     const nonMemberFriends = allUsers.filter(u => 
         !currentMembers.some(cm => cm.id === u.id) &&
-        (u.name.toLowerCase().includes(search.toLowerCase()) || 
-         (u.username && u.username.toLowerCase().includes(search.toLowerCase())))
+        (u.name.toLowerCase().includes(search.toLowerCase()))
     );
 
     const handleToggleUser = (user: User) => {
@@ -1380,7 +1381,6 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
                                         <UserAvatar user={user} />
                                         <div>
                                             <p className="font-semibold">{user.name}</p>
-                                            <p className="text-sm text-muted-foreground">@{user.username}</p>
                                         </div>
                                     </label>
                                 </div>
@@ -1401,8 +1401,7 @@ function AddMembersDialog({ currentMembers, onAddMembers }: { currentMembers: Us
 function MentionPopover({ query, onSelect, participants }: { query: string, onSelect: (user: User) => void, participants: User[] }) {
   const filteredUsers = participants.filter(
     (user) =>
-      user.name.toLowerCase().includes(query.toLowerCase()) ||
-      (user.username && user.username.toLowerCase().includes(query.toLowerCase()))
+      user.name.toLowerCase().includes(query.toLowerCase())
   );
   
   if (filteredUsers.length === 0) {
@@ -1425,7 +1424,6 @@ function MentionPopover({ query, onSelect, participants }: { query: string, onSe
                     <UserAvatar user={user} className="h-8 w-8" />
                     <div className="flex-1">
                         <p className="font-semibold text-sm">{user.name}</p>
-                        <p className="text-xs text-muted-foreground">@{user.username}</p>
                     </div>
                 </button>
             ))}
@@ -1469,8 +1467,7 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
     if (!currentUser) return null;
 
     const filteredFriends = allUsers.filter(friend => 
-        friend.name.toLowerCase().includes(search.toLowerCase()) ||
-        (friend.username && friend.username.toLowerCase().includes(search.toLowerCase()))
+        friend.name.toLowerCase().includes(search.toLowerCase())
     );
 
     const handleToggleUser = (user: User) => {
@@ -1534,7 +1531,6 @@ function NewMessageDialog({ onCreateConversation, children }: { onCreateConversa
                                       <UserAvatar user={user} isOnline={user.isOnline}/>
                                       <div className="text-left">
                                           <p className="font-semibold">{user.name}</p>
-                                          <p className="text-sm text-gray-400">@{user.username}</p>
                                       </div>
                                   </label>
                                </div>

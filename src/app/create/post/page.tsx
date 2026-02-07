@@ -122,13 +122,13 @@ export default function CreatePostPage() {
         if (mediaType === 'image') {
             const uploadPromises = mediaUrls.map((dataUrl, index) => {
                 const file = dataURLtoFile(dataUrl, `post-image-${Date.now()}-${index}.jpg`);
-                return uploadFile(file);
+                return uploadFile(file, currentUser.id);
             });
             uploadedMediaUrls = await Promise.all(uploadPromises);
         } else if (mediaType === 'video') {
             // Assuming video is also passed as a data URI for consistency
             const file = dataURLtoFile(mediaUrl, `post-video-${Date.now()}.webm`);
-            const uploadedUrl = await uploadFile(file);
+            const uploadedUrl = await uploadFile(file, currentUser.id);
             uploadedMediaUrls = [uploadedUrl];
         }
 

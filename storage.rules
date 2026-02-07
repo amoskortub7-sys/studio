@@ -1,7 +1,21 @@
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
-    // By default, lock down all reads and writes
+    // Allow public read access to all files in the 'uploads' folder.
+    // This is needed for profile pictures, post images, etc.
+    match /uploads/{allPaths=**} {
+      allow read;
+    }
+
+    // Only allow authenticated users to write (upload) files.
+    // The file must be uploaded to a path that includes their own user ID.
+    // This prevents users from overwriting each other's files.
+    match /uploads/{userId}/{fileName} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Disallow all other operations on all other paths.
     match /{allPaths=**} {
       allow read, write: if false;
     }

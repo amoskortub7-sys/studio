@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -34,13 +35,14 @@ import { useIsMobile } from '@/hooks/use-is-mobile';
 import Link from 'next/link';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { subscribeToCreator } from '@/services/monetizationService';
 import ProfileLoading from './loading';
 import { getPosts, updatePost } from '@/services/postService';
 import { processTransaction } from '@/ai/flows/process-transaction';
 import { canUserReceiveSubscriptions } from '@/lib/monetization-rules';
+import { uploadFile } from '@/services/storageService';
 
 
 export default function ProfilePage() {

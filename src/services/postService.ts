@@ -5,6 +5,8 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion, deleteDoc, QueryConstraint } from 'firebase/firestore';
 import type { Post, Comment } from '@/lib/data';
 import { createCommentNotification, createMentionNotification } from './notificationService';
+import { debitUserForPlatformFeature } from '@/services/monetizationService';
+
 
 export async function getPosts(options?: { authorId?: string; songId?: string }): Promise<Post[]> {
     if (!db) {
@@ -93,14 +95,15 @@ export async function deletePost(postId: string) {
 
 
 export async function initiateBoost(input: { userId: string, postId: string, budget: number }): Promise<{ success: boolean, message?: string }> {
-    // This is a mock function. In a real app, this would involve
-    // debiting the user's account and updating the post's boost status.
-    // For this demo, we'll assume the transaction is successful if the budget is > 0.
-    if (input.budget > 0) {
-        // Here you would add logic to deduct currency from user's balance.
-        // For now, just returning success.
-        console.log(`Boost initiated for post ${input.postId} with budget ${input.budget}`);
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const paymentResult = await debitUserForPlatformFeature(input.userId, input.budget, 'diamond', 'Post Boost');
+
+    if (paymentResult.success) {
+        const postRef = doc(db, 'posts', input.postId);
+        await updateDoc(postRef, { isBoosted: true });
         return { success: true };
+    } else {
+        return { success: false, message: paymentResult.message };
     }
-    return { success: false, message: "Invalid budget." };
 }

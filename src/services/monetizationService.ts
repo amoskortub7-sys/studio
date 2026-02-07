@@ -237,6 +237,39 @@ export async function processCurrencyTransaction(input: { fromUserId: string, to
     return { success: true, newBalance: fromUserSnap.data()?.[currency] - amount };
 }
 
+export async function debitUserForPlatformFeature(userId: string, cost: number, currency: 'gold' | 'diamond', feature: string) {
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists() || userSnap.data()?.[currency] < cost) {
+        return { success: false, message: 'Insufficient funds.' };
+    }
+
+    const batch = writeBatch(db);
+
+    // 1. Deduct currency from user
+    batch.update(userRef, { [currency]: increment(-cost) });
+
+    // 2. Create a transaction record for auditing
+    const transactionsRef = collection(db, 'transactions');
+    batch.set(doc(transactionsRef), {
+        userId: userId,
+        type: 'purchase',
+        package: feature, // e.g., "Post Boost"
+        price: `${cost} ${currency === 'diamond' ? '💎' : '🪙'}`,
+        amount: cost,
+        currency: currency,
+        date: Timestamp.now(),
+        status: 'Completed'
+    });
+
+    await batch.commit();
+
+    return { success: true, newBalance: userSnap.data()?.[currency] - cost };
+}
+
 export async function subscribeToCreator(currentUserId: string, creatorId: string, isCancelling: boolean) {
     if (!db) throw new Error("Firestore not initialized.");
     
@@ -288,33 +321,16 @@ export async function executeVerificationPurchase(userId: string) {
     if (!userSnap.exists()) return { success: false, message: 'User not found.' };
 
     const cost = userSnap.data().isVerified ? 5 : 2; // Cheaper for first time
-    if (userSnap.data().diamonds < cost) {
-        return { success: false, message: 'Insufficient funds.' };
-    }
     
-    const batch = writeBatch(db);
-
-    batch.update(userRef, {
-        diamonds: increment(-cost),
-        isVerified: true,
-        lastVerified: Timestamp.now()
-    });
-
-    const transactionsRef = collection(db, 'transactions');
-    batch.set(doc(transactionsRef), {
-        userId: userId,
-        type: 'purchase',
-        package: 'Verification Badge',
-        price: `${cost} 💎`,
-        amount: cost,
-        currency: 'diamond',
-        date: Timestamp.now(),
-        status: 'Completed'
-    });
-
-    await batch.commit();
-
-    return { success: true, newBalance: userSnap.data().diamonds - cost };
+    const paymentResult = await debitUserForPlatformFeature(userId, cost, 'diamond', 'Verification Badge');
+    
+    if (paymentResult.success) {
+        await updateDoc(userRef, {
+            isVerified: true,
+            lastVerified: Timestamp.now()
+        });
+        return { success: true, newBalance: paymentResult.newBalance };
+    } else {
+        return { success: false, message: paymentResult.message };
+    }
 }
-
-export async function initiateBoost(input: any) { throw new Error("Service not implemented."); }

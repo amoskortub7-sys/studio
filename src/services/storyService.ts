@@ -35,7 +35,7 @@ export async function createStory(userId: string, pages: { dataUrl: string; dura
     const uploadedPages: StoryPage[] = [];
     for (const page of pages) {
         const file = dataURLtoFile(page.dataUrl, `story-${Date.now()}`);
-        const mediaUrl = await uploadFile(file);
+        const mediaUrl = await uploadFile(file, userId);
         uploadedPages.push({
             id: `page-${Date.now()}-${Math.random()}`,
             image: { id: `img-${Date.now()}`, imageUrl: mediaUrl, description: 'story page', imageHint: 'story' },
