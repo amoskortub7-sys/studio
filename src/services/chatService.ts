@@ -94,7 +94,7 @@ export async function createConversationInDb(participants: User[]): Promise<stri
 }
 
 
-export async function sendMessageToDb(conversationId: string, message: Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>) {
+export async function sendMessageToDb(conversationId: string, message: Partial<Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>>) {
     if (!db) throw new Error("Firestore not initialized.");
 
     const convoRef = doc(db, 'conversations', conversationId);
@@ -114,6 +114,8 @@ export async function sendMessageToDb(conversationId: string, message: Omit<Mess
         previewContent = message.content;
     } else if (message.image) {
         previewContent = 'Sent an image';
+    } else if (message.video) {
+        previewContent = 'Sent a video';
     } else if (message.voiceMemo) {
         previewContent = 'Sent a voice message';
     } else if (message.poll) {

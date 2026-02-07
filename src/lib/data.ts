@@ -214,6 +214,7 @@ export type Message = {
   sender: User;
   content: string;
   image?: ImagePlaceholder;
+  video?: string;
   voiceMemo?: VoiceMemo;
   poll?: Poll;
   timestamp: Timestamp;
@@ -286,7 +287,6 @@ export type GuideArticleContent = {
 export type TrendingItem = {
     id: string;
     type: 'sound' | 'hashtag';
-    title: string;
     postsCount: number;
     url: string;
 }

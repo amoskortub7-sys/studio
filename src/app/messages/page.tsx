@@ -392,6 +392,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     };
     
     const imageInputRef = React.useRef<HTMLInputElement>(null);
+    const videoInputRef = React.useRef<HTMLInputElement>(null);
+    const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+    const audioChunksRef = React.useRef<Blob[]>([]);
 
 
     React.useEffect(() => {
@@ -482,6 +485,35 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         imageInputRef.current?.click();
     };
 
+    const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = async () => {
+            window.URL.revokeObjectURL(video.src);
+            if (video.duration > 180) { // 3 minutes
+                toast({ variant: 'destructive', title: "Video Too Long", description: "Please select a video under 3 minutes."});
+            } else {
+                toast({ title: "Uploading video..." });
+                try {
+                    const videoUrl = await uploadFile(file);
+                    await sendMessage({ video: videoUrl });
+                    toast({ title: "Video sent!" });
+                } catch (error) {
+                    toast({ variant: 'destructive', title: "Upload failed", description: "Could not send the video." });
+                }
+            }
+        }
+        video.src = URL.createObjectURL(file);
+    };
+    
+    const triggerVideoUpload = () => {
+        videoInputRef.current?.click();
+    };
+
+
     const handleSendPoll = (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] }) => {
        const newPoll: Poll = {
             question: poll.question,
@@ -491,12 +523,40 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
        sendMessage({ poll: newPoll });
     }
 
-    const handleStartRecording = () => {
-      setIsRecording(true);
-      setRecordingDuration(0);
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingDuration(prev => prev + 1);
-      }, 1000);
+    const handleStartRecording = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderRef.current = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+
+        mediaRecorderRef.current.ondataavailable = (event) => {
+            audioChunksRef.current.push(event.data);
+        };
+
+        mediaRecorderRef.current.onstop = async () => {
+            stream.getTracks().forEach(track => track.stop()); // Turn off mic indicator
+            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+            const audioFile = new File([audioBlob], `voicememo-${Date.now()}.webm`, { type: 'audio/webm' });
+            
+            try {
+                const audioUrl = await uploadFile(audioFile);
+                sendMessage({
+                    voiceMemo: { src: audioUrl, duration: recordingDuration }
+                });
+            } catch (error) {
+                toast({ variant: 'destructive', title: 'Failed to upload voice message.' });
+            }
+        };
+
+        mediaRecorderRef.current.start();
+        setIsRecording(true);
+        setRecordingDuration(0);
+        recordingTimerRef.current = setInterval(() => {
+          setRecordingDuration(prev => prev + 1);
+        }, 1000);
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Microphone access denied.' });
+      }
     };
 
     const handleStopRecording = (send: boolean) => {
@@ -504,16 +564,17 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
       if (recordingTimerRef.current) {
         clearInterval(recordingTimerRef.current);
       }
-      if (send && recordingDuration > 0) {
-        sendMessage({
-          voiceMemo: {
-            src: 'https://storage.googleapis.com/static.a-studio.dev/alpha/music/empty-mind-182470.mp3',
-            duration: recordingDuration,
-          },
-        });
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+        if (send && recordingDuration > 0) {
+            mediaRecorderRef.current.stop();
+        } else {
+            mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+            mediaRecorderRef.current.onstop = null;
+        }
       }
       setRecordingDuration(0);
     };
+
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const text = e.target.value;
@@ -715,6 +776,10 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 />
                             ) : msg.image && isFreeMode ? (
                                 <div className="p-4 flex items-center gap-2 text-muted-foreground"><ImageIcon className="h-4 w-4"/> Image hidden</div>
+                            ) : msg.video && !isFreeMode ? (
+                                <video src={msg.video} controls className="rounded-lg w-full max-w-[300px]" />
+                            ) : msg.video && isFreeMode ? (
+                                <div className="p-4 flex items-center gap-2 text-muted-foreground"><FileVideo className="h-4 w-4"/> Video hidden</div>
                             ) : (
                                 <p className="break-words">{renderContent(msg.content)}</p>
                             )}
@@ -877,14 +942,9 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 </PopoverContent>
             </Popover>
             <form onSubmit={handleSendTextOrLike} className="flex items-center gap-2">
-                 <input
-                    type="file"
-                    ref={imageInputRef}
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handleImageFileChange}
-                />
-                <AttachmentMenu onSendImage={triggerImageUpload} isFreeMode={isFreeMode}>
+                 <input type="file" ref={imageInputRef} className="hidden" accept="image/*" onChange={handleImageFileChange} />
+                 <input type="file" ref={videoInputRef} className="hidden" accept="video/*" onChange={handleVideoFileChange} />
+                <AttachmentMenu onSendImage={triggerImageUpload} onSendVideo={triggerVideoUpload} isFreeMode={isFreeMode}>
                     <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0"><Paperclip /></Button>
                 </AttachmentMenu>
                 
@@ -911,14 +971,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-function AttachmentMenu({ children, onSendImage, isFreeMode }: { children: React.ReactNode; onSendImage: () => void; isFreeMode: boolean; }) {
+function AttachmentMenu({ children, onSendImage, onSendVideo, isFreeMode }: { children: React.ReactNode; onSendImage: () => void; onSendVideo: () => void; isFreeMode: boolean; }) {
   return (
     <Popover>
         <PopoverTrigger asChild>{children}</PopoverTrigger>
         <PopoverContent side="top" className="w-auto p-2">
             <div className="flex gap-2">
                 <Button variant="outline" size="icon" onClick={onSendImage}><ImageIcon/></Button>
-                <Button variant="outline" size="icon" disabled={isFreeMode}><FileVideo /></Button>
+                <Button variant="outline" size="icon" disabled={isFreeMode} onClick={onSendVideo}><FileVideo /></Button>
                 <Button variant="outline" size="icon"><BarChart3 /></Button>
             </div>
         </PopoverContent>
