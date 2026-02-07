@@ -77,6 +77,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
 import { sendMessageToDb } from '@/services/chatService';
+import { uploadFile } from '@/services/storageService';
 
 
 export default function MessagesPage() {
@@ -157,7 +158,7 @@ export default function MessagesPage() {
             conversations={conversations}
             onSelectConvo={handleSelectConvo}
             selectedConvoId={selectedConvo?.id}
-            onUpdateConversation={updateConversation}
+            onUpdateConversation={onUpdateConversation}
             currentUser={currentUser}
             getParticipant={getParticipant}
             onCreateConversation={createConversation}
@@ -167,7 +168,7 @@ export default function MessagesPage() {
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo && currentUser ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+          <ChatView conversation={selectedConvo} onUpdateConversation={onUpdateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -389,6 +390,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const getDisplayName = (user: User) => {
       return conversation.nicknames?.[user.id] || user.name;
     };
+    
+    const imageInputRef = React.useRef<HTMLInputElement>(null);
 
 
     React.useEffect(() => {
@@ -450,10 +453,35 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
       setIsPopoverOpen(false);
     };
 
-    const handleSendImage = () => {
-        sendMessage({ image: getImage('post1') });
-    }
+    const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !currentUser) return;
     
+        toast({ title: "Uploading image..." });
+        try {
+            const imageUrl = await uploadFile(file);
+            sendMessage({
+                image: {
+                    id: `img-${Date.now()}`,
+                    imageUrl: imageUrl,
+                    description: 'chat image',
+                    imageHint: 'chat'
+                }
+            });
+            toast({ title: "Image sent!" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Upload failed", description: "Could not send the image." });
+        } finally {
+            if (imageInputRef.current) {
+                imageInputRef.current.value = '';
+            }
+        }
+    };
+
+    const triggerImageUpload = () => {
+        imageInputRef.current?.click();
+    };
+
     const handleSendPoll = (poll: Omit<Poll, 'totalVotes' | 'options'> & { options: string[] }) => {
        const newPoll: Poll = {
             question: poll.question,
@@ -753,12 +781,12 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <div className="ml-auto flex items-center gap-2">
                 {!isGroup && participant && (
                     <>
-                        <Link href={`/call?type=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                        <Link href={`/call?callType=audio&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                             <Button variant="ghost" size="icon">
                                 <Phone className="h-6 w-6 text-muted-foreground" />
                             </Button>
                         </Link>
-                        {!isFreeMode && <Link href={`/call?type=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
+                        {!isFreeMode && <Link href={`/call?callType=video&userId=${participant.id}&conversationId=${conversation.id}`} passHref>
                             <Button variant="ghost" size="icon">
                                 <Video className="h-6 w-6 text-muted-foreground" />
                             </Button>
@@ -849,7 +877,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                 </PopoverContent>
             </Popover>
             <form onSubmit={handleSendTextOrLike} className="flex items-center gap-2">
-                <AttachmentMenu onSendImage={handleSendImage} isFreeMode={isFreeMode}>
+                 <input
+                    type="file"
+                    ref={imageInputRef}
+                    className="hidden"
+                    accept="image/*"
+                    onChange={handleImageFileChange}
+                />
+                <AttachmentMenu onSendImage={triggerImageUpload} isFreeMode={isFreeMode}>
                     <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0"><Paperclip /></Button>
                 </AttachmentMenu>
                 
