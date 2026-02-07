@@ -10,7 +10,6 @@ export const getImage = (id: string): ImagePlaceholder =>
 export type User = {
   id: string;
   name: string;
-  username: string;
   avatar: ImagePlaceholder;
   coverPhoto: ImagePlaceholder;
   bio: string;
@@ -142,7 +141,6 @@ export type Story = {
   user: { // Store a subset of user data for display
     id: string;
     name: string;
-    username: string;
     avatar: ImagePlaceholder;
   };
   pages: StoryPage[];
@@ -261,8 +259,8 @@ export type Conversation = {
 export type CallSession = {
   id: string;
   channelName: string;
-  caller: Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
-  receiver: Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
+  caller: Pick<User, 'id' | 'name' | 'avatar'>;
+  receiver: Pick<User, 'id' | 'name' | 'avatar'>;
   status: 'ringing' | 'answered' | 'declined' | 'missed' | 'ended';
   type: 'audio' | 'video';
   createdAt: Timestamp;

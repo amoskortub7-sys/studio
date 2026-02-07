@@ -49,7 +49,6 @@ export async function createStory(userId: string, pages: { dataUrl: string; dura
         user: {
             id: user.id,
             name: user.name,
-            username: user.username,
             avatar: user.avatar
         },
         pages: uploadedPages,
@@ -60,7 +59,7 @@ export async function createStory(userId: string, pages: { dataUrl: string; dura
 
 export type StoriesData = {
     userId: string;
-    user: { name: string; username: string; avatar: { imageUrl: string, imageHint: string } };
+    user: { id: string, name: string; avatar: { imageUrl: string, imageHint: string } };
     stories: { id: string; createdAt: Timestamp; pages: StoryPage[] }[];
 }
 
@@ -87,7 +86,7 @@ export async function getAllStoriesForUsers(userIds: string[]): Promise<StoriesD
     usersMap.forEach(u => {
         userStoriesMap.set(u.id, {
             userId: u.id,
-            user: { name: u.name, username: u.username, avatar: u.avatar },
+            user: { id: u.id, name: u.name, avatar: u.avatar },
             stories: []
         });
     });

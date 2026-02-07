@@ -142,8 +142,8 @@ export async function createCallSession(caller: User, receiver: User, type: 'aud
     
     const callSession: Omit<CallSession, 'id'> = {
         channelName,
-        caller: { id: caller.id, name: caller.name, username: caller.username, avatar: caller.avatar },
-        receiver: { id: receiver.id, name: receiver.name, username: receiver.username, avatar: receiver.avatar },
+        caller: { id: caller.id, name: caller.name, avatar: caller.avatar },
+        receiver: { id: receiver.id, name: receiver.name, avatar: receiver.avatar },
         status: 'ringing',
         type,
         createdAt: Timestamp.now(),

@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -16,41 +17,18 @@ export async function getUsers(): Promise<User[]> {
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 }
 
-export async function getUser(identifier: string, findBy: 'id' | 'username' = 'id'): Promise<User | null> {
+export async function getUser(userId: string): Promise<User | null> {
     if (!db) {
         console.warn("Firestore not initialized.");
         return null;
     }
-
-    if (findBy === 'username') {
-        const usersRef = collection(db, 'users');
-        const q = query(usersRef, where('username', '==', identifier));
-        const querySnapshot = await getDocs(q);
-        if (querySnapshot.empty) {
-            return null;
-        }
-        const userDoc = querySnapshot.docs[0];
-        return { id: userDoc.id, ...userDoc.data() } as User;
-    } else {
-        const userRef = doc(db, 'users', identifier);
-        const userSnap = await getDoc(userRef);
-        if (!userSnap.exists()) {
-            return null;
-        }
-        return { id: userSnap.id, ...userSnap.data() } as User;
+    
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+        return null;
     }
-}
-
-export async function isUsernameAvailable(username: string): Promise<boolean> {
-    if (!db) {
-        console.warn("Firestore not initialized.");
-        // Default to unavailable if DB is down to prevent duplicates
-        return false;
-    }
-    const usersRef = collection(db, 'users');
-    const q = query(usersRef, where('username', '==', username), limit(1));
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.empty;
+    return { id: userSnap.id, ...userSnap.data() } as User;
 }
 
 export async function createUserDocument(user: any, additionalData: any = {}): Promise<User | null> {
@@ -61,11 +39,9 @@ export async function createUserDocument(user: any, additionalData: any = {}): P
 
     if (!userSnap.exists()) {
         const { email, displayName, photoURL } = user;
-        const username = (additionalData.username || displayName || email?.split('@')[0] || `user${Date.now()}`).toLowerCase().replace(/[^a-z0-9]/g, '');
 
         const newUser: Omit<User, 'id'> = {
             name: additionalData.name || displayName || 'New User',
-            username: username,
             dob: additionalData.dob ? Timestamp.fromDate(additionalData.dob) : undefined,
             gender: additionalData.gender || 'Prefer not to say',
             avatar: { id: 'default-avatar', imageUrl: photoURL || `https://picsum.photos/seed/${user.uid}/400/400`, description: 'avatar', imageHint: 'person' },

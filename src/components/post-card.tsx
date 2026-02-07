@@ -51,15 +51,14 @@ const renderContent = (content: string, isExpanded: boolean, onSummarize: () => 
         ? content
         : `${content.substring(0, CONTENT_LENGTH_THRESHOLD)}...`;
     
-    const regex = /([#@][\w_]+)/g;
+    const regex = /(#[\w_]+)/g;
     const parts = textToRender.split(regex);
 
     return (
          <p className="mb-4 whitespace-pre-wrap">
             {parts.map((part, index) => {
                 if (part.match(regex)) {
-                    const isHashtag = part.startsWith('#');
-                    const url = isHashtag ? `/search?q=${part.substring(1)}` : `/profile/${part.substring(1)}`;
+                    const url = `/search?q=${part.substring(1)}`;
                     return (
                         <Link key={index} href={url} className="text-primary hover:underline">
                             {part}
@@ -318,11 +317,11 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         {postType === 'profile_update' && post.images?.[0] ? (
              <div className="p-4">
                 <CardHeader className="flex-row items-center gap-3 p-0 mb-4">
-                    <Link href={`/profile/${post.author.username}`}>
+                    <Link href={`/profile/${post.author.id}`}>
                         <UserAvatar user={post.author} />
                     </Link>
                     <div className="flex-1">
-                        <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                        <Link href={`/profile/${post.author.id}`} className="hover:underline">
                             <p className="font-semibold inline-flex items-center">
                                 {post.author.name}
                                 <VerifiedBadge user={post.author} />
@@ -350,7 +349,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
                     <UserAvatar user={post.author}/>
                     <p>
-                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
+                        <Link href={`/profile/${post.author.id}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
                             <VerifiedBadge user={post.author} />
                         </Link>
@@ -384,11 +383,11 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
             >
               <div className="absolute inset-0 bg-black/20" />
               <header className="relative flex-row items-center gap-3 flex z-10">
-                  <Link href={`/profile/${post.author.username}`}>
+                  <Link href={`/profile/${post.author.id}`}>
                       <UserAvatar user={post.author} />
                   </Link>
                   <div className="flex-1">
-                    <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                    <Link href={`/profile/${post.author.id}`} className="hover:underline">
                       <p className={cn("font-semibold inline-flex items-center text-white/90")}>
                           {post.author.name}
                           <VerifiedBadge user={post.author} />
@@ -434,11 +433,11 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         ) : (
           <>
             <CardHeader className="flex-row items-center gap-3 p-4">
-              <Link href={`/profile/${post.author.username}`}>
+              <Link href={`/profile/${post.author.id}`}>
                   <UserAvatar user={post.author} />
               </Link>
               <div className="flex-1">
-                <Link href={`/profile/${post.author.username}`} className="hover:underline">
+                <Link href={`/profile/${post.author.id}`} className="hover:underline">
                     <p className="font-semibold inline-flex items-center">
                       {post.author.name}
                       <VerifiedBadge user={post.author} />
@@ -820,5 +819,3 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
     </Button>
   );
 }
-
-    

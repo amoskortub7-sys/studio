@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -12,7 +13,6 @@ import { VerificationStep } from '@/components/signup/verification-step';
 
 export type SignupFormData = {
   name: string;
-  username: string;
   dob?: Date;
   gender: string;
   email: string;

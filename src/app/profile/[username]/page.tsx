@@ -47,7 +47,7 @@ export default function ProfilePage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const username = params.username as string;
+  const userId = params.username as string;
   
   const [isLightboxOpen, setIsLightboxOpen] = React.useState(false);
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
@@ -68,10 +68,10 @@ export default function ProfilePage() {
 
   React.useEffect(() => {
     const fetchData = async () => {
-      if (!username) return;
+      if (!userId) return;
       setIsLoading(true);
       try {
-        const fetchedUser = await getUser(username as string, 'username');
+        const fetchedUser = await getUser(userId);
         if (fetchedUser) {
           setUser(fetchedUser);
           
@@ -99,7 +99,7 @@ export default function ProfilePage() {
       }
     };
     fetchData();
-  }, [username, currentUser]);
+  }, [userId, currentUser]);
 
   const isCurrentUserProfile = user?.id === currentUser?.id;
 
@@ -635,7 +635,6 @@ export function EditProfileWrapper({ user, onProfileUpdate, children }: { user: 
 function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdate: (data: Partial<User>, avatarFile?: File | null, coverFile?: File | null) => void }) {
   const [formData, setFormData] = React.useState({
     name: user.name,
-    username: user.username,
     bio: user.bio,
     pronouns: user.pronouns || '',
     website: user.website || '',
@@ -714,10 +713,6 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" name="name" value={formData.name} onChange={handleInputChange} />
-          </div>
-           <div className="space-y-2">
-            <Label htmlFor="username">Username</Label>
-            <Input id="username" name="username" value={formData.username} onChange={handleInputChange} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="bio">Bio</Label>

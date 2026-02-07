@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -22,9 +23,9 @@ export async function searchAll(searchText: string) {
     const albumsRef = collection(db, 'albums');
 
     const usersQuery = query(usersRef, 
-        orderBy('username'), 
-        where('username', '>=', strFront), 
-        where('username', '<=', strEnd), 
+        orderBy('name'), 
+        where('name', '>=', strFront), 
+        where('name', '<=', strEnd), 
         limit(10)
     );
 

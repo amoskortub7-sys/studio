@@ -28,7 +28,7 @@ export default function StoryViewerPage() {
   const { toast } = useToast();
   const appContext = React.useContext(AppContext);
 
-  const initialUsername = params.username as string;
+  const initialUserId = params.username as string;
   const userIds = searchParams.get('users')?.split(',') || [];
 
   const [storiesData, setStoriesData] = React.useState<MergedStory[]>([]);
@@ -56,13 +56,13 @@ export default function StoryViewerPage() {
         }));
         setStoriesData(mergedData);
         
-        const initialIndex = mergedData.findIndex(u => u.user.username === initialUsername);
+        const initialIndex = mergedData.findIndex(u => u.user.id === initialUserId);
         setCurrentUserIndex(initialIndex >= 0 ? initialIndex : 0);
         
         setIsLoading(false);
       });
     }
-  }, [initialUsername, searchParams]);
+  }, [initialUserId, searchParams]);
   
 
   const nextUser = () => {
