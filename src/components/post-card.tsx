@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -40,6 +41,7 @@ import { LinkPreviewCard } from './link-preview-card';
 import { canUserReceiveGifts } from '@/lib/monetization-rules';
 import { formatDistanceToNow } from 'date-fns';
 import { createLikeNotification } from '@/services/notificationService';
+import { processTransaction } from '@/ai/flows/process-transaction';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -194,26 +196,34 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
     }
   };
 
-  const handleUnlock = () => {
+  const handleUnlock = async () => {
     if (!post.unlockPrice) return;
 
-    if (currentUser.gold >= post.unlockPrice) {
-      const newBalance = currentUser.gold - post.unlockPrice;
-      // In a real app, this would be a backend call
-      appContext.setCurrentUser({ ...currentUser, gold: newBalance });
-      // In a real app, creator balance would be updated via a cloud function for security
-      
-      setIsUnlocked(true);
-      setShowUnlockDialog(false);
-      toast({ title: 'Post Unlocked!', description: `${post.unlockPrice} 🪙 has been deducted from your balance.` });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Insufficient Gold',
-        description: `You need ${post.unlockPrice} 🪙 to unlock this post.`,
-        action: <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link>
-      });
-      setShowUnlockDialog(false);
+    setShowUnlockDialog(false);
+    
+    try {
+        const result = await processTransaction({
+            fromUserId: currentUser.id,
+            toUserId: post.author.id,
+            amount: post.unlockPrice,
+            currency: 'gold',
+            type: 'unlock',
+        });
+
+        if (result.success) {
+            appContext.setCurrentUser({ ...currentUser, gold: result.newBalance! });
+            setIsUnlocked(true);
+            toast({ title: 'Post Unlocked!', description: `${post.unlockPrice} 🪙 has been deducted from your balance.` });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Unlock Failed',
+                description: result.message,
+                action: result.message?.includes('Insufficient') ? <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link> : undefined
+            });
+        }
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error unlocking post.' });
     }
   };
 

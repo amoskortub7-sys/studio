@@ -234,6 +234,18 @@ export async function subscribeToCreator(currentUserId: string, creatorId: strin
         'creatorBalance.diamonds': increment(cost * 0.8) // 80% to creator
     });
 
+    const transactionsRef = collection(db, 'transactions');
+    batch.set(doc(transactionsRef), {
+        userId: currentUserId,
+        type: 'subscription',
+        toUserId: creatorId,
+        price: `${cost} 💎`,
+        amount: cost,
+        currency: 'diamond',
+        date: Timestamp.now(),
+        status: 'Completed'
+    });
+
     await batch.commit();
     return { success: true, message: "Subscribed successfully!", newBalance: userSnap.data().diamonds - cost };
 }
@@ -250,12 +262,28 @@ export async function executeVerificationPurchase(userId: string) {
     if (userSnap.data().diamonds < cost) {
         return { success: false, message: 'Insufficient funds.' };
     }
+    
+    const batch = writeBatch(db);
 
-    await updateDoc(userRef, {
+    batch.update(userRef, {
         diamonds: increment(-cost),
         isVerified: true,
         lastVerified: Timestamp.now()
     });
+
+    const transactionsRef = collection(db, 'transactions');
+    batch.set(doc(transactionsRef), {
+        userId: userId,
+        type: 'purchase',
+        package: 'Verification Badge',
+        price: `${cost} 💎`,
+        amount: cost,
+        currency: 'diamond',
+        date: Timestamp.now(),
+        status: 'Completed'
+    });
+
+    await batch.commit();
 
     return { success: true, newBalance: userSnap.data().diamonds - cost };
 }

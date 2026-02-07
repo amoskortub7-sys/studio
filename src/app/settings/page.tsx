@@ -693,9 +693,9 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
                                             {tx.currency === 'gold' ? '🪙' : '💎'}
                                         </div>
                                         <div>
-                                            <p className="font-bold">{tx.package} Package ({tx.amount})</p>
+                                            <p className="font-bold">{tx.package || tx.type} ({tx.amount || tx.cost})</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
+                                                {format(tx.date.toDate(), 'MMM d, yyyy')} • {tx.price}
                                             </p>
                                         </div>
                                     </div>
