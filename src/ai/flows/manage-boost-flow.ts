@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { initiateBoost } from '@/services/postService';
 
 // Schemas
-export const ManageBoostInputSchema = z.object({
+const ManageBoostInputSchema = z.object({
   userId: z.string(),
   postId: z.string(),
   budget: z.number().describe('The total budget for the boost in Diamonds.'),
@@ -22,7 +22,7 @@ export const ManageBoostInputSchema = z.object({
 });
 export type ManageBoostInput = z.infer<typeof ManageBoostInputSchema>;
 
-export const ManageBoostOutputSchema = z.object({
+const ManageBoostOutputSchema = z.object({
   success: z.boolean(),
   message: z.string(),
   finalReach: z.number().describe('The estimated final reach of the campaign.'),
