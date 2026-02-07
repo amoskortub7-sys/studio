@@ -6,6 +6,7 @@ import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimes
 import type { Post, Comment } from '@/lib/data';
 import { createCommentNotification, createMentionNotification } from './notificationService';
 import { debitUserForPlatformFeature } from '@/services/monetizationService';
+import { checkAndRecordAction } from './rateLimitService';
 
 
 export async function getPosts(options?: { authorId?: string; songId?: string }): Promise<Post[]> {
@@ -33,6 +34,13 @@ export async function getPosts(options?: { authorId?: string; songId?: string })
 
 export async function createPost(postData: any): Promise<string> {
     if (!db) throw new Error("Firestore not initialized.");
+
+    try {
+      await checkAndRecordAction(postData.author.id, 'create_post');
+    } catch (error: any) {
+      // Re-throw with a more user-friendly message for the client to catch
+      throw new Error(error.message || 'You are performing this action too frequently.');
+    }
     
     const postsRef = collection(db, 'posts');
     const newPost = {
@@ -67,6 +75,13 @@ export async function updatePost(postId: string, data: Partial<Post>) {
 
 export async function addComment(postId: string, commentData: Omit<Comment, 'id'>) {
     if (!db) throw new Error("Firestore not initialized.");
+
+    try {
+        await checkAndRecordAction(commentData.author.id, 'add_comment');
+    } catch (error: any) {
+        throw new Error(error.message || 'You are commenting too frequently.');
+    }
+
     const postRef = doc(db, 'posts', postId);
 
     // Firestore doesn't support adding non-plain objects with arrayUnion,

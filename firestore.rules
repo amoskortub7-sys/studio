@@ -21,6 +21,12 @@ service cloud.firestore {
                        !('adminRole' in request.resource.data);
       // Deny client-side creation/deletion. Handled by server-side functions.
       allow create, delete: if false;
+
+      // Users can write to their own activity log for rate limiting purposes
+      match /activity_logs/{logId} {
+        allow create: if request.auth.uid == userId;
+        allow read, update, delete: if false;
+      }
     }
 
     // Posts can be read by anyone authenticated.
