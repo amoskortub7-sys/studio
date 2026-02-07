@@ -17,7 +17,7 @@ import { formatNumber, formatTime } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from "@/lib/utils";
-import { conversionRates, PLATFORM_FEE } from '@/lib/monetization-config';
+import { conversionRates, CASH_OUT_FEE } from '@/lib/monetization-config';
 import { AppContext } from '@/context/app-context';
 import { getPayoutRequests as fetchPayoutHistory } from '@/services/monetizationService';
 import { updateUser } from '@/services/userService';
@@ -73,7 +73,7 @@ export default function CashOutPage() {
     return amount * conversionRates[platformCurrency][realCurrency];
   }, [platformCurrency, realCurrency, withdrawAmount]);
 
-  const feeAmount = convertedAmount * PLATFORM_FEE;
+  const feeAmount = convertedAmount * CASH_OUT_FEE;
   const finalAmount = convertedAmount - feeAmount;
 
   const canProceedToStep2 = provider && accountName && accountNumber;
