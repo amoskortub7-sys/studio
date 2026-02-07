@@ -1,4 +1,3 @@
-
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -40,6 +39,18 @@ export async function getUser(identifier: string, findBy: 'id' | 'username' = 'i
         }
         return { id: userSnap.id, ...userSnap.data() } as User;
     }
+}
+
+export async function isUsernameAvailable(username: string): Promise<boolean> {
+    if (!db) {
+        console.warn("Firestore not initialized.");
+        // Default to unavailable if DB is down to prevent duplicates
+        return false;
+    }
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('username', '==', username), limit(1));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.empty;
 }
 
 export async function createUserDocument(user: any, additionalData: any = {}): Promise<User | null> {
