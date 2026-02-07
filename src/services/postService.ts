@@ -89,4 +89,15 @@ export async function deletePost(postId: string) {
 }
 
 
-export async function initiateBoost(input: any) { throw new Error("Service not migrated to Firebase yet."); }
+export async function initiateBoost(input: { userId: string, postId: string, budget: number }): Promise<{ success: boolean, message?: string }> {
+    // This is a mock function. In a real app, this would involve
+    // debiting the user's account and updating the post's boost status.
+    // For this demo, we'll assume the transaction is successful if the budget is > 0.
+    if (input.budget > 0) {
+        // Here you would add logic to deduct currency from user's balance.
+        // For now, just returning success.
+        console.log(`Boost initiated for post ${input.postId} with budget ${input.budget}`);
+        return { success: true };
+    }
+    return { success: false, message: "Invalid budget." };
+}

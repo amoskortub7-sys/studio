@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -80,7 +79,7 @@ import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-// import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
+import { moderatePost, ModeratePostOutput } from '@/ai/flows/moderate-post-flow';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { PostCard } from '@/components/post-card';
 import { Separator } from '@/components/ui/separator';
@@ -1086,14 +1085,30 @@ function ContentModerationCard({ allPosts, setAllPosts }: { allPosts: Post[], se
     
     const scanPosts = async () => {
         setIsLoading(true);
-        // AI call is disabled.
-        toast({
-          variant: 'destructive',
-          title: 'AI Moderation Disabled',
-          description: 'This feature is temporarily unavailable.',
-        });
-        setFlaggedPosts([]);
-        setIsLoading(false);
+        const flagged: (Post & { moderationResult: any })[] = [];
+        try {
+            for (const post of allPosts) {
+                if (post.content) {
+                    const result = await moderatePost({ content: post.content });
+                    if (result.isFlagged) {
+                        flagged.push({ ...post, moderationResult: result });
+                    }
+                }
+            }
+            setFlaggedPosts(flagged);
+            if (flagged.length === 0) {
+              toast({ title: 'Scan Complete', description: 'No violations found.' });
+            }
+        } catch (error) {
+            console.error(error);
+            toast({
+                variant: 'destructive',
+                title: 'AI Feature Failed',
+                description: 'Could not run moderation scan. Please check your Gemini API key.',
+            });
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleAction = async (postId: string, action: 'ignore' | 'remove') => {

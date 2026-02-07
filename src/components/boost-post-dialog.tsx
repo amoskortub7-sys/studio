@@ -23,6 +23,7 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { cn } from '@/lib/utils';
 import { Slider } from './ui/slider';
+import { manageBoost, type ManageBoostInput } from '@/ai/flows/manage-boost-flow';
 
 
 interface BoostPostDialogProps {
@@ -76,6 +77,7 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
   const [aiPlan, setAiPlan] = React.useState<AiPlan | null>(null);
   
   const [localUser, setLocalUser] = React.useState(user);
+  const [isLaunching, setIsLaunching] = React.useState(false);
 
   const estimatedReach = React.useMemo(() => {
     const baseReach = contentType === 'music' ? 5000 : 8000;
@@ -149,7 +151,7 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
     }, 1500);
   }
 
-  const handleLaunchBoost = () => {
+  const handleLaunchBoost = async () => {
     if (!aiPlan) return;
 
     if (localUser.diamonds < aiPlan.cost) {
@@ -162,21 +164,51 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
       return;
     }
     
-    setLocalUser(prev => ({...prev, diamonds: prev.diamonds - aiPlan.cost}));
+    setIsLaunching(true);
 
-    toast({
-      title: 'Post Boosted!',
-      description: `Your post is now being shown to a wider audience for ${aiPlan.duration} days.`,
-    });
-    onBoost();
-    setStep(1); // Reset for next time
-    setAiPlan(null);
+    try {
+      const boostInput: ManageBoostInput = {
+        userId: user.id,
+        postId: post.id,
+        budget: aiPlan.cost,
+        postContent: post.content,
+        goal: aiPlan.goal,
+      };
+
+      const result = await manageBoost(boostInput);
+      
+      if (result.success) {
+        toast({
+          title: 'Post Boosted!',
+          description: `Your post is now being shown to a wider audience for ${aiPlan.duration} days.`,
+        });
+        setLocalUser(prev => ({...prev, diamonds: prev.diamonds - aiPlan.cost}));
+        onBoost();
+        resetAndClose();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Boost Failed',
+          description: result.message,
+        });
+      }
+
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'An Error Occurred',
+        description: error.message || 'Could not launch boost campaign.',
+      });
+    } finally {
+      setIsLaunching(false);
+    }
   }
   
   const resetAndClose = () => {
     setStep(1);
     setAiPlan(null);
     setIsGenerating(false);
+    // The dialog's onOpenChange will handle closing.
   }
 
   return (
@@ -257,7 +289,8 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
                 </div>
                 <DialogFooter>
                     <DialogClose asChild>
-                         <Button onClick={handleLaunchBoost} className="w-full">
+                         <Button onClick={handleLaunchBoost} className="w-full" disabled={isLaunching}>
+                           {isLaunching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                            Launch Boost for {aiPlan.cost} 💎
                         </Button>
                     </DialogClose>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -15,9 +16,9 @@ import {
 import { type GuideArticleContent, type Challenge, type Badge as BadgeType, type User, type Post } from '@/lib/data';
 import { formatNumber, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-// import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
-// import { generateCreativeChallenge } from '@/ai/flows/generate-creative-challenge';
-// import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
+import { generatePostSuggestions } from '@/ai/flows/generate-post-suggestions';
+import { generateCreativeChallenge } from '@/ai/flows/creative-challenge';
+import { generateWeeklyChallenges } from '@/ai/flows/generate-weekly-challenges';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
@@ -238,13 +239,20 @@ function AIPostSuggestionsCard() {
         if (!user) return;
         setIsLoading(true);
         setSuggestions([]);
-        // AI functionality is disabled.
-        toast({
-            variant: 'destructive',
-            title: 'AI Feature Disabled',
-            description: 'This feature is temporarily unavailable.',
-        });
-        setSuggestions(["Feature temporarily disabled.", "Try creating a post about your favorite hobby!"]);
+        try {
+            const response = await generatePostSuggestions({ 
+                userBio: user.bio,
+                recentPostTopics: [] // Placeholder for now
+            });
+            setSuggestions(response.suggestions);
+        } catch (error) {
+            console.error(error);
+            toast({
+                variant: 'destructive',
+                title: 'AI Feature Failed',
+                description: 'Could not generate suggestions. Please ensure your Gemini API key is set correctly.',
+            });
+        }
         setIsLoading(false);
     };
     
@@ -286,13 +294,17 @@ function AICreativeChallengeCard() {
     if (!user) return;
     setIsLoading(true);
     setChallenge('');
-    // AI functionality is disabled.
-    toast({
-      variant: 'destructive',
-      title: 'AI Feature Disabled',
-      description: 'This feature is temporarily unavailable.',
-    });
-    setChallenge("Create a 15-second video that tells a story without any dialogue.");
+    try {
+        const response = await generateCreativeChallenge({});
+        setChallenge(response.challenge);
+    } catch (error) {
+        console.error(error);
+        toast({
+            variant: 'destructive',
+            title: 'AI Feature Failed',
+            description: 'Could not generate a challenge. Please ensure your Gemini API key is set correctly.',
+        });
+    }
     setIsLoading(false);
   };
 
@@ -377,8 +389,20 @@ function WeeklyChecklistCard() {
 
     const fetchChallenges = async () => {
       setIsLoading(true);
-      // AI functionality is disabled.
-      setChallenges(initialChallenges);
+      try {
+        const response = await generateWeeklyChallenges({
+          performanceSummary: 'Posted 1 video, gained 12 followers.' // Placeholder performance
+        });
+        setChallenges(response.challenges.map((text, i) => ({ id: `wc-${i}`, text, isCompleted: false })));
+      } catch (error) {
+        console.error(error);
+        toast({
+          variant: 'destructive',
+          title: 'AI Feature Failed',
+          description: 'Could not generate weekly challenges. Using defaults.',
+        });
+        setChallenges(initialChallenges);
+      }
       setIsLoading(false);
     };
 
