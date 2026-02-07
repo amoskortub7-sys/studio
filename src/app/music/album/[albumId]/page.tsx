@@ -57,7 +57,7 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
     author: album.artist,
     content: `Check out my new album: ${album.title}!`,
     images: [album.cover],
-    createdAt: 'Just now',
+    createdAt: new Date(),
     comments: [],
     reactions: [],
     shares: 0,
