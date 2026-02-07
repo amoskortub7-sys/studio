@@ -52,10 +52,11 @@ import { auth } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUser, createUserDocument } from '@/services/userService';
 import { getNotifications } from '@/services/notificationService';
-import { getConversations } from '@/services/chatService';
+import { getConversations, createConversationInDb } from '@/services/chatService';
 import { SplashScreen } from './splash-screen';
 import { AnimatePresence } from 'framer-motion';
 import { AppContext } from '@/context/app-context';
+import { Timestamp } from 'firebase/firestore';
 
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -226,21 +227,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   };
   
-  const handleCreateConversation = (newConvo: Conversation) => {
-    if (newConvo.type === 'direct') {
-        const existingConvo = conversations.find(c => 
-            c.type === 'direct' &&
-            c.participants.length === 2 &&
-            c.participants.every(p => newConvo.participants.some(np => np.id === p.id))
-        );
-        if (existingConvo) {
-            router.push(`/messages?conversationId=${existingConvo.id}`);
-            return;
+  const handleCreateConversation = async (participants: UserType[]) => {
+    if (!currentUser) return;
+    
+    // Check for existing direct message with the same two participants
+    if (participants.length === 2) {
+        const otherParticipant = participants.find(p => p.id !== currentUser.id);
+        if (otherParticipant) {
+            const existingConvo = conversations.find(c => 
+                c.type === 'direct' &&
+                c.participantIds?.length === 2 &&
+                c.participantIds?.includes(currentUser.id) &&
+                c.participantIds?.includes(otherParticipant.id)
+            );
+            if (existingConvo) {
+                router.push(`/messages?conversationId=${existingConvo.id}`);
+                return;
+            }
         }
     }
-    setConversations(prev => [newConvo, ...prev]);
-    router.push(`/messages?conversationId=${newConvo.id}`);
-  }
+
+    try {
+        const newConversationId = await createConversationInDb(participants);
+        
+        // Optimistically create the conversation object for the local state
+        const newConvo: Conversation = {
+            id: newConversationId,
+            type: participants.length > 2 ? 'group' : 'direct',
+            participants: participants,
+            participantIds: participants.map(p => p.id),
+            messages: [],
+            unreadCount: 0,
+            name: participants.length > 2 ? `Group with ${participants.map(p => p.name.split(' ')[0]).join(', ')}` : undefined,
+            adminIds: participants.length > 2 ? [participants[0].id] : undefined,
+            isPinned: false,
+            isMuted: false,
+            lastMessageTimestamp: Timestamp.now(),
+        };
+
+        setConversations(prev => [newConvo, ...prev].sort((a, b) => (b.lastMessageTimestamp?.toMillis() ?? 0) - (a.lastMessageTimestamp?.toMillis() ?? 0)));
+        router.push(`/messages?conversationId=${newConversationId}`);
+    } catch (error) {
+        console.error("Failed to create conversation:", error);
+        toast({
+            variant: "destructive",
+            title: "Could not start chat",
+            description: "There was an error creating the conversation. Please try again."
+        });
+    }
+  };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
 
