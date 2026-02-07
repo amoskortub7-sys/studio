@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, Banknote, Wallet, Info, GitCommitHorizontal, CheckCircle, XCircle, Loader2, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -39,19 +39,18 @@ export default function CashOutPage() {
   const appContext = React.useContext(AppContext);
   
   const [payoutHistory, setPayoutHistory] = React.useState<PayoutRequest[]>([]);
-  const [saveAccount, setSaveAccount] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const verificationTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
+  // Form State
   const [step, setStep] = React.useState(1);
   const [provider, setProvider] = React.useState<PayoutProvider | null>(null);
   const [accountName, setAccountName] = React.useState('');
   const [accountNumber, setAccountNumber] = React.useState('');
-  
+  const [saveAccount, setSaveAccount] = React.useState(true);
   const [platformCurrency, setPlatformCurrency] = React.useState<PlatformCurrency | null>(null);
   const [withdrawAmount, setWithdrawAmount] = React.useState('');
-  
   const [realCurrency, setRealCurrency] = React.useState<RealCurrency | null>(null);
-
-  const [submissionState, setSubmissionState] = React.useState<'idle' | 'loading' | 'submitted'>('idle');
   
   if (!appContext || !appContext.currentUser) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
   const { currentUser, setCurrentUser } = appContext;
@@ -64,6 +63,13 @@ export default function CashOutPage() {
         setPayoutHistory(history as any);
     };
     loadHistory();
+
+    // Cleanup timer on unmount
+    return () => {
+        if (verificationTimerRef.current) {
+            clearTimeout(verificationTimerRef.current);
+        }
+    };
   }, []);
 
   const convertedAmount = React.useMemo(() => {
@@ -107,21 +113,48 @@ export default function CashOutPage() {
       setWithdrawAmount('');
       setRealCurrency(null);
       setSaveAccount(true);
-      setSubmissionState('idle');
+      if (verificationTimerRef.current) {
+        clearTimeout(verificationTimerRef.current);
+      }
   }
 
-  const handleSubmit = async () => {
+  const handleRequestVerification = async () => {
     if (!realCurrency || finalAmount <= 0) {
-      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please select a currency and ensure the final amount is greater than zero.' });
-      return;
+        toast({ variant: 'destructive', title: 'Invalid Amount' });
+        return;
+    }
+    setIsLoading(true);
+    // Simulate sending an email verification
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    setIsLoading(false);
+    toast({
+        title: 'Verification Required',
+        description: 'A confirmation link has been sent to your email. Please verify within 2 minutes.'
+    });
+    setStep(4); // Move to verification step
+
+    // Set a timer to expire the request
+    verificationTimerRef.current = setTimeout(() => {
+        toast({
+            variant: 'destructive',
+            title: 'Request Expired',
+            description: 'Your cash out request has expired. Please try again.'
+        });
+        resetForm();
+    }, 2 * 60 * 1000); // 2 minutes
+  };
+
+  const handleConfirmPayout = async () => {
+    if (verificationTimerRef.current) {
+        clearTimeout(verificationTimerRef.current);
     }
     
-    if (!platformCurrency || !provider || !currentUser?.email) {
+    if (!realCurrency || finalAmount <= 0 || !platformCurrency || !provider || !currentUser?.email) {
       toast({ variant: 'destructive', title: 'Error', description: 'Missing required information to process request.' });
       return;
     }
 
-    setSubmissionState('loading');
+    setIsLoading(true);
     try {
         const isNewAccount = !savedAccounts.some(acc => acc.accountNumber === accountNumber);
         if (saveAccount && isNewAccount && provider) {
@@ -136,7 +169,6 @@ export default function CashOutPage() {
             setCurrentUser({ ...currentUser, savedAccounts: updatedSavedAccounts });
         }
 
-
         await createPayoutRequest({
             user: currentUser,
             amount: parseFloat(withdrawAmount),
@@ -147,14 +179,13 @@ export default function CashOutPage() {
             accountNumber,
         });
 
-        // Update the user's balance in the context
         if (platformCurrency && currentUser.creatorBalance) {
           const newBalance = (currentUser.creatorBalance[platformCurrency] || 0) - parseFloat(withdrawAmount);
           const updatedUser = { ...currentUser, creatorBalance: { ...(currentUser.creatorBalance || {}), [platformCurrency]: newBalance } };
           setCurrentUser(updatedUser);
         }
 
-        setSubmissionState('submitted');
+        setStep(5); // Move to success step
 
     } catch (error: any) {
         toast({
@@ -162,9 +193,10 @@ export default function CashOutPage() {
             title: 'Submission Failed',
             description: error.message || 'Could not submit your payout request.',
         });
-        setSubmissionState('idle');
+    } finally {
+        setIsLoading(false);
     }
-  };
+  }
   
   const handleCancelRequest = (requestId: string) => {
     setPayoutHistory(prev => prev.map(p => p.id === requestId ? {...p, status: 'cancelled'} : p));
@@ -184,27 +216,6 @@ export default function CashOutPage() {
           setAccountName(account.name);
           setAccountNumber(account.accountNumber);
       }
-  }
-  
-  if (submissionState === 'submitted') {
-    return (
-      <div className="container mx-auto max-w-2xl py-4 sm:py-6">
-        <header className="mb-6 flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard')}>
-            <ArrowLeft />
-          </Button>
-          <h1 className="font-headline text-3xl font-bold">Cash Out</h1>
-        </header>
-        <Card>
-          <CardContent className="p-6 text-center space-y-4">
-            <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
-            <h2 className="text-2xl font-bold">Request Submitted!</h2>
-            <p className="text-muted-foreground">Your payout request has been received. You can track its status in the "Recent Payouts" section on your dashboard.</p>
-            <Button className="mt-2" onClick={resetForm}>Request Another Payout</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
   }
 
   const renderStep = () => {
@@ -336,7 +347,7 @@ export default function CashOutPage() {
         return (
              <>
                 <CardHeader>
-                    <CardTitle>Step 3: Confirm and Submit</CardTitle>
+                    <CardTitle>Step 3: Confirm Payout</CardTitle>
                     <CardDescription>Review your payout details and submit your request.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -380,13 +391,35 @@ export default function CashOutPage() {
                 </CardContent>
                 <CardContent className="flex gap-2">
                      <Button variant="outline" onClick={() => setStep(2)}>Back</Button>
-                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0 || submissionState === 'loading'} onClick={handleSubmit}>
-                        {submissionState === 'loading' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <Button className="w-full" disabled={!realCurrency || finalAmount <= 0 || isLoading} onClick={handleRequestVerification}>
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         <Check className="mr-2 h-4 w-4"/> Submit Request
                     </Button>
                 </CardContent>
              </>
         )
+      case 4: // Awaiting email verification
+        return (
+            <CardContent className="p-6 text-center space-y-4">
+                <MailCheck className="mx-auto h-16 w-16 text-primary" />
+                <h2 className="text-2xl font-bold">Check Your Email</h2>
+                <p className="text-muted-foreground">We've sent a verification link to your registered email address. Please click the link within 2 minutes to confirm your cash-out request.</p>
+                <p className="text-xs text-muted-foreground">(For this prototype, click the button below to simulate confirmation)</p>
+                <Button className="mt-2" onClick={handleConfirmPayout} disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Simulate Email Confirmation
+                </Button>
+            </CardContent>
+        );
+      case 5: // Success
+        return (
+             <CardContent className="p-6 text-center space-y-4">
+                <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
+                <h2 className="text-2xl font-bold">Request Submitted!</h2>
+                <p className="text-muted-foreground">Your payout request has been received. You can track its status in the "Recent Payouts" section on your dashboard.</p>
+                <Button className="mt-2" onClick={resetForm}>Request Another Payout</Button>
+            </CardContent>
+        );
       default:
         return null;
     }
@@ -400,33 +433,35 @@ export default function CashOutPage() {
         </Button>
         <h1 className="font-headline text-3xl font-bold">Cash Out</h1>
       </header>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
-        <Card className="flex flex-col justify-between">
-            <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground">Gold Balance</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-4xl font-bold flex items-center">
-                    🪙 {formatNumber(currentUser.creatorBalance?.gold || 0)}
-                </p>
-            </CardContent>
-        </Card>
-        <Card className="flex flex-col justify-between">
-            <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground">Diamond Balance</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-4xl font-bold flex items-center">
-                    💎 {formatNumber(currentUser.creatorBalance?.diamonds || 0)}
-                </p>
-            </CardContent>
-        </Card>
-      </div>
+      
+      {step < 4 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+            <Card className="flex flex-col justify-between">
+                <CardHeader>
+                    <CardTitle className="text-lg text-muted-foreground">Gold Balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-4xl font-bold flex items-center">
+                        🪙 {formatNumber(currentUser.creatorBalance?.gold || 0)}
+                    </p>
+                </CardContent>
+            </Card>
+            <Card className="flex flex-col justify-between">
+                <CardHeader>
+                    <CardTitle className="text-lg text-muted-foreground">Diamond Balance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-4xl font-bold flex items-center">
+                        💎 {formatNumber(currentUser.creatorBalance?.diamonds || 0)}
+                    </p>
+                </CardContent>
+            </Card>
+        </div>
+      )}
 
       <Card>{renderStep()}</Card>
 
-      <RecentPayouts history={payoutHistory} onCancel={handleCancelRequest} />
+      {step < 4 && <RecentPayouts history={payoutHistory} onCancel={handleCancelRequest} />}
     </div>
   );
 }
