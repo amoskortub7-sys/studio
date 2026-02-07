@@ -61,6 +61,9 @@ export default function SignupPage() {
         {step < totalSteps && <Progress value={progress} />}
         {renderStep()}
       </div>
+      <p className="absolute bottom-8 text-sm text-muted-foreground">
+        From Media Tech Liberia
+      </p>
     </div>
   );
 }

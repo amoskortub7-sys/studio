@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -6,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { auth } from '@/lib/firebase';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,23 +31,6 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: error.message,
-      });
-      setIsLoading(false);
-    }
-  };
-  
-  const handleGoogleSignIn = async () => {
-    if (!auth) return;
-    setIsLoading(true);
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      // onAuthStateChanged will handle redirect
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Google Sign-In Failed',
         description: error.message,
       });
       setIsLoading(false);
@@ -93,34 +75,18 @@ export default function LoginPage() {
               Log In
           </Button>
         </form>
-        <div className="flex flex-col gap-4">
-             <div className="relative w-full">
-                <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-                </div>
-            </div>
-            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
-                <svg role="img" viewBox="0 0 24 24" className="mr-2 h-4 w-4">
-                    <path
-                    fill="currentColor"
-                    d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.6 1.62-4.88 1.62-4.41 0-7.99-3.59-7.99-7.99s3.58-7.99 7.99-7.99c2.45 0 4.1.98 5.42 2.21l2.5-2.5C18.23 2.11 15.68 1 12.48 1 7.02 1 3 5.02 3 9.5s4.02 8.5 9.48 8.5c2.9 0 5.2-1 6.87-2.65 1.74-1.74 2.36-4.25 2.36-6.51s-.17-1.46-.35-2.08H12.48z"
-                    />
-                </svg>
-                Google
-            </Button>
-            <div className="flex justify-between w-full text-sm">
-                 <Link href="/forgot-password" passHref>
-                    <span className="underline hover:text-primary">Forgot password?</span>
-                </Link>
-                <Link href="/signup" passHref>
-                    <span className="underline hover:text-primary">Sign up</span>
-                </Link>
-            </div>
+        <div className="flex justify-between w-full text-sm">
+             <Link href="/forgot-password" passHref>
+                <span className="underline hover:text-primary">Forgot password?</span>
+            </Link>
+            <Link href="/signup" passHref>
+                <span className="underline hover:text-primary">Sign up</span>
+            </Link>
         </div>
       </div>
+      <p className="absolute bottom-8 text-sm text-muted-foreground">
+        From Media Tech Liberia
+      </p>
     </div>
   );
 }
