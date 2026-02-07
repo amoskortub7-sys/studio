@@ -82,4 +82,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withNextIntl(nextConfig);
+const withNextIntlPlugin = withNextIntl();
+export default withNextIntlPlugin(nextConfig);
