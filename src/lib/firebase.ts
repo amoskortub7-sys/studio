@@ -19,10 +19,14 @@ let storage: FirebaseStorage | null = null;
 
 // Initialize Firebase only if the API key is provided
 if (firebaseConfig.apiKey) {
-    app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-    auth = getAuth(app);
-    db = getFirestore(app);
-    storage = getStorage(app);
+    try {
+        app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+        auth = getAuth(app);
+        db = getFirestore(app);
+        storage = getStorage(app);
+    } catch (e) {
+        console.error("Firebase initialization failed:", e);
+    }
 } else {
     console.warn("Firebase API key is missing. Firebase services will not be initialized.");
 }
