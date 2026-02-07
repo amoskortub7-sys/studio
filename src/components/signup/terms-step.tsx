@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -48,7 +47,7 @@ const privacyContent = (
     <h3>1. Information We Collect</h3>
     <p>We may collect information about you in a variety of ways. This includes:</p>
     <ul>
-        <li><strong>Personal Data:</strong> Your name, username, email address, password, and profile information.</li>
+        <li><strong>Personal Data:</strong> Your name, email address, password, and profile information.</li>
         <li><strong>Content You Create:</strong> Photos, videos, comments, messages, and associated metadata.</li>
         <li><strong>Usage Data:</strong> Your IP address, browser type, access times, and pages viewed.</li>
     </ul>
@@ -62,17 +61,8 @@ const privacyContent = (
 
 export function TermsStep({ data, nextStep, prevStep }: StepProps) {
   const [agreed, setAgreed] = React.useState(false);
-  const [hasScrolled, setHasScrolled] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const { toast } = useToast();
-
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-    // Check if user has scrolled to the bottom (with a small buffer for different screen sizes)
-    if (scrollHeight - scrollTop <= clientHeight + 5) {
-      setHasScrolled(true);
-    }
-  };
 
   const handleSignup = async () => {
     if (!auth) {
@@ -103,10 +93,10 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
     <div className="space-y-4">
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold">Review Our Terms</h1>
-        <p className="text-muted-foreground">Please scroll through and agree to the terms to continue.</p>
+        <p className="text-muted-foreground">Please review and agree to the terms to continue.</p>
       </div>
 
-      <ScrollArea className="h-64 rounded-md border p-4" onScroll={handleScroll}>
+      <ScrollArea className="h-64 rounded-md border p-4">
         <div className="prose prose-sm dark:prose-invert max-w-none">
             {termsContent}
             <br/>
@@ -117,9 +107,9 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
       </ScrollArea>
       
       <div className="flex items-start space-x-3">
-        <Checkbox id="terms" checked={agreed} onCheckedChange={(checked) => setAgreed(!!checked)} disabled={!hasScrolled} />
+        <Checkbox id="terms" checked={agreed} onCheckedChange={(checked) => setAgreed(!!checked)} />
         <div className="grid gap-1.5 leading-none">
-          <Label htmlFor="terms" className={`font-medium ${!hasScrolled ? 'text-muted-foreground cursor-not-allowed' : 'cursor-pointer'}`}>
+          <Label htmlFor="terms" className="font-medium cursor-pointer">
             I have read and agree to the terms and policies.
           </Label>
         </div>
@@ -127,7 +117,7 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
 
       <div className="grid grid-cols-2 gap-4">
         <Button type="button" variant="outline" onClick={prevStep} disabled={isLoading}>Back</Button>
-        <Button onClick={handleSignup} disabled={!agreed || !hasScrolled || isLoading}>
+        <Button onClick={handleSignup} disabled={!agreed || isLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Agree & Sign Up
         </Button>
