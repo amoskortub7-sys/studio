@@ -82,5 +82,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withNextIntlPlugin = withNextIntl();
+const withNextIntlPlugin = withNextIntl('./src/i18n.ts');
 export default withNextIntlPlugin(nextConfig);
