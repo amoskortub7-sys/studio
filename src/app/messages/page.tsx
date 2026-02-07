@@ -42,9 +42,11 @@ import {
     ThumbsUp,
     FileVideo,
     MapPin,
+    Download,
+    FileText,
 } from 'lucide-react';
 import { getImage, allMockThemes } from '@/lib/data';
-import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll } from '@/lib/data';
+import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll, DocumentAttachment } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -393,6 +395,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     
     const imageInputRef = React.useRef<HTMLInputElement>(null);
     const videoInputRef = React.useRef<HTMLInputElement>(null);
+    const documentInputRef = React.useRef<HTMLInputElement>(null);
     const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
     const audioChunksRef = React.useRef<Blob[]>([]);
 
@@ -485,7 +488,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         imageInputRef.current?.click();
     };
 
-    const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
@@ -507,10 +510,41 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             }
         }
         video.src = URL.createObjectURL(file);
+         if (videoInputRef.current) {
+            videoInputRef.current.value = '';
+        }
     };
     
     const triggerVideoUpload = () => {
         videoInputRef.current?.click();
+    };
+
+    const handleDocumentFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !currentUser) return;
+    
+        toast({ title: "Uploading document..." });
+        try {
+            const documentUrl = await uploadFile(file);
+            sendMessage({
+                document: {
+                    url: documentUrl,
+                    name: file.name,
+                    size: file.size,
+                }
+            });
+            toast({ title: "Document sent!" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Upload failed", description: "Could not send the document." });
+        } finally {
+            if (documentInputRef.current) {
+                documentInputRef.current.value = '';
+            }
+        }
+    };
+
+    const triggerDocumentUpload = () => {
+        documentInputRef.current?.click();
     };
 
 
@@ -722,7 +756,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
         const bubbleClasses = cn(
             'max-w-xs rounded-2xl text-sm sm:max-w-md relative group',
-             !msg.image && !msg.voiceMemo && !msg.poll && 'px-4 py-2',
+             !msg.image && !msg.voiceMemo && !msg.poll && !msg.document && 'px-4 py-2',
             isOwn ? 'bg-chat-outgoing text-chat-outgoing-foreground' : 'bg-secondary',
             isOwn ? 'ml-auto' : ''
         );
@@ -766,18 +800,55 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
                                 </div>
                             ) : msg.voiceMemo ? (
                                 <VoiceMessageBubble voiceMemo={msg.voiceMemo} />
+                            ) : msg.document ? (
+                                <div className="p-3 flex items-center gap-3 w-64">
+                                    <FileText className="w-8 h-8 text-muted-foreground shrink-0" />
+                                    <div className="flex-1 overflow-hidden">
+                                        <p className="font-semibold truncate">{msg.document.name}</p>
+                                        <p className="text-xs text-muted-foreground">{(msg.document.size / 1024).toFixed(1)} KB</p>
+                                    </div>
+                                    <a href={msg.document.url} download={msg.document.name} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                                        <Button variant="ghost" size="icon">
+                                            <Download className="w-5 h-5" />
+                                        </Button>
+                                    </a>
+                                </div>
                             ) : msg.image && !isFreeMode ? (
-                                <Image 
-                                    src={msg.image.imageUrl} 
-                                    alt="Sent image" 
-                                    width={300} 
-                                    height={300}
-                                    className="rounded-lg object-cover w-full max-w-[300px]"
-                                />
+                                <div className="relative group">
+                                    <Image 
+                                        src={msg.image.imageUrl} 
+                                        alt="Sent image" 
+                                        width={300} 
+                                        height={300}
+                                        className="rounded-lg object-cover w-full max-w-[300px]"
+                                    />
+                                     <a 
+                                        href={msg.image.imageUrl} 
+                                        download={`image-${msg.id}.jpg`}
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                    </a>
+                                </div>
                             ) : msg.image && isFreeMode ? (
                                 <div className="p-4 flex items-center gap-2 text-muted-foreground"><ImageIcon className="h-4 w-4"/> Image hidden</div>
                             ) : msg.video && !isFreeMode ? (
-                                <video src={msg.video} controls className="rounded-lg w-full max-w-[300px]" />
+                                <div className="relative group">
+                                    <video src={msg.video} controls className="rounded-lg w-full max-w-[300px]" onClick={(e) => e.stopPropagation()} />
+                                    <a 
+                                        href={msg.video} 
+                                        download={`video-${msg.id}.mp4`}
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                    </a>
+                                </div>
                             ) : msg.video && isFreeMode ? (
                                 <div className="p-4 flex items-center gap-2 text-muted-foreground"><FileVideo className="h-4 w-4"/> Video hidden</div>
                             ) : (
@@ -944,7 +1015,8 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
             <form onSubmit={handleSendTextOrLike} className="flex items-center gap-2">
                  <input type="file" ref={imageInputRef} className="hidden" accept="image/*" onChange={handleImageFileChange} />
                  <input type="file" ref={videoInputRef} className="hidden" accept="video/*" onChange={handleVideoFileChange} />
-                <AttachmentMenu onSendImage={triggerImageUpload} onSendVideo={triggerVideoUpload} isFreeMode={isFreeMode}>
+                 <input type="file" ref={documentInputRef} className="hidden" onChange={handleDocumentFileChange} />
+                <AttachmentMenu onSendImage={triggerImageUpload} onSendVideo={triggerVideoUpload} onSendDocument={triggerDocumentUpload} isFreeMode={isFreeMode}>
                     <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0"><Paperclip /></Button>
                 </AttachmentMenu>
                 
@@ -971,7 +1043,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-function AttachmentMenu({ children, onSendImage, onSendVideo, isFreeMode }: { children: React.ReactNode; onSendImage: () => void; onSendVideo: () => void; isFreeMode: boolean; }) {
+function AttachmentMenu({ children, onSendImage, onSendVideo, onSendDocument, isFreeMode }: { children: React.ReactNode; onSendImage: () => void; onSendVideo: () => void; onSendDocument: () => void; isFreeMode: boolean; }) {
   return (
     <Popover>
         <PopoverTrigger asChild>{children}</PopoverTrigger>
@@ -979,6 +1051,7 @@ function AttachmentMenu({ children, onSendImage, onSendVideo, isFreeMode }: { ch
             <div className="flex gap-2">
                 <Button variant="outline" size="icon" onClick={onSendImage}><ImageIcon/></Button>
                 <Button variant="outline" size="icon" disabled={isFreeMode} onClick={onSendVideo}><FileVideo /></Button>
+                <Button variant="outline" size="icon" onClick={onSendDocument}><FileText /></Button>
                 <Button variant="outline" size="icon"><BarChart3 /></Button>
             </div>
         </PopoverContent>

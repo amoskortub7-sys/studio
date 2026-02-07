@@ -209,6 +209,12 @@ export type VoiceMemo = {
   duration: number; // in seconds
 };
 
+export type DocumentAttachment = {
+  url: string;
+  name: string;
+  size: number;
+};
+
 export type Message = {
   id: string;
   sender: User;
@@ -217,6 +223,7 @@ export type Message = {
   video?: string;
   voiceMemo?: VoiceMemo;
   poll?: Poll;
+  document?: DocumentAttachment;
   timestamp: Timestamp;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];

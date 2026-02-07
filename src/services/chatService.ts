@@ -120,6 +120,8 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
         previewContent = 'Sent a voice message';
     } else if (message.poll) {
         previewContent = 'Sent a poll';
+    } else if (message.document) {
+        previewContent = 'Sent a document';
     } else {
         previewContent = 'New Message';
     }
