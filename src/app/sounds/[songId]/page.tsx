@@ -7,9 +7,10 @@ import Link from 'next/link';
 import { notFound, useRouter } from 'next/navigation';
 import { ArrowLeft, Music, Play, Video, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { allMockSongs, Post } from '@/lib/data';
+import { type Post, type Song } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { getPosts } from '@/services/postService';
+import { getSongById } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';
 
 export default function SoundPage({ params }: { params: { songId: string } }) {
@@ -17,42 +18,54 @@ export default function SoundPage({ params }: { params: { songId: string } }) {
   const { songId } = params;
   const { toast } = useToast();
 
+  const [song, setSong] = React.useState<Song | null>(null);
   const [postsWithSong, setPostsWithSong] = React.useState<Post[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
 
-  const song = React.useMemo(() => allMockSongs.find((s) => s.id === songId), [songId]);
-
   React.useEffect(() => {
-    const fetchPosts = async () => {
+    const fetchSoundData = async () => {
       setIsLoading(true);
       try {
-        const allPosts = await getPosts();
-        // This is a client-side filter. In a real app, you'd want to query this.
-        // Appwrite query on nested object property is tricky, so client-side is fine for now.
-        const filtered = allPosts.filter((post) => post.song?.id === songId && post.video);
-        setPostsWithSong(filtered);
+        const [fetchedSong, fetchedPosts] = await Promise.all([
+          getSongById(songId),
+          getPosts({ songId: songId })
+        ]);
+
+        if (fetchedSong) {
+          setSong(fetchedSong);
+          setPostsWithSong(fetchedPosts.filter(p => p.video));
+        } else {
+          notFound();
+        }
       } catch (error) {
-        console.error("Failed to fetch posts for sound:", error);
+        console.error("Failed to fetch sound data:", error);
         toast({
           variant: "destructive",
-          title: "Could not load videos",
+          title: "Could not load sound details.",
         });
       } finally {
         setIsLoading(false);
       }
     };
-    fetchPosts();
+
+    fetchSoundData();
   }, [songId, toast]);
+
+  const handleUseSound = () => {
+    router.push('/create/video');
+  };
+  
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
+  }
 
   if (!song) {
     return notFound();
   }
-
-  const handleUseSound = () => {
-    // In a real app, this would navigate to the video creation page
-    // with the selected sound pre-loaded.
-    router.push('/create/video');
-  };
 
   return (
     <div className="container mx-auto max-w-4xl py-4 sm:py-6">
@@ -72,7 +85,7 @@ export default function SoundPage({ params }: { params: { songId: string } }) {
           <div>
             <h1 className="text-2xl font-bold">{song.title}</h1>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <UserAvatar user={{...song.artist, username: song.artist.name.toLowerCase().replace(' ','')}} className="h-6 w-6" />
+              <UserAvatar user={song.artist} className="h-6 w-6" />
               <span>{song.artist.name}</span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -87,11 +100,7 @@ export default function SoundPage({ params }: { params: { songId: string } }) {
       </Button>
 
       <div className="mt-8 grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4">
-        {isLoading ? (
-          <div className="col-span-full flex h-48 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-        ) : postsWithSong.length > 0 ? (
+        {postsWithSong.length > 0 ? (
           postsWithSong.map((post) => (
             <Link href="/reels" key={post.id}>
               <div className="relative aspect-[9/16] bg-muted overflow-hidden group">

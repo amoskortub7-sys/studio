@@ -2,25 +2,27 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, addDoc, serverTimestamp, updateDoc, doc, arrayUnion, deleteDoc, QueryConstraint } from 'firebase/firestore';
 import type { Post, Comment } from '@/lib/data';
 import { createCommentNotification, createMentionNotification } from './notificationService';
 
-
-export async function getPosts(authorId?: string): Promise<Post[]> {
+export async function getPosts(options?: { authorId?: string; songId?: string }): Promise<Post[]> {
     if (!db) {
         console.warn("Firestore not initialized.");
         return [];
     }
 
     const postsRef = collection(db, 'posts');
-    let q;
+    const constraints: QueryConstraint[] = [orderBy('createdAt', 'desc')];
 
-    if (authorId) {
-        q = query(postsRef, where('author.id', '==', authorId), orderBy('createdAt', 'desc'));
-    } else {
-        q = query(postsRef, orderBy('createdAt', 'desc'));
+    if (options?.authorId) {
+        constraints.push(where('author.id', '==', options.authorId));
     }
+    if (options?.songId) {
+        constraints.push(where('song.id', '==', options.songId));
+    }
+
+    const q = query(postsRef, ...constraints);
 
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Post));

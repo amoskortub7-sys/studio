@@ -1,13 +1,13 @@
 import { genkit, configureGenkit } from 'genkit';
 import { googleAI } from '@genkit-ai/google-genai';
-import { dotprompt } from '@genkit-ai/dotprompt';
+import { Dotprompt } from '@genkit-ai/dotprompt';
 
 configureGenkit({
   plugins: [
     googleAI({
       apiKey: process.env.GEMINI_API_KEY,
     }),
-    dotprompt(),
+    new Dotprompt(),
   ],
   logLevel: 'debug',
   enableTracingAndMetrics: true,

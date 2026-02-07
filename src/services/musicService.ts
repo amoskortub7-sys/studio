@@ -16,6 +16,17 @@ export async function getSongs(limit?: number, sortBy: keyof Song = 'streams'): 
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Song));
 }
 
+export async function getSongById(songId: string): Promise<Song | null> {
+    if (!db) return null;
+    const songRef = doc(db, 'songs', songId);
+    const songSnap = await getDoc(songRef);
+    if (!songSnap.exists()) {
+        return null;
+    }
+    return { id: songSnap.id, ...songSnap.data() } as Song;
+}
+
+
 export async function getSongsByIds(songIds: string[]): Promise<Song[]> {
     if (!db || songIds.length === 0) return [];
     const songs: Song[] = [];
