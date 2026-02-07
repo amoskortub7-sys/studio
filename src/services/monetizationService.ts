@@ -4,6 +4,7 @@
 import { db } from '@/lib/firebase';
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where, Timestamp, addDoc, writeBatch, increment, arrayRemove, arrayUnion } from 'firebase/firestore';
 import type { CurrencyPackage, MobileMoneyAccount, PurchaseRequest, PayoutRequest, Transaction, Earning, User } from '@/lib/data';
+import { PLATFORM_FEE } from '@/lib/monetization-config';
 
 // --- Config Management ---
 
@@ -197,8 +198,7 @@ export async function processCurrencyTransaction(input: { fromUserId: string, to
         return { success: false, message: 'Insufficient funds.' };
     }
 
-    const platformFee = 0.20;
-    const amountToCreator = Math.round(amount * (1 - platformFee));
+    const amountToCreator = Math.round(amount * (1 - PLATFORM_FEE));
 
     const batch = writeBatch(db);
 
@@ -293,7 +293,7 @@ export async function subscribeToCreator(currentUserId: string, creatorId: strin
         subscriptions: arrayUnion(creatorId)
     });
     batch.update(creatorRef, {
-        'creatorBalance.diamonds': increment(cost * 0.8) // 80% to creator
+        'creatorBalance.diamonds': increment(cost * (1 - PLATFORM_FEE)) // Creator gets their cut
     });
 
     const transactionsRef = collection(db, 'transactions');
