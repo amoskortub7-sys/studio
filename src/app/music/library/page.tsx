@@ -24,9 +24,10 @@ import { getFollowing } from '@/services/userService';
 import { getSavedAlbums, getSavedPlaylists, getSongsByIds } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';
 import { CreatePlaylistDialog } from '@/components/music/create-playlist-dialog';
+import { getOfflineSongs } from '@/lib/offline-db';
 
 export default function LibraryPage() {
-  const { likedSongs, downloadedSongs } = useMusicPlayer();
+  const { likedSongs } = useMusicPlayer();
   const appContext = React.useContext(AppContext);
   const currentUser = appContext?.currentUser;
   const { toast } = useToast();
@@ -36,37 +37,46 @@ export default function LibraryPage() {
   const [savedAlbums, setSavedAlbums] = React.useState<Album[]>([]);
   const [likedSongsList, setLikedSongsList] = React.useState<Song[]>([]);
   const [downloadedSongsList, setDownloadedSongsList] = React.useState<Song[]>([]);
+  
+  const [isOnlineDataLoading, setIsOnlineDataLoading] = React.useState(true);
+  const [isDownloadsLoading, setIsDownloadsLoading] = React.useState(true);
 
-  const [isLoading, setIsLoading] = React.useState(true);
-
+  // Effect to handle offline data (downloads)
   React.useEffect(() => {
-    const fetchData = async () => {
+    setIsDownloadsLoading(true);
+    getOfflineSongs().then(offlineSongs => {
+      setDownloadedSongsList(offlineSongs);
+      setIsDownloadsLoading(false);
+    }).catch(() => {
+      setIsDownloadsLoading(false);
+      toast({ variant: 'destructive', title: 'Could not load downloaded songs.' });
+    });
+  }, []);
+
+  // Effect to handle online data
+  React.useEffect(() => {
+    const fetchOnlineData = async () => {
       if (!currentUser) return;
-      setIsLoading(true);
+      setIsOnlineDataLoading(true);
       try {
         const followingPromise = getFollowing(currentUser.id);
         const albumsPromise = getSavedAlbums(currentUser.id);
         const playlistsPromise = getSavedPlaylists(currentUser.id);
 
         const likedSongIds = Array.from(likedSongs);
-        const downloadedSongIds = Array.from(downloadedSongs);
-
         const likedSongsPromise = likedSongIds.length > 0 ? getSongsByIds(likedSongIds) : Promise.resolve([]);
-        const downloadedSongsPromise = downloadedSongIds.length > 0 ? getSongsByIds(downloadedSongIds) : Promise.resolve([]);
 
-        const [following, albums, playlists, fetchedLikedSongs, fetchedDownloadedSongs] = await Promise.all([
+        const [following, albums, playlists, fetchedLikedSongs] = await Promise.all([
             followingPromise, 
             albumsPromise, 
             playlistsPromise, 
-            likedSongsPromise, 
-            downloadedSongsPromise
+            likedSongsPromise
         ]);
 
         setFollowedArtists(following.filter(u => u.role === 'artist'));
         setSavedAlbums(albums);
         setSavedPlaylists(playlists);
         setLikedSongsList(fetchedLikedSongs);
-        setDownloadedSongsList(fetchedDownloadedSongs);
 
       } catch (error) {
         console.error(error);
@@ -75,11 +85,11 @@ export default function LibraryPage() {
           title: 'Could not load your library.',
         });
       } finally {
-        setIsLoading(false);
+        setIsOnlineDataLoading(false);
       }
     };
-    fetchData();
-  }, [currentUser, likedSongs, downloadedSongs, toast]);
+    fetchOnlineData();
+  }, [currentUser, likedSongs, toast]);
 
 
   if (!currentUser) {
@@ -119,7 +129,7 @@ export default function LibraryPage() {
                 </Button>
            </CreatePlaylistDialog>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {isLoading ? <Loader2 className="animate-spin"/> : savedPlaylists.length > 0 ? (
+            {isOnlineDataLoading ? <Loader2 className="animate-spin"/> : savedPlaylists.length > 0 ? (
               savedPlaylists.map((playlist) => (
                 <PlaylistCard key={playlist.id} playlist={playlist} className="aspect-[4/3]"/>
               ))
@@ -128,12 +138,12 @@ export default function LibraryPage() {
         </TabsContent>
 
         <TabsContent value="songs" className="mt-6">
-          <SongListWithPlay songList={likedSongsList} playlistTitle="Liked Songs" isLoading={isLoading} />
+          <SongListWithPlay songList={likedSongsList} playlistTitle="Liked Songs" isLoading={isOnlineDataLoading} />
         </TabsContent>
 
         <TabsContent value="albums" className="mt-6">
            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {isLoading ? <Loader2 className="animate-spin"/> : savedAlbums.length > 0 ? (
+            {isOnlineDataLoading ? <Loader2 className="animate-spin"/> : savedAlbums.length > 0 ? (
               savedAlbums.map((album) => (
                 <AlbumCard key={album.id} album={album} className="w-full" width={250} height={250}/>
               ))
@@ -143,7 +153,7 @@ export default function LibraryPage() {
 
         <TabsContent value="artists" className="mt-6">
           <div className="flex flex-col gap-1 pr-4">
-            {isLoading ? (
+            {isOnlineDataLoading ? (
                 <Loader2 className="mx-auto animate-spin" />
             ) : followedArtists.length > 0 ? (
                 followedArtists.map((artist) => artist && (
@@ -161,7 +171,7 @@ export default function LibraryPage() {
         </TabsContent>
 
         <TabsContent value="downloads" className="mt-6">
-            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" isLoading={isLoading} />
+            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" isLoading={isDownloadsLoading} />
         </TabsContent>
       </Tabs>
     </div>

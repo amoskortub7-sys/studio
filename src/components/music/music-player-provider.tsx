@@ -8,6 +8,7 @@ import { InterstitialAd } from './interstitial-ad';
 import { useToast } from '@/hooks/use-toast';
 import { AppContext } from '@/context/app-context';
 import { updateUser } from '@/services/userService';
+import { addSongToOfflineLibrary, getOfflineSongs } from '@/lib/offline-db';
 
 type RepeatMode = 'off' | 'playlist' | 'song';
 
@@ -48,8 +49,6 @@ interface MusicPlayerContextType extends MusicPlayerState {
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
 
-const DOWNLOADED_SONGS_KEY = 'vimoremusic_downloaded_songs';
-
 const initialState: MusicPlayerState = {
   currentSong: null,
   playlist: [],
@@ -65,13 +64,7 @@ const initialState: MusicPlayerState = {
 
 
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<MusicPlayerState>(() => {
-    // Load initial downloaded songs from localStorage
-    const downloadedSongs = typeof window !== 'undefined'
-      ? new Set<string>(JSON.parse(window.localStorage.getItem(DOWNLOADED_SONGS_KEY) || '[]'))
-      : new Set<string>();
-    return { ...initialState, downloadedSongs };
-  });
+  const [state, setState] = useState<MusicPlayerState>(initialState);
   const { toast } = useToast();
   const appContext = useContext(AppContext);
 
@@ -86,6 +79,12 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (typeof window !== "undefined" && !audioRef.current) {
       audioRef.current = new Audio();
     }
+
+    // Load initial downloaded songs from IndexedDB
+    getOfflineSongs().then(songs => {
+      const songIds = new Set(songs.map(s => s.id));
+      setPlayerState({ downloadedSongs: songIds });
+    });
   }, []);
   
   useEffect(() => {
@@ -281,12 +280,16 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setPlayerState({
       interstitialRequest: {
         adCount: 1,
-        onComplete: () => {
-          cacheUrls([song.src, song.album.cover.imageUrl]);
-          const newDownloaded = new Set(state.downloadedSongs).add(song.id);
-          localStorage.setItem(DOWNLOADED_SONGS_KEY, JSON.stringify(Array.from(newDownloaded)));
-          setPlayerState({ downloadedSongs: newDownloaded });
-          toast({ title: "Download started!", description: "The song will be available offline shortly." });
+        onComplete: async () => {
+          try {
+            cacheUrls([song.src, song.album.cover.imageUrl]);
+            await addSongToOfflineLibrary(song);
+            const newDownloaded = new Set(state.downloadedSongs).add(song.id);
+            setPlayerState({ downloadedSongs: newDownloaded });
+            toast({ title: "Download started!", description: "The song will be available offline shortly." });
+          } catch (e) {
+            toast({ variant: 'destructive', title: "Download Failed", description: "Could not save song for offline use." });
+          }
         }
       }
     });
@@ -296,14 +299,18 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
      setPlayerState({
       interstitialRequest: {
         adCount: 2,
-        onComplete: () => {
-          const urlsToCache = songs.flatMap(song => [song.src, song.album.cover.imageUrl]);
-          cacheUrls(urlsToCache);
-          const newDownloadedSongs = new Set(state.downloadedSongs);
-          songs.forEach(song => newDownloadedSongs.add(song.id));
-          localStorage.setItem(DOWNLOADED_SONGS_KEY, JSON.stringify(Array.from(newDownloadedSongs)));
-          setPlayerState({ downloadedSongs: newDownloadedSongs });
-          toast({ title: "Album download started!", description: "Songs will be available offline shortly." });
+        onComplete: async () => {
+          try {
+            const urlsToCache = songs.flatMap(song => [song.src, song.album.cover.imageUrl]);
+            cacheUrls(urlsToCache);
+            await Promise.all(songs.map(song => addSongToOfflineLibrary(song)));
+            const newDownloadedSongs = new Set(state.downloadedSongs);
+            songs.forEach(song => newDownloadedSongs.add(song.id));
+            setPlayerState({ downloadedSongs: newDownloadedSongs });
+            toast({ title: "Album download started!", description: "Songs will be available offline shortly." });
+          } catch (e) {
+            toast({ variant: 'destructive', title: "Download Failed", description: "Could not save album for offline use." });
+          }
         }
       }
     });
