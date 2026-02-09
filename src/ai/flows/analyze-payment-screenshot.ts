@@ -1,1 +1,1 @@
-// This flow has been removed from the application.
+// This file has been removed as the backend is no longer used.

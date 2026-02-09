@@ -1,8 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { auth } from '@/lib/firebase';
-import { sendPasswordResetEmail } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowLeft, MailCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -21,24 +19,13 @@ export default function ForgotPasswordPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) {
-        toast({ variant: 'destructive', title: 'Authentication service not available.'});
-        return;
-    }
     setIsLoading(true);
     
-    try {
-      await sendPasswordResetEmail(auth, email);
+    // Mock sending email
+    setTimeout(() => {
       setIsSent(true);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: error.message,
-      });
-    } finally {
       setIsLoading(false);
-    }
+    }, 1000);
   };
 
   return (

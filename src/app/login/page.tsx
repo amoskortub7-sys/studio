@@ -4,37 +4,44 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { auth } from '@/lib/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import { VIMoreLogo } from '@/components/icons/logo';
+import { AppContext } from '@/context/app-context';
+import { mockUsers } from '@/lib/data';
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
+  const appContext = React.useContext(AppContext);
+
+  const [email, setEmail] = React.useState('alex@example.com');
+  const [password, setPassword] = React.useState('password123');
   const [isLoading, setIsLoading] = React.useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
     setIsLoading(true);
 
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-      // The onAuthStateChanged listener in AppShell will handle the redirect.
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: error.message,
-      });
+    // Mock login logic
+    setTimeout(() => {
+      // For this prototype, we'll just log in the first mock user.
+      if (email === mockUsers[0].email && password === 'password123') {
+        if(appContext) {
+          appContext.setCurrentUser(mockUsers[0]);
+        }
+        router.push('/');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: 'Invalid email or password.',
+        });
+      }
       setIsLoading(false);
-    }
+    }, 1000);
   };
 
   return (

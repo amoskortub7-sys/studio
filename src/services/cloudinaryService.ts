@@ -1,1 +1,1 @@
-// This file is obsolete. File uploads are now handled by src/services/storageService.ts using Firebase Storage.
+// This service file has been removed as the backend is no longer used.

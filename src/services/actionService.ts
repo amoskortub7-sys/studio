@@ -1,1 +1,1 @@
-// This service is now obsolete as the project has been migrated to Firebase.
+// This service file has been removed as the backend is no longer used.

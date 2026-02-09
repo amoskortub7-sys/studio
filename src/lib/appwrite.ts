@@ -1,1 +1,1 @@
-// This file is now obsolete as the project has been migrated to Firebase.
+// This file has been removed as the backend is no longer used.

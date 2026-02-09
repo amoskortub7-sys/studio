@@ -1,21 +1,81 @@
 'use client';
 
+import * as React from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export default function ResetPasswordPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const oobCode = searchParams.get('oobCode');
+  const { toast } = useToast();
+
+  const [password, setPassword] = React.useState('');
+  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+      toast({ variant: 'destructive', title: 'Passwords do not match.' });
+      return;
+    }
+    setIsLoading(true);
+    // Mock password reset
+    setTimeout(() => {
+        toast({ title: "Password Reset Successful", description: "You can now log in with your new password." });
+        router.push('/login');
+        setIsLoading(false);
+    }, 1500);
+  };
+  
+  if (!oobCode) {
+      return (
+          <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
+              <Card className="w-full max-w-sm">
+                  <CardHeader>
+                      <CardTitle>Invalid Link</CardTitle>
+                      <CardDescription>
+                        This password reset link is invalid or has expired. Please request a new one.
+                      </CardDescription>
+                  </CardHeader>
+              </Card>
+          </div>
+      );
+  }
+
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Migration in Progress</CardTitle>
-          <CardDescription>
-            The authentication system is currently being migrated to Firebase. This page will be updated shortly.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex justify-center p-10">
-          <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        </CardContent>
+        <form onSubmit={handleResetPassword}>
+            <CardHeader>
+            <CardTitle>Reset Your Password</CardTitle>
+            <CardDescription>
+                Enter a new password for your account.
+            </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="password">New Password</Label>
+                    <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                    <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                </div>
+            </CardContent>
+            <CardFooter>
+                 <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Reset Password
+                </Button>
+            </CardFooter>
+        </form>
       </Card>
     </div>
   );

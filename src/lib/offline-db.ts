@@ -1,1 +1,1 @@
-// This file is now obsolete. Offline functionality has been removed.
+// This file has been removed as the backend is no longer used.

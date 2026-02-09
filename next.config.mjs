@@ -1,15 +1,1 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  typescript: {
-    // !! WARN !!
-    // Dangerously allow production builds to successfully complete even if
-    // your project has type errors.
-    // !! WARN !!
-    ignoreBuildErrors: true,
-  },
-  experimental: {
-    transpilePackages: ['undici'],
-  },
-};
-
-export default nextConfig;
+// This file is no longer needed as the backend dependencies causing build issues have been removed.
