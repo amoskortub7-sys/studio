@@ -1,1 +1,7 @@
-// This file is no longer needed as the backend dependencies causing build issues have been removed.
+import withNextIntl from 'next-intl/plugin';
+ 
+const nextConfig = withNextIntl({
+  // Your existing Next.js configuration ...
+});
+ 
+export default nextConfig;
