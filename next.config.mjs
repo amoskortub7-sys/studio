@@ -1,7 +1,12 @@
-import withNextIntl from 'next-intl/plugin';
+
+import createNextIntlPlugin from 'next-intl/plugin';
  
-const nextConfig = withNextIntl({
-  // Your existing Next.js configuration ...
-});
+const withNextIntl = createNextIntlPlugin(
+  // A list of all locales that are supported
+  './src/i18n.ts'
+);
  
-export default nextConfig;
+/** @type {import('next').NextConfig} */
+const nextConfig = {};
+ 
+export default withNextIntl(nextConfig);
