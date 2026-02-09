@@ -43,6 +43,8 @@ interface MusicPlayerContextType extends MusicPlayerState {
   stopAndClearPlayer: () => void;
 }
 
+const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
+
 const initialState: MusicPlayerState = {
   currentSong: null,
   playlist: [],
