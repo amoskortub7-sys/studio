@@ -1,6 +1,7 @@
 
 import type {NextConfig} from 'next';
 import withNextIntl from 'next-intl/plugin';
+import withPWAInit from 'next-pwa';
 
 const securityHeaders = [
   {
@@ -34,6 +35,63 @@ const securityHeaders = [
     value: 'max-age=31536000; includeSubDomains; preload'
   }
 ];
+
+const withPWA = withPWAInit({
+  dest: 'public',
+  register: true,
+  skipWaiting: true,
+  disable: process.env.NODE_ENV === 'development',
+  runtimeCaching: [
+    {
+      urlPattern: ({ request }) => request.mode === 'navigate',
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'pages',
+        expiration: {
+          maxEntries: 60,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200],
+        },
+      },
+    },
+    {
+      urlPattern: /\.(?:js|css)$/,
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'static-resources',
+        expiration: {
+          maxEntries: 60,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+        },
+      },
+    },
+    {
+      urlPattern: /\.(?:png|gif|jpg|jpeg|svg|ico)$/,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'images',
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+        },
+      },
+    },
+    {
+      urlPattern: /\.(?:woff|woff2|eot|ttf|otf)$/,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'fonts',
+        expiration: {
+          maxEntries: 20,
+          maxAgeSeconds: 365 * 24 * 60 * 60, // 1 year
+        },
+      },
+    },
+  ],
+});
+
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -83,4 +141,4 @@ const nextConfig: NextConfig = {
 };
 
 const withNextIntlPlugin = withNextIntl('./src/i18n.ts');
-export default withNextIntlPlugin(nextConfig);
+export default withPWA(withNextIntlPlugin(nextConfig));
