@@ -2,7 +2,6 @@
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
-import type { Timestamp } from 'firebase/firestore';
 
 export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
@@ -10,6 +9,8 @@ export const getImage = (id: string): ImagePlaceholder =>
 export type User = {
   id: string;
   name: string;
+  username: string;
+  email: string;
   avatar: ImagePlaceholder;
   coverPhoto: ImagePlaceholder;
   bio: string;
@@ -17,7 +18,7 @@ export type User = {
   adminRole?: 'financial' | 'moderator';
   isSuperAdmin?: boolean;
   isVerified?: boolean;
-  lastVerified?: Timestamp;
+  lastVerified?: Date;
   isOnline?: boolean;
   pronouns?: string;
   work?: string;
@@ -37,12 +38,12 @@ export type User = {
   savedAlbumIds?: string[];
   savedPlaylistIds?: string[];
   creatorBalance?: { gold: number; diamonds: number; };
-  createdAt: Timestamp;
+  createdAt: Date;
   // For tipping eligibility
   totalPlays?: number;
   totalDownloads?: number;
   // New fields
-  dob?: Timestamp;
+  dob?: Date;
   gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
   region?: string;
   interests?: string[];
@@ -56,7 +57,7 @@ export type User = {
 export type Transaction = {
     id: string;
     userId: string;
-    date: Timestamp;
+    date: Date;
     package?: string; // For purchases
     currency?: 'gold' | 'diamond';
     amount?: number;
@@ -75,10 +76,10 @@ export type SupportTicket = {
     user: User;
     subject: string;
     message: string;
-    timestamp: Timestamp;
+    timestamp: Date;
     status: 'open' | 'in_progress' | 'resolved';
     response?: string;
-    resolvedAt?: Timestamp;
+    resolvedAt?: Date;
 }
 
 export type Earning = {
@@ -88,7 +89,7 @@ export type Earning = {
   amount: number;
   currency: 'gold' | 'diamond';
   post?: Post;
-  timestamp: Timestamp;
+  timestamp: Date;
 };
 
 export type Song = {
@@ -144,8 +145,8 @@ export type Story = {
     avatar: ImagePlaceholder;
   };
   pages: StoryPage[];
-  createdAt: Timestamp;
-  expiresAt: Timestamp;
+  createdAt: Date;
+  expiresAt: Date;
 };
 
 export type Poll = {
@@ -165,7 +166,7 @@ export type Comment = {
   id: string;
   author: User;
   content: string;
-  createdAt: Timestamp;
+  createdAt: Date;
 };
 
 export type PostReaction = {
@@ -188,7 +189,7 @@ export type Post = {
   reactions?: PostReaction[];
   comments: Comment[];
   shares: number;
-  createdAt: Timestamp;
+  createdAt: Date;
   isPinned?: boolean;
   isBoosted?: boolean;
   isSponsored?: boolean;
@@ -222,7 +223,7 @@ export type Message = {
   voiceMemo?: VoiceMemo;
   poll?: Poll;
   document?: DocumentAttachment;
-  timestamp: Timestamp;
+  timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   reactions: MessageReaction[];
 };
@@ -245,8 +246,9 @@ export type Conversation = {
   avatar?: ImagePlaceholder; // Group avatar
   participants: User[];
   participantIds?: string[]; // For Firestore querying
+  messages?: Message[];
   adminIds?: string[]; // For group chats
-  lastMessageTimestamp?: Timestamp; // For sorting
+  lastMessageTimestamp?: Date; // For sorting
   lastMessageContent?: string;
   unreadCount: number;
   isPinned?: boolean;
@@ -263,7 +265,7 @@ export type CallSession = {
   receiver: Pick<User, 'id' | 'name' | 'avatar'>;
   status: 'ringing' | 'answered' | 'declined' | 'missed' | 'ended';
   type: 'audio' | 'video';
-  createdAt: Timestamp;
+  createdAt: Date;
 };
 
 
@@ -334,7 +336,7 @@ export type PurchaseRequest = {
   user: User;
   transaction: Transaction;
   screenshot: string;
-  timestamp: Timestamp;
+  timestamp: Date;
   status: 'pending' | 'approved' | 'rejected';
 };
 
@@ -347,7 +349,7 @@ export type PayoutRequest = {
     provider: 'orange' | 'mtn';
     accountName: string;
     accountNumber: string;
-    timestamp: Timestamp;
+    timestamp: Date;
     status: 'pending' | 'completed' | 'rejected' | 'processing' | 'cancelled';
 };
 
@@ -384,7 +386,7 @@ export type ConversionRates = {
 type BaseNotification = {
   id: string;
   userId: string;
-  timestamp: Timestamp;
+  timestamp: Date;
   read: boolean;
 };
 
@@ -434,6 +436,7 @@ export type AppNotification =
   
 // --- End Notification Types ---
 
+export { mockUsers, mockArtists, mockAlbums, mockSongs, allMockSongs, mockPlaylists, mockPosts, mockStories, mockHighlights, mockComments, mockConversations, mockNotifications, mockTrendingItems, isUserVerified, isSuperAdmin } from './mock-data';
 
 export let allMockThemes: ConversationTheme[] = [
   { name: 'default', displayName: 'Default', color: { primary: 'hsl(var(--primary))', primaryForeground: 'hsl(var(--primary-foreground))' }, previewImage: 'https://picsum.photos/seed/default-theme/400/400' },

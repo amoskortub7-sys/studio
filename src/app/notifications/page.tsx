@@ -5,7 +5,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, WelcomeNotification, User } from '@/lib/data';
+import { AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles, Loader2 } from 'lucide-react';
@@ -51,7 +51,7 @@ export default function NotificationsPage() {
   const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
   notifications.forEach(notif => {
-    const timestamp = notif.timestamp.toDate();
+    const timestamp = new Date(notif.timestamp);
     if (timestamp >= oneWeekAgo) {
       if (timestamp.getDate() === now.getDate() && timestamp.getMonth() === now.getMonth() && timestamp.getFullYear() === now.getFullYear()) {
         today.push(notif);
@@ -180,7 +180,7 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
                 {icon}
                 <div className="flex-1 space-y-1">
                     <div className="text-sm">{text}</div>
-                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(notification.timestamp.toDate(), { addSuffix: true })}</p>
+                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true })}</p>
                 </div>
                 {secondaryContent}
             </div>

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -31,9 +30,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
 import { type Conversation, type User as UserType, type CallSession, mockUsers, mockConversations } from '@/lib/data';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CreatePostForm } from './create-post-form';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +49,6 @@ import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from './splash-screen';
-import { AnimatePresence } from 'framer-motion';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
 
@@ -165,8 +163,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   
   const handleCreateConversation = async (participants: UserType[]) => {
     if (!currentUser) return;
+    
+    // Check if a direct message conversation already exists
+    if (participants.length === 2) {
+      const otherParticipant = participants.find(p => p.id !== currentUser.id);
+      const existingConvo = conversations.find(c => 
+        c.type === 'direct' &&
+        c.participants.length === 2 &&
+        c.participants.some(p => p.id === otherParticipant?.id)
+      );
+      if (existingConvo) {
+        router.push(`/messages?conversationId=${existingConvo.id}`);
+        return;
+      }
+    }
+    
+    // Create new conversation
+    const newConvo: Conversation = {
+      id: `convo-${Date.now()}`,
+      type: participants.length > 2 ? 'group' : 'direct',
+      name: participants.length > 2 ? 'New Group' : undefined,
+      participants: participants,
+      unreadCount: 0,
+      lastMessageTimestamp: new Date(),
+    };
+    setConversations(prev => [newConvo, ...prev]);
     toast({ title: "Conversation created (mock)"});
-    router.push(`/messages?conversationId=${mockConversations[0].id}`);
+    router.push(`/messages?conversationId=${newConvo.id}`);
   };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
@@ -200,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIncomingCall,
   };
   
-  const showSplashScreen = authIsLoading || (!isPublicPage && !currentUser);
+  const showSplashScreen = authIsLoading;
   
   if (!splashScreenFinished && showSplashScreen) {
       return (

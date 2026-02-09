@@ -46,7 +46,7 @@ import {
     Download,
     FileText,
 } from 'lucide-react';
-import { getImage, allMockThemes } from '@/lib/data';
+import { getImage, allMockThemes, mockUsers } from '@/lib/data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll, DocumentAttachment, CallSession } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,8 +77,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
 import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
 import { sendMessageToDb, createCallSession } from '@/services/chatService';
 import { uploadFile } from '@/services/storageService';
 
@@ -91,7 +89,7 @@ export default function MessagesPage() {
   const selectedConversationId = searchParams.get('conversationId');
 
   if (!appContext) return null;
-  const { currentUser, isFreeMode, conversations, updateConversation, createConversation } = appContext;
+  const { currentUser, isFreeMode, conversations, updateConversation, createConversation, setIncomingCall } = appContext;
 
   const selectedConvo = React.useMemo(() => {
     return conversations.find(c => c.id === selectedConversationId);
@@ -148,7 +146,7 @@ export default function MessagesPage() {
   if (isMobile && selectedConvo && currentUser) {
     return (
       <div className="h-screen">
-        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+        <ChatView conversation={selectedConvo} onBack={handleBack} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode} setIncomingCall={setIncomingCall} />
       </div>
     );
   }
@@ -171,7 +169,7 @@ export default function MessagesPage() {
 
       <div className="hidden flex-1 flex-col md:flex">
         {selectedConvo && currentUser ? (
-          <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode}/>
+          <ChatView conversation={selectedConvo} onUpdateConversation={updateConversation} currentUser={currentUser} getParticipant={getParticipant} isFreeMode={isFreeMode} setIncomingCall={setIncomingCall}/>
         ) : (
           <div className="flex h-full items-center justify-center bg-secondary/30">
             <div className="text-center">
@@ -288,9 +286,9 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
     return message;
   };
 
-  const formatTimestamp = (timestamp?: Timestamp) => {
+  const formatTimestamp = (timestamp?: Date) => {
     if (!timestamp) return '';
-    const date = timestamp.toDate();
+    const date = new Date(timestamp);
     if (isToday(date)) return format(date, 'p');
     if (isYesterday(date)) return 'Yesterday';
     return format(date, 'P');
@@ -364,9 +362,9 @@ function ConversationItem({ convo, isSelected, onClick, onUpdateConversation, ge
   );
 }
 
-function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean;}) {
+function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode, setIncomingCall }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean; setIncomingCall: (call: CallSession | null) => void;}) {
     const router = useRouter();
-    const [messages, setMessages] = React.useState<Message[]>([]);
+    const [messages, setMessages] = React.useState<Message[]>(conversation.messages || []);
     const [newMessage, setNewMessage] = React.useState('');
     const scrollAreaRef = React.useRef<HTMLDivElement>(null);
     const [isRecording, setIsRecording] = React.useState(false);
@@ -401,31 +399,21 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
     const audioChunksRef = React.useRef<Blob[]>([]);
 
-
     React.useEffect(() => {
-        if (!db || !conversation.id) return;
-        
-        const messagesRef = collection(db, 'conversations', conversation.id, 'messages');
-        const q = query(messagesRef, orderBy('timestamp', 'asc'));
+        setMessages(conversation.messages || []);
+    }, [conversation]);
 
-        const unsubscribe = onSnapshot(q, (querySnapshot) => {
-            const newMessages: Message[] = [];
-            querySnapshot.forEach((doc) => {
-                newMessages.push({ id: doc.id, ...doc.data() } as Message);
-            });
-            setMessages(newMessages);
-        });
-
-        // Cleanup listener on unmount
-        return () => unsubscribe();
-    }, [conversation.id]);
 
     const sendMessage = async (messageData: Partial<Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>>) => {
         if (!currentUser) return;
         
-        const messagePayload = {
+        const messagePayload: Message = {
+            id: `msg-${Date.now()}`,
             sender: currentUser,
             content: '',
+            timestamp: new Date(),
+            status: 'sent',
+            reactions: [],
             ...messageData,
         };
 
@@ -436,10 +424,11 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
         try {
             await sendMessageToDb(conversation.id, messagePayload);
+            const updatedConvo = { ...conversation, messages: [...(conversation.messages || []), messagePayload], lastMessageTimestamp: messagePayload.timestamp, lastMessageContent: messagePayload.content || 'Media' };
+            onUpdateConversation(updatedConvo);
         } catch (error) {
             console.error("Failed to send message:", error);
             toast({ variant: 'destructive', title: 'Message failed to send.' });
-            // Optionally, handle re-sending or show error on the message itself
         }
     };
 
@@ -454,15 +443,19 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         }
     }
     
-    const handleStartCall = async (type: 'audio' | 'video') => {
+    const handleStartCall = (type: 'audio' | 'video') => {
         if (!participant) return;
-        try {
-            const sessionId = await createCallSession(currentUser, participant, type, conversation.id);
-            router.push(`/call?callSessionId=${sessionId}`);
-        } catch (error) {
-            console.error("Failed to start call", error);
-            toast({ variant: "destructive", title: "Could not start call." });
-        }
+        const mockCall: CallSession = {
+          id: `call-${Date.now()}`,
+          channelName: `channel-${Date.now()}`,
+          caller: currentUser,
+          receiver: participant,
+          status: 'ringing',
+          type: type,
+          createdAt: new Date(),
+        };
+        setIncomingCall(mockCall);
+        toast({ title: 'Simulating incoming call...' });
     };
 
     const handleReaction = (messageId: string, emoji: string) => {
@@ -672,7 +665,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
 
     const renderMessageGroup = (group: Message[], groupIndex: number, allGroups: Message[][]) => {
         if (!group[0].timestamp) return null;
-        const messageDate = (group[0].timestamp as unknown as Timestamp).toDate();
+        const messageDate = new Date(group[0].timestamp);
         let dateLabel;
         
         const unreadMessageIndex = messages.findIndex(m => m.status !== 'read');
@@ -690,7 +683,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
            const prevGroup = allGroups[groupIndex - 1];
            if (prevGroup && prevGroup[0].timestamp) {
                const lastMessageOfPrevGroup = prevGroup[prevGroup.length - 1];
-               if (isSameDay(messageDate, (lastMessageOfPrevGroup.timestamp as unknown as Timestamp).toDate())) {
+               if (isSameDay(messageDate, new Date(lastMessageOfPrevGroup.timestamp))) {
                    showDate = false;
                }
            }
@@ -723,7 +716,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     const messageGroups = messages.reduce((groups, message) => {
         if (!message.timestamp) return groups;
         const lastGroup = groups[groups.length - 1];
-        if (lastGroup && lastGroup[0].timestamp && isSameDay((lastGroup[0].timestamp as unknown as Timestamp).toDate(), (message.timestamp as unknown as Timestamp).toDate())) {
+        if (lastGroup && lastGroup[0].timestamp && isSameDay(new Date(lastGroup[0].timestamp), new Date(message.timestamp))) {
             lastGroup.push(message);
         } else {
             groups.push([message]);
@@ -737,14 +730,14 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         const nextMessage = group[index + 1];
         const isOwn = msg.sender.id === currentUser.id;
         
-        const msgTimestamp = (msg.timestamp as unknown as Timestamp).toDate();
-        const prevMsgTimestamp = prevMessage?.timestamp ? (prevMessage.timestamp as unknown as Timestamp).toDate() : null;
-        const nextMsgTimestamp = nextMessage?.timestamp ? (nextMessage.timestamp as unknown as Timestamp).toDate() : null;
+        const msgTimestamp = new Date(msg.timestamp);
+        const prevMsgTimestamp = prevMessage?.timestamp ? new Date(prevMessage.timestamp) : null;
+        const nextMsgTimestamp = nextMessage?.timestamp ? new Date(nextMessage.timestamp) : null;
 
         const isFirstInGroup = !prevMessage || prevMessage.sender.id !== msg.sender.id || (prevMsgTimestamp && (msgTimestamp.getTime() - prevMsgTimestamp.getTime() > 60000));
         const isLastInGroup = !nextMessage || nextMessage.sender.id !== msg.sender.id || (nextMsgTimestamp && (nextMsgTimestamp.getTime() - msgTimestamp.getTime() > 60000));
 
-        if (!msg.sender || (msg.content.includes('call ended'))) {
+        if (!msg.sender || (msg.content && msg.content.includes('call ended'))) {
             return (
                 <div key={msg.id} className="flex justify-center my-2">
                     <div className="text-xs text-muted-foreground bg-secondary rounded-full px-3 py-1">
@@ -1179,8 +1172,8 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
     };
 
     const mediaMessages = React.useMemo(() => {
-        return []; // Messages are no longer stored on the conversation object
-    }, []);
+        return (conversation.messages || []).filter(m => m.image);
+    }, [conversation.messages]);
 
 
     return (
@@ -1275,7 +1268,7 @@ function GroupMembersDialog({ conversation, children, onUpdateConversation, curr
                                 <div className="grid grid-cols-3 gap-1 p-2">
                                 {mediaMessages.map(msg => (
                                     <div key={msg.id} className="relative aspect-square">
-                                        <Image src={msg.image!.imageUrl} alt="Shared media" fill className="object-cover rounded-md"/>
+                                        {msg.image && <Image src={msg.image!.imageUrl} alt="Shared media" fill className="object-cover rounded-md"/>}
                                     </div>
                                 ))}
                                 </div>

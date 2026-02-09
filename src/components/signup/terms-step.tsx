@@ -7,9 +7,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { auth } from '@/lib/firebase';
-import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { createUserDocument } from '@/services/userService';
 import { ScrollArea } from '../ui/scroll-area';
 
 interface StepProps {
@@ -65,28 +62,13 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
   const { toast } = useToast();
 
   const handleSignup = async () => {
-    if (!auth) {
-        toast({ variant: 'destructive', title: 'Authentication service is not available.' });
-        return;
-    }
     setIsLoading(true);
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      
-      await createUserDocument(userCredential.user, data);
-
-      await sendEmailVerification(userCredential.user);
-
-      nextStep();
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign Up Failed',
-        description: error.message,
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    // Mock creating user and sending verification email
+    setTimeout(() => {
+        toast({ title: "Verification Email Sent (Mock)" });
+        nextStep();
+        setIsLoading(false);
+    }, 1500);
   };
 
   return (

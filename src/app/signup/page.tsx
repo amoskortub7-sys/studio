@@ -4,7 +4,6 @@
 import * as React from 'react';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { Progress } from '@/components/ui/progress';
-
 import { NameStep } from '@/components/signup/name-step';
 import { DobGenderStep } from '@/components/signup/dob-gender-step';
 import { CredentialsStep } from '@/components/signup/credentials-step';
@@ -58,7 +57,7 @@ export default function SignupPage() {
         <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
       </div>
       <div className="w-full max-w-sm space-y-6">
-        {step < totalSteps && <Progress value={progress} />}
+        {step < totalSteps && <Progress value={progress} className="[&>div]:bg-primary" />}
         {renderStep()}
       </div>
       <p className="absolute bottom-8 text-sm text-muted-foreground">

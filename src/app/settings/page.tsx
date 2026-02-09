@@ -38,7 +38,6 @@ import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/us
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { languages, countries } from '@/lib/countries-languages';
-import { auth } from '@/lib/firebase';
 
 
 export default function SettingsPage() {
@@ -110,8 +109,9 @@ export default function SettingsPage() {
   }
 
   const handleLogout = () => {
-    if (auth) {
-      auth.signOut();
+    // This is now a frontend-only operation
+    if (appContext) {
+      appContext.setCurrentUser(null);
     }
     toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
     router.push('/login');
@@ -480,7 +480,7 @@ function LoginActivityDialog({ children }: { children: React.ReactNode }) {
         <DialogHeader>
           <DialogTitle>Login Activity</DialogTitle>
           <DialogDescription>
-            Session management is an administrative feature in Firebase and is not available on the client. This feature will be available in a future version.
+            This is a mock UI. In a real application, this would show active sessions and allow you to log out of other devices.
           </DialogDescription>
         </DialogHeader>
       </DialogContent>
@@ -695,7 +695,7 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
                                         <div>
                                             <p className="font-bold">{tx.package || tx.type} ({tx.amount || tx.cost})</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {format(tx.date.toDate(), 'MMM d, yyyy')} • {tx.price}
+                                                {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
                                             </p>
                                         </div>
                                     </div>
@@ -1054,28 +1054,11 @@ export function ContactSupportDialog({ user, children }: { user: UserType, child
 
 function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
-  const [providers, setProviders] = React.useState<string[]>([]);
-  const user = auth?.currentUser;
 
-  React.useEffect(() => {
-    if (user) {
-        const providerIds = user.providerData.map(p => p.providerId);
-        setProviders(providerIds);
-    }
-  }, [user]);
-  
   const handleUnlink = (provider: string) => {
     toast({ variant: 'destructive', title: 'Unlinking is not supported yet.' });
   };
   
-  const getProviderName = (providerId: string) => {
-      if (providerId.includes('google')) return 'Google';
-      if (providerId.includes('facebook')) return 'Facebook';
-      if (providerId.includes('apple')) return 'Apple';
-      if (providerId.includes('password')) return 'Email/Password';
-      return providerId;
-  }
-
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
@@ -1083,22 +1066,15 @@ function LinkedAccountsDialog({ children }: { children: React.ReactNode }) {
         <DialogHeader>
           <DialogTitle>Linked Accounts</DialogTitle>
           <DialogDescription>
-            Manage third-party accounts linked to your VIMore profile for login.
+            Manage third-party accounts linked to your VIMore profile for login. This is a mock-up.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {providers.length > 0 ? (
-            providers.map(providerId => (
-              <div key={providerId} className="flex items-center p-3 rounded-lg border">
+            <div className="flex items-center p-3 rounded-lg border">
                 <div className="flex-1 flex items-center gap-4">
-                  <p className="font-semibold capitalize">{getProviderName(providerId)}</p>
+                  <p className="font-semibold capitalize">Email/Password</p>
                 </div>
-                {providerId !== 'password' && <Button variant="destructive" disabled>Unlink</Button>}
-              </div>
-            ))
-          ) : (
-             <p className="text-sm text-muted-foreground text-center">No accounts are linked.</p>
-          )}
+            </div>
           <Button variant="outline" className="w-full" disabled>
             <PlusCircle className="mr-2 h-4 w-4" /> Link Another Account
           </Button>

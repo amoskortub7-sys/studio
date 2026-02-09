@@ -356,7 +356,7 @@ function TransactionHistory({ userId }: { userId: string }) {
                                     <div>
                                         <p className="font-bold">{tx.package} Package ({tx.amount})</p>
                                         <p className="text-xs text-muted-foreground">
-                                            {format(tx.date.toDate(), 'MMM d, yyyy')} • {tx.price}
+                                            {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
                                         </p>
                                     </div>
                                 </div>

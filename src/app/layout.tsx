@@ -1,26 +1,31 @@
-
 import type { Metadata } from 'next';
 import './globals.css';
 import { cn } from '@/lib/utils';
-import { AppShell } from '@/components/app-shell';
+import { AppShell } from './app-shell';
 import { Toaster } from '@/components/ui/toaster';
 import { AppProviders } from '@/components/app-providers';
 import { Suspense } from 'react';
 import { PageTransitionIndicator } from '@/components/page-transition-indicator';
 import { ThemeProvider } from '@/components/theme-provider';
+import { NextIntlClientProvider } from 'next-intl';
+import { getMessages } from 'next-intl/server';
 
 export const metadata: Metadata = {
   title: 'VIMore',
   description: 'A new social media experience.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
+  params: { locale },
 }: Readonly<{
   children: React.ReactNode;
+  params: { locale: string };
 }>) {
+  const messages = await getMessages();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -37,12 +42,14 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AppProviders>
-            <AppShell>
-              {children}
-            </AppShell>
-            <Toaster />
-          </AppProviders>
+          <NextIntlClientProvider messages={messages}>
+            <AppProviders>
+              <AppShell>
+                {children}
+              </AppShell>
+              <Toaster />
+            </AppProviders>
+          </NextIntlClientProvider>
         </ThemeProvider>
       </body>
     </html>

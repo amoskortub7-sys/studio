@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/context/app-context';
+import { CreatePostForm } from '@/components/create-post-form';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
@@ -63,6 +64,7 @@ export default function HomePage() {
   return (
     <div className="container mx-auto max-w-2xl py-4 sm:py-6">
       <div className="flex flex-col gap-4">
+        {currentUser && <CreatePostForm user={currentUser}/>}
         <Stories />
         {renderFeed()}
       </div>
