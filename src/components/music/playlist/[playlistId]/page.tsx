@@ -5,7 +5,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound, useRouter } from 'next/navigation';
-import { PlayCircle, Shuffle, Gift, Download, Heart, Loader2 } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Heart, Loader2, Plus, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -13,22 +13,26 @@ import { GiftingDialog } from '@/components/gifting-dialog';
 import { SupportDialog } from '@/components/support-dialog';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { getPlaylistById } from '@/services/musicService';
+import { toggleSavePlaylist } from '@/services/userService';
 import { getUser } from '@/services/userService';
 import type { Playlist, User } from '@/lib/data';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { canUserBeTipped } from '@/lib/monetization-rules';
+import { useToast } from '@/hooks/use-toast';
 
 
 export default function PlaylistPage({ params }: { params: { playlistId: string } }) {
-  const { playSong, downloadPlaylist } = useMusicPlayer();
+  const { playSong } = useMusicPlayer();
   const { playlistId } = params;
+  const { toast } = useToast();
   
   const [playlist, setPlaylist] = React.useState<Playlist | null>(null);
   const [creator, setCreator] = React.useState<User | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isSaved, setIsSaved] = React.useState(false);
   
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
+  const { currentUser, setCurrentUser } = appContext || {};
 
   React.useEffect(() => {
     const fetchPlaylist = async () => {
@@ -40,13 +44,16 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
                 const fetchedCreator = await getUser(fetchedPlaylist.createdBy);
                 setCreator(fetchedCreator);
             }
+            if (currentUser?.savedPlaylistIds?.includes(playlistId)) {
+                setIsSaved(true);
+            }
         } else {
             notFound();
         }
         setIsLoading(false);
     };
     fetchPlaylist();
-  }, [playlistId]);
+  }, [playlistId, currentUser]);
 
 
   if (isLoading || !playlist || !currentUser) {
@@ -59,11 +66,22 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
     }
   };
 
-  const handleDownloadPlaylist = () => {
-    if (playlist.songs.length > 0) {
-      downloadPlaylist(playlist.songs);
+  const handleToggleSave = async () => {
+    if (!currentUser || !setCurrentUser) return;
+    const wasSaved = isSaved;
+    setIsSaved(!wasSaved);
+    try {
+        await toggleSavePlaylist(currentUser.id, playlistId, !wasSaved);
+        const newSavedPlaylistIds = wasSaved
+            ? currentUser.savedPlaylistIds?.filter(id => id !== playlistId)
+            : [...(currentUser.savedPlaylistIds || []), playlistId];
+        setCurrentUser({ ...currentUser, savedPlaylistIds: newSavedPlaylistIds });
+        toast({ title: wasSaved ? 'Removed from your library' : 'Saved to your library' });
+    } catch (e) {
+        setIsSaved(wasSaved);
+        toast({ variant: 'destructive', title: 'Could not save playlist.' });
     }
-  }
+  };
   
   const isOwnPlaylist = creator?.id === currentUser.id;
   const canBeTipped = creator ? canUserBeTipped(creator) : false;
@@ -97,13 +115,9 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
                 <PlayCircle className="h-6 w-6"/>
                 Play
             </Button>
-             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2">
-                <Shuffle className="h-6 w-6"/>
-                Shuffle
-            </Button>
-            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleDownloadPlaylist}>
-                <Download className="h-6 w-6"/>
-                Download
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleToggleSave}>
+                {isSaved ? <Check className="h-6 w-6"/> : <Plus className="h-6 w-6"/>}
+                {isSaved ? 'Saved' : 'Save'}
             </Button>
              {creator && !isOwnPlaylist && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>

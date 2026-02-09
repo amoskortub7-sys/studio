@@ -41,9 +41,6 @@ interface MusicPlayerContextType extends MusicPlayerState {
   setPlayerState: (state: Partial<MusicPlayerState>) => void;
   seek: (progress: number) => void;
   stopAndClearPlayer: () => void;
-  downloadSong: (song: Song) => void;
-  downloadPlaylist: (songs: Song[]) => void;
-  isDownloaded: (songId: string) => boolean;
 }
 
 const initialState: MusicPlayerState = {
@@ -255,20 +252,9 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setPlayerState({ interstitialRequest: null });
   };
 
-  // Mock download functionality
-  const downloadSong = (song: Song) => {
-    toast({ title: "Offline mode removed.", description: "Downloading songs is no longer supported." });
-  };
-  
-  const downloadPlaylist = (songs: Song[]) => {
-     toast({ title: "Offline mode removed.", description: "Downloading playlists is no longer supported." });
-  };
-  
-  const isDownloaded = (songId: string) => false;
-
 
   return (
-    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer, downloadSong, downloadPlaylist, isDownloaded }}>
+    <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
       {state.interstitialRequest && <InterstitialAd onClose={handleAdClose} adCount={state.interstitialRequest.adCount} />}
