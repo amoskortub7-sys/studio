@@ -1,5 +1,4 @@
 
-import type {NextConfig} from 'next';
 import withNextIntl from 'next-intl/plugin';
 
 const securityHeaders = [
@@ -35,7 +34,7 @@ const securityHeaders = [
   }
 ];
 
-const nextConfig: NextConfig = {
+const nextConfig = {
   /* config options here */
   typescript: {
     ignoreBuildErrors: true,
