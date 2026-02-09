@@ -1,3 +1,4 @@
+
 'use client';
 
 import { VIMoreLogo } from './icons/logo';
@@ -74,14 +75,12 @@ export function SplashScreen({ isFinished, onExitComplete }: SplashScreenProps) 
           key="splash"
           variants={containerVariants}
           initial="initial"
+          animate="animate" // Added animate prop to ensure it plays on entry
           exit="exit"
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background"
         >
           <motion.div
             variants={contentVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
             className="flex flex-col items-center justify-center gap-4"
           >
             <motion.div variants={childVariants}>
@@ -111,9 +110,6 @@ export function SplashScreen({ isFinished, onExitComplete }: SplashScreenProps) 
           <motion.div 
             className="absolute bottom-10 text-sm text-muted-foreground"
             variants={footerVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
           >
             <p>From Media Tech Liberia</p>
           </motion.div>
