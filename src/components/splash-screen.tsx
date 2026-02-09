@@ -75,7 +75,7 @@ export function SplashScreen({ isFinished, onExitComplete }: SplashScreenProps) 
           key="splash"
           variants={containerVariants}
           initial="initial"
-          animate="animate" // Added animate prop to ensure it plays on entry
+          animate="animate" 
           exit="exit"
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background"
         >

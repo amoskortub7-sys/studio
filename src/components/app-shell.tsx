@@ -75,6 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [incomingCall, setIncomingCall] = React.useState<CallSession | null>(null);
 
   const [authIsLoading, setAuthIsLoading] = React.useState(true);
+  const [splashScreenFinished, setSplashScreenFinished] = React.useState(false);
 
   const publicPages = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-action'];
   const isPublicPage = publicPages.some(page => pathname.startsWith(page));
@@ -331,15 +332,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIncomingCall,
   };
   
-  // Show splash screen only during initial auth load.
-  if (authIsLoading) {
-    return <SplashScreen isFinished={false} />;
-  }
+  const showSplashScreen = authIsLoading || (!isPublicPage && !currentUser);
   
-  // If not on a public page and not logged in, wait for redirect.
-  // This prevents flashing content.
-  if (!isPublicPage && !currentUser) {
-    return null; 
+  if (!splashScreenFinished && showSplashScreen) {
+      return (
+        <SplashScreen
+          isFinished={!showSplashScreen}
+          onExitComplete={() => setSplashScreenFinished(true)}
+        />
+      );
   }
 
   if (isPublicPage) {
@@ -348,7 +349,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   
   // This should not be reachable if the logic is correct, but as a safeguard:
   if (!currentUser) {
-     return null;
+     return (
+         <div className="flex h-screen w-full items-center justify-center bg-background">
+            <p>Redirecting to login...</p>
+         </div>
+      )
   }
 
   const renderApp = () => (
@@ -648,7 +653,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 const mobileNavItems = [
   { href: '/', label: 'Home', icon: Home, key: 'home' },
-  { href: '/music', label: 'Music', icon: Music, key: 'music' },
+  { href: '/music', label: 'Music', icon: Music, key: 'reels' },
   { href: '/reels', label: 'Reels', icon: Video, key: 'reels' },
   { href: '/messages', label: 'Messages', icon: MessageCircle, key: 'messages' },
   { href: '/notifications', label: 'Notifications', icon: Bell, key: 'notifications' },
