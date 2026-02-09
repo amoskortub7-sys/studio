@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -431,11 +432,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </div>
                         <Separator />
                         <nav className="flex-1 p-2 overflow-y-auto">
-                            {installPromptEvent && (
-                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3" onClick={handleInstallClick}>
-                                    <Download /> Install App
-                                </Button>
-                            )}
                             <Link href={`/profile/${currentUser.username}`} onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <User /> Profile
@@ -487,6 +483,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                              <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3 text-red-500 hover:text-red-500" onClick={handleLogout}>
                                 <LogOut /> Log out
                             </Button>
+                            {installPromptEvent && (
+                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3" onClick={handleInstallClick}>
+                                    <Download /> Install App
+                                </Button>
+                            )}
                             <p className="text-center text-xs text-muted-foreground pt-4">
                                 From Media Tech Liberia
                             </p>
