@@ -1,9 +1,10 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Play, Download, Check, Loader2, PlusCircle } from 'lucide-react';
+import { Play, Check, Loader2, PlusCircle } from 'lucide-react';
 import { PageHeader } from '@/components/music/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -24,7 +25,6 @@ import { getFollowing } from '@/services/userService';
 import { getSavedAlbums, getSavedPlaylists, getSongsByIds } from '@/services/musicService';
 import { useToast } from '@/hooks/use-toast';
 import { CreatePlaylistDialog } from '@/components/music/create-playlist-dialog';
-import { getOfflineSongs } from '@/lib/offline-db';
 
 export default function LibraryPage() {
   const { likedSongs } = useMusicPlayer();
@@ -36,22 +36,8 @@ export default function LibraryPage() {
   const [savedPlaylists, setSavedPlaylists] = React.useState<Playlist[]>([]);
   const [savedAlbums, setSavedAlbums] = React.useState<Album[]>([]);
   const [likedSongsList, setLikedSongsList] = React.useState<Song[]>([]);
-  const [downloadedSongsList, setDownloadedSongsList] = React.useState<Song[]>([]);
   
   const [isOnlineDataLoading, setIsOnlineDataLoading] = React.useState(true);
-  const [isDownloadsLoading, setIsDownloadsLoading] = React.useState(true);
-
-  // Effect to handle offline data (downloads)
-  React.useEffect(() => {
-    setIsDownloadsLoading(true);
-    getOfflineSongs().then(offlineSongs => {
-      setDownloadedSongsList(offlineSongs);
-      setIsDownloadsLoading(false);
-    }).catch(() => {
-      setIsDownloadsLoading(false);
-      toast({ variant: 'destructive', title: 'Could not load downloaded songs.' });
-    });
-  }, []);
 
   // Effect to handle online data
   React.useEffect(() => {
@@ -70,7 +56,7 @@ export default function LibraryPage() {
             followingPromise, 
             albumsPromise, 
             playlistsPromise, 
-            likedSongsPromise
+            fetchedLikedSongs
         ]);
 
         setFollowedArtists(following.filter(u => u.role === 'artist'));
@@ -113,11 +99,6 @@ export default function LibraryPage() {
               <TabsTrigger value="songs">Liked</TabsTrigger>
               <TabsTrigger value="albums">Albums</TabsTrigger>
               <TabsTrigger value="artists">Artists</TabsTrigger>
-              <TabsTrigger value="downloads">
-                  <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4" /> Downloads
-                  </div>
-              </TabsTrigger>
             </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -168,10 +149,6 @@ export default function LibraryPage() {
                 <EmptyState message="You haven't followed any artists yet." />
             )}
           </div>
-        </TabsContent>
-
-        <TabsContent value="downloads" className="mt-6">
-            <SongListWithPlay songList={downloadedSongsList} playlistTitle="Downloaded Songs" isLoading={isDownloadsLoading} />
         </TabsContent>
       </Tabs>
     </div>

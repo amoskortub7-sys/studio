@@ -1,10 +1,11 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound, useRouter } from 'next/navigation';
-import { PlayCircle, Shuffle, Gift, Download, Heart, Loader2, Plus, Check } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Heart, Loader2, Plus, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -21,7 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 
 
 export default function PlaylistPage({ params }: { params: { playlistId: string } }) {
-  const { playSong, downloadPlaylist } = useMusicPlayer();
+  const { playSong } = useMusicPlayer();
   const { playlistId } = params;
   const { toast } = useToast();
   
@@ -64,12 +65,6 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
       playSong(playlist.songs[0], playlist.songs);
     }
   };
-
-  const handleDownloadPlaylist = () => {
-    if (playlist.songs.length > 0) {
-      downloadPlaylist(playlist.songs);
-    }
-  }
 
   const handleToggleSave = async () => {
     if (!currentUser || !setCurrentUser) return;
@@ -123,10 +118,6 @@ export default function PlaylistPage({ params }: { params: { playlistId: string 
             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleToggleSave}>
                 {isSaved ? <Check className="h-6 w-6"/> : <Plus className="h-6 w-6"/>}
                 {isSaved ? 'Saved' : 'Save'}
-            </Button>
-            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleDownloadPlaylist}>
-                <Download className="h-6 w-6"/>
-                Download
             </Button>
              {creator && !isOwnPlaylist && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -15,7 +16,6 @@ import {
   Mic,
   ListMusic,
   Repeat1,
-  Download,
   Wallet,
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
@@ -45,8 +45,6 @@ export function NowPlaying() {
     trackProgress,
     setPlayerState,
     seek,
-    downloadSong,
-    isDownloaded,
   } = useMusicPlayer();
   
   const controls = useAnimation();
@@ -78,10 +76,6 @@ export function NowPlaying() {
       controls.start({ y: 0 });
     }
   };
-
-  const handleDownload = () => {
-    downloadSong(currentSong);
-  }
   
   const canBeTipped = currentSong.artist.followers >= 10000;
   const isOwnSong = currentSong.artist.id === currentUser.id;
@@ -179,9 +173,6 @@ export function NowPlaying() {
                     </button>
                 </SupportDialog>
             )}
-            <button onClick={handleDownload} disabled={isDownloaded(currentSong.id)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground disabled:text-primary disabled:cursor-not-allowed">
-                <Download className="h-5 w-5"/> {isDownloaded(currentSong.id) ? 'Downloaded' : 'Download'}
-            </button>
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <ListMusic className="h-5 w-5"/> Queue
             </button>

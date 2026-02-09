@@ -1,8 +1,9 @@
 
+
 'use client';
 
 import Image from 'next/image';
-import { MoreHorizontal, Play, Download, Check, Plus } from 'lucide-react';
+import { MoreHorizontal, Play, Plus } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import type { Song } from '@/lib/data';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,7 @@ interface SongListItemProps {
 }
 
 export function SongListItem({ song, playlist, index }: SongListItemProps) {
-  const { playSong, currentSong, isPlaying, downloadSong, isDownloaded } = useMusicPlayer();
+  const { playSong, currentSong, isPlaying } = useMusicPlayer();
   const isActive = currentSong?.id === song.id;
   const { toast } = useToast();
 
@@ -26,15 +27,6 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
     playSong(song, playlist);
   };
   
-  const handleDownload = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if(isDownloaded(song.id)) {
-        toast({ title: 'Already downloaded', description: 'This song is already in your library for offline listening.' });
-        return;
-    }
-    downloadSong(song);
-  }
-
   return (
     <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent group">
       <div className="w-6 text-center text-muted-foreground font-mono text-sm">
@@ -58,9 +50,6 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
       </div>
       <div className="text-sm text-muted-foreground font-mono">{song.duration}</div>
       <div className="flex items-center">
-        <button onClick={handleDownload} className={cn("p-2 text-muted-foreground hover:text-foreground", isDownloaded(song.id) && "text-primary")}>
-            {isDownloaded(song.id) ? <Check className="h-5 w-5" /> : <Download className="h-5 w-5" />}
-        </button>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button className="p-2 text-muted-foreground hover:text-foreground">

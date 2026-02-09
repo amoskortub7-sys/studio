@@ -1,10 +1,11 @@
 
+
 'use client';
 
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound, useRouter } from 'next/navigation';
-import { PlayCircle, Shuffle, Gift, Download, Heart, TrendingUp, Loader2, Plus, Check } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Heart, TrendingUp, Loader2, Plus, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -20,7 +21,7 @@ import { AppContext } from '@/context/app-context';
 import { canUserBeTipped } from '@/lib/monetization-rules';
 
 export default function AlbumPage({ params }: { params: { albumId: string } }) {
-  const { playSong, downloadPlaylist } = useMusicPlayer();
+  const { playSong } = useMusicPlayer();
   const { albumId } = params;
   const { toast } = useToast();
   
@@ -69,11 +70,6 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
     }
   };
   
-  const handleDownloadAlbum = () => {
-    if (album.songs.length > 0) {
-      downloadPlaylist(album.songs);
-    }
-  }
 
   const handleToggleSave = async () => {
     if (!currentUser || !setCurrentUser) return;
@@ -126,10 +122,6 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleToggleSave}>
               {isSaved ? <Check className="h-6 w-6"/> : <Plus className="h-6 w-6"/>}
               {isSaved ? 'Saved' : 'Save'}
-            </Button>
-            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleDownloadAlbum}>
-                <Download className="h-6 w-6"/>
-                Download
             </Button>
              {creator && !isOwnAlbum && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>
