@@ -29,11 +29,11 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { UserAvatar } from './user-avatar';
+import { UserAvatar } from '@/components/user-avatar';
 import { type Conversation, type User as UserType, type CallSession, mockUsers, mockConversations } from '@/lib/data';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { CreatePostForm } from './create-post-form';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from './ui/sheet';
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { CreatePostForm } from '@/components/create-post-form';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,15 +41,15 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { useMusicPlayer } from './music/music-player-provider';
-import { MiniPlayer } from './music/mini-player';
-import { Separator } from './ui/separator';
-import { AdBanner } from './ad-banner';
-import { VIMoreLogo } from './icons/logo';
-import { Switch } from './ui/switch';
-import { Label } from './ui/label';
+import { useMusicPlayer } from '@/components/music/music-player-provider';
+import { MiniPlayer } from '@/components/music/mini-player';
+import { Separator } from '@/components/ui/separator';
+import { AdBanner } from '@/components/ad-banner';
+import { VIMoreLogo } from '@/components/icons/logo';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { SplashScreen } from './splash-screen';
+import { SplashScreen } from '@/components/splash-screen';
 import { AnimatePresence } from 'framer-motion';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';

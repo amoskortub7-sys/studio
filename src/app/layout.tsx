@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import 'nprogress/nprogress.css';
 import { cn } from '@/lib/utils';
 import { AppShell } from './app-shell';
 import { Toaster } from '@/components/ui/toaster';
