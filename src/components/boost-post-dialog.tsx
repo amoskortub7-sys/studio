@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { Slider } from './ui/slider';
 import { generateBoostPlan, manageBoost, type ManageBoostInput } from '@/ai/flows/manage-boost-flow';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { AppContext } from '@/context/app-context';
 
 
 interface BoostPostDialogProps {
@@ -68,6 +69,10 @@ const goalsConfig: Record<Required<BoostPostDialogProps>['contentType'], { value
 
 export function BoostPostDialog({ children, user, post, contentType = 'post', onBoost }: BoostPostDialogProps) {
   const { toast } = useToast();
+  const appContext = React.useContext(AppContext);
+  const { currentUser, setCurrentUser } = appContext!;
+  
+  const [isOpen, setIsOpen] = React.useState(false);
   const [step, setStep] = React.useState(1);
   
   const availableGoals = goalsConfig[contentType];
@@ -78,7 +83,6 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [aiPlan, setAiPlan] = React.useState<AiPlan | null>(null);
   
-  const [localUser, setLocalUser] = React.useState(user);
   const [isLaunching, setIsLaunching] = React.useState(false);
 
   const estimatedReach = React.useMemo(() => {
@@ -135,7 +139,7 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
   const handleLaunchBoost = async () => {
     if (!aiPlan) return;
 
-    if (localUser.diamonds < aiPlan.cost) {
+    if (currentUser.diamonds < aiPlan.cost) {
       toast({
         variant: 'destructive',
         title: 'Insufficient Diamonds',
@@ -152,20 +156,22 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
         userId: user.id,
         postId: post.id,
         budget: aiPlan.cost,
-        postContent: post.content,
+        duration: aiPlan.duration,
         goal: aiPlan.goal,
       };
 
       const result = await manageBoost(boostInput);
       
       if (result.success) {
+        if (result.newBalance !== undefined) {
+            setCurrentUser({ ...currentUser, diamonds: result.newBalance });
+        }
         toast({
           title: 'Post Boosted!',
           description: `Your post is now being shown to a wider audience for ${aiPlan.duration} days.`,
         });
-        setLocalUser(prev => ({...prev, diamonds: prev.diamonds - aiPlan.cost}));
         onBoost();
-        resetAndClose();
+        setIsOpen(false);
       } else {
         toast({
           variant: 'destructive',
@@ -185,15 +191,22 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
     }
   }
   
-  const resetAndClose = () => {
+  const resetDialog = () => {
     setStep(1);
     setAiPlan(null);
     setIsGenerating(false);
-    // The dialog's onOpenChange will handle closing.
+    setIsLaunching(false);
+    setBudget(10);
+    setDuration(7);
   }
 
   return (
-    <Dialog onOpenChange={(open) => !open && resetAndClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) {
+            resetDialog();
+        }
+    }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -229,7 +242,7 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
                         <span className="font-bold text-primary">{budget} 💎</span>
                     </Label>
                     <Slider id="budget" value={[budget]} onValueChange={(val) => setBudget(val[0])} min={5} max={50} step={1} className="mt-2" />
-                    <p className="text-xs text-muted-foreground mt-1">Your current balance: {formatNumber(localUser.diamonds)} 💎</p>
+                    <p className="text-xs text-muted-foreground mt-1">Your current balance: {formatNumber(currentUser.diamonds)} 💎</p>
                 </div>
                  <div>
                     <Label htmlFor="duration" className="font-semibold flex justify-between">
@@ -276,12 +289,10 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
                     <p><strong>Duration:</strong> {aiPlan.duration} days</p>
                 </div>
                 <DialogFooter>
-                    <DialogClose asChild>
-                         <Button onClick={handleLaunchBoost} className="w-full" disabled={isLaunching}>
-                           {isLaunching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                           Launch Boost for {aiPlan.cost} 💎
-                        </Button>
-                    </DialogClose>
+                    <Button onClick={handleLaunchBoost} className="w-full" disabled={isLaunching}>
+                        {isLaunching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Launch Boost for {aiPlan.cost} 💎
+                    </Button>
                 </DialogFooter>
             </div>
         )}

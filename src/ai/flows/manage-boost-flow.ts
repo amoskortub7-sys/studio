@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI flows for generating and managing post boosts.
@@ -5,6 +6,9 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { db } from '@/lib/firebase';
+import { doc, runTransaction, collection, addDoc, serverTimestamp, increment } from 'firebase/firestore';
+import type { User } from '@/lib/data';
 
 // --- Plan Generation Flow ---
 
@@ -62,29 +66,69 @@ export async function generateBoostPlan(input: GenerateBoostPlanInput): Promise<
 }
 
 
-// --- Campaign Launch (Mock) ---
+// --- Campaign Launch (Real) ---
 
 export type ManageBoostInput = {
     userId: string;
     postId: string;
     budget: number;
-    postContent: string;
+    duration: number;
     goal: 'reach' | 'engagement' | 'followers' | 'streams' | 'sound-usage' | 'views';
 }
 
 export type ManageBoostOutput = {
     success: boolean;
     message: string;
+    newBalance?: number;
 }
 
 export async function manageBoost(input: ManageBoostInput): Promise<ManageBoostOutput> {
-  console.log("(Mock) Launching boost campaign with input:", input);
-  
-  // Simulate AI processing and success
-  await new Promise(resolve => setTimeout(resolve, 1500));
+  const { userId, postId, budget, duration, goal } = input;
+  const userRef = doc(db, 'users', userId);
+  const campaignsCollectionRef = collection(db, 'boostCampaigns');
 
-  return {
-    success: true,
-    message: "Boost campaign launched successfully.",
-  };
+  try {
+    let newBalance = 0;
+    await runTransaction(db, async (transaction) => {
+      const userDoc = await transaction.get(userRef);
+      if (!userDoc.exists()) {
+        throw new Error("User not found.");
+      }
+
+      const userData = userDoc.data() as User;
+      if ((userData.diamonds || 0) < budget) {
+        throw new Error("Insufficient diamonds to launch campaign.");
+      }
+      
+      // 1. Debit diamonds from user
+      transaction.update(userRef, { diamonds: increment(-budget) });
+
+      newBalance = (userData.diamonds || 0) - budget;
+
+      // 2. Create campaign document
+      const newCampaignRef = doc(campaignsCollectionRef);
+      transaction.set(newCampaignRef, {
+          userId,
+          postId,
+          budget,
+          duration,
+          goal,
+          status: 'active',
+          createdAt: serverTimestamp(),
+      });
+    });
+
+    return {
+      success: true,
+      message: "Boost campaign launched successfully!",
+      newBalance,
+    };
+
+  } catch (error: any) {
+    console.error("Failed to launch boost campaign:", error);
+    return {
+      success: false,
+      message: error.message || "An unexpected error occurred while launching the campaign.",
+    };
+  }
 }

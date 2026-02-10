@@ -1,10 +1,9 @@
 
-
 'use server';
 
 import type { Post, Comment } from '@/lib/data';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, orderBy, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, orderBy, getDoc, Timestamp, limit } from 'firebase/firestore';
 import { createCommentNotification } from './notificationService';
 import { moderatePost } from '@/ai/flows/moderate-post-flow';
 
@@ -25,29 +24,78 @@ export async function getPostById(postId: string): Promise<Post | undefined> {
 
 export async function getPosts(userId?: string): Promise<Post[]> {
   const postsRef = collection(db, 'posts');
-  
-  let q;
-  if (userId) {
-    // When fetching for a specific profile, we might want to show their own posts regardless of status
-    // For now, let's keep it simple: general feed shows published, profile feed shows all from that user.
-    q = query(postsRef, where('author.id', '==', userId), orderBy('createdAt', 'desc'));
-  } else {
-    // This is the main feed, only show published posts.
-    q = query(postsRef, where('status', '==', 'published'), orderBy('createdAt', 'desc'));
-  }
+  let posts: Post[] = [];
 
-  const querySnapshot = await getDocs(q);
-  const posts: Post[] = [];
-  querySnapshot.forEach((doc) => {
-    const data = doc.data();
-    const post: Post = { 
-        id: doc.id, 
-        ...data,
-        createdAt: data.createdAt?.toDate(),
-    } as Post;
-    posts.push(post);
-  });
-  return posts;
+  if (userId) {
+    // Profile page: Fetch only user's posts, including non-published ones
+    const q = query(postsRef, where('author.id', '==', userId), orderBy('createdAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        posts.push({ id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post);
+    });
+    return posts;
+
+  } else {
+    // Main feed: Fetch regular posts and boosted posts
+
+    // 1. Fetch regular posts
+    const regularPostsQuery = query(postsRef, where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(20));
+    const regularPostsSnapshot = await getDocs(regularPostsQuery);
+    regularPostsSnapshot.forEach((doc) => {
+        const data = doc.data();
+        posts.push({ id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post);
+    });
+
+    // 2. Fetch active boosted posts
+    const campaignsRef = collection(db, 'boostCampaigns');
+    // A more robust solution might involve a backend job to mark campaigns as 'completed',
+    // but for now, we'll query recent campaigns and check expiration on the server.
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const boostedQuery = query(campaignsRef, where('status', '==', 'active'), where('createdAt', '>=', thirtyDaysAgo), limit(5));
+    const boostedCampaignsSnapshot = await getDocs(boostedQuery);
+    
+    const activeBoostedPostIds: string[] = [];
+    boostedCampaignsSnapshot.forEach(campaignDoc => {
+        const campaign = campaignDoc.data();
+        if (campaign.createdAt) {
+            const createdAt = (campaign.createdAt as Timestamp).toDate();
+            const durationInMs = campaign.duration * 24 * 60 * 60 * 1000;
+            const expiresAt = new Date(createdAt.getTime() + durationInMs);
+
+            if (expiresAt > new Date()) {
+                activeBoostedPostIds.push(campaign.postId);
+            }
+        }
+    });
+
+    // 3. Fetch the full post data for boosted posts
+    const boostedPosts: Post[] = [];
+    if (activeBoostedPostIds.length > 0) {
+        const uniqueBoostedIds = [...new Set(activeBoostedPostIds)];
+        const boostedPostPromises = uniqueBoostedIds.map(postId => getPostById(postId));
+        const results = await Promise.all(boostedPostPromises);
+        results.forEach(post => {
+            if (post && !posts.some(p => p.id === post.id)) { // Check if post exists and is not already in the feed
+                boostedPosts.push({ ...post, isSponsored: true });
+            }
+        });
+    }
+
+    // 4. Merge and return: Intersperse boosted posts into the feed
+    const finalFeed: Post[] = [];
+    let boostedIndex = 0;
+    posts.forEach((post, index) => {
+        finalFeed.push(post);
+        // Add a boosted post every 4 regular posts, if available
+        if ((index + 1) % 4 === 0 && boostedIndex < boostedPosts.length) {
+            finalFeed.push(boostedPosts[boostedIndex]);
+            boostedIndex++;
+        }
+    });
+    
+    return finalFeed;
+  }
 }
 
 export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shares' | 'comments' | 'reactions' | 'likedBy'>): Promise<string> {
@@ -88,7 +136,9 @@ export async function addComment(postId: string, post: Post, commentData: Omit<C
     });
 
     // Create notification for the post author
-    await createCommentNotification(commentData.author, post, commentData.content);
+    if (commentData.author.id !== post.author.id) {
+        await createCommentNotification(commentData.author, post, commentData.content);
+    }
 
     return docRef.id;
 }
