@@ -323,13 +323,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   
   if (!currentUser) {
-     return (
-        <AppContext.Provider value={appContextValue}>
-         <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin" />
-         </div>
-        </AppContext.Provider>
-      )
+     // Return null to prevent the secondary loader from showing during redirect.
+     return null;
   }
 
   if (isMusicPage) {
