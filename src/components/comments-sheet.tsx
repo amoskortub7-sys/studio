@@ -120,7 +120,7 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
           author: authorInfo,
           content: originalNewComment,
       }
-      await addComment(post.id, commentData as Omit<Comment, 'id'>);
+      await addComment(post.id, post, commentData as Omit<Comment, 'id'>);
       // Real-time listener will handle the final state
     } catch (error) {
         toast({

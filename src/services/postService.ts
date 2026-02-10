@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import type { Post, Comment } from '@/lib/data';

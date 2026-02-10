@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -46,7 +47,7 @@ export default function SearchPage() {
             ...res.songs.slice(0, 1),
             ...res.albums.slice(0, 1),
             ...res.artists.slice(0, 1),
-          ];
+          ].filter(Boolean);
           setResults({ top: topResults, ...res });
           setIsLoading(false);
         });
@@ -67,11 +68,10 @@ export default function SearchPage() {
     
     return results.top.map((item, index) => {
         if (!item) return null;
-        if ('username' in item) return <UserResult key={`top-user-${item.id}`} user={item as User} />;
+        if ('username' in item && 'role' in item) return <UserResult key={`top-user-${item.id}`} user={item as User} />;
         if ('content' in item) return <PostCard key={`top-post-${item.id}`} post={item as Post} onBoostPost={()=>{}} />;
         if ('album' in item) return <SongResult key={`top-song-${item.id}`} song={item as Song} />;
         if ('cover' in item) return <AlbumResult key={`top-album-${item.id}`} album={item as Album} />;
-        // 'artist' type is just a User, so it's caught by the first condition.
         return null;
     });
   }

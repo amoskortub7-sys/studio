@@ -1,5 +1,4 @@
 
-
 'use server';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore';
@@ -84,33 +83,38 @@ export async function getBlockedUsers(userId: string): Promise<User[]> {
     return [];
 }
 
-export async function toggleFollow(currentUser: User, targetUser: User, isCurrentlyFollowing: boolean): Promise<void> {
+export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
     const batch = writeBatch(db);
-    const currentUserRef = doc(db, 'users', currentUser.id);
-    const targetUserRef = doc(db, 'users', targetUser.id);
+    const currentUserRef = doc(db, 'users', currentUserId);
+    const targetUserRef = doc(db, 'users', targetUserId);
 
     if (isCurrentlyFollowing) {
         // Unfollow
         batch.update(currentUserRef, { 
-            followingIds: arrayRemove(targetUser.id),
+            followingIds: arrayRemove(targetUserId),
             following: increment(-1) 
         });
         batch.update(targetUserRef, { 
-            followerIds: arrayRemove(currentUser.id),
+            followerIds: arrayRemove(currentUserId),
             followers: increment(-1)
         });
     } else {
         // Follow
         batch.update(currentUserRef, { 
-            followingIds: arrayUnion(targetUser.id),
+            followingIds: arrayUnion(targetUserId),
             following: increment(1)
         });
         batch.update(targetUserRef, { 
-            followerIds: arrayUnion(currentUser.id),
+            followerIds: arrayUnion(currentUserId),
             followers: increment(1)
         });
         
-        await createFollowNotification(currentUser, targetUser);
+        const currentUser = await getUser(currentUserId);
+        const targetUser = await getUser(targetUserId);
+
+        if (currentUser && targetUser) {
+          await createFollowNotification(currentUser, targetUser);
+        }
     }
     await batch.commit();
 }
