@@ -67,7 +67,7 @@ export default function LoginPage() {
             <p className="mt-4 text-xl font-medium drop-shadow">Connect, Share, Thrive.</p>
         </div>
       </div>
-      <div className="flex items-center justify-center p-6 sm:p-12 min-h-screen bg-background">
+      <div className="flex flex-col items-center justify-center p-6 sm:p-12 min-h-screen bg-background relative">
         <div className="mx-auto grid w-[350px] gap-6">
           <div className="grid gap-2 text-center">
              <VIMoreLogo className="h-16 w-16 mx-auto lg:hidden" />
@@ -107,9 +107,6 @@ export default function LoginPage() {
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Log In
             </Button>
-            <Button variant="outline" className="w-full" type="button">
-              Login with Google
-            </Button>
           </form>
           <div className="mt-4 text-center text-sm">
             Don&apos;t have an account?{" "}
@@ -118,6 +115,9 @@ export default function LoginPage() {
             </Link>
           </div>
         </div>
+        <p className="absolute bottom-8 text-sm text-muted-foreground">
+            From Media Tech Liberia
+        </p>
       </div>
     </div>
   );
