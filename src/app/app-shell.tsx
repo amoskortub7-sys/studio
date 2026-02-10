@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -29,7 +30,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { type Conversation, type User as UserType, type CallSession, mockConversations } from '@/lib/data';
+import { type Conversation, type User as UserType, type CallSession } from '@/lib/data';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CreatePostForm } from '@/components/create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -42,18 +43,19 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { MiniPlayer } from '@/components/music/mini-player';
-import { Separator } from '@/components/ui/separator';
+import { Separator } from './ui/separator';
 import { AdBanner } from '@/components/ad-banner';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
+import { Switch } from './ui/switch';
+import { Label } from './ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from '@/components/splash-screen';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import { createConversationInDb } from '@/services/chatService';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -64,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
-  const [conversations, setConversations] = React.useState<Conversation[]>(mockConversations);
+  const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
   const [incomingCall, setIncomingCall] = React.useState<CallSession | null>(null);
 
@@ -102,6 +104,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // Cleanup subscription on unmount
     return () => unsubscribe();
   }, []);
+
+  // Fetch conversations for the current user
+  React.useEffect(() => {
+    if (!currentUser) {
+      setConversations([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, 'conversations'), 
+      where('participantIds', 'array-contains', currentUser.id),
+      orderBy('lastMessageTimestamp', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const fetchedConversations: Conversation[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedConversations.push({
+          id: doc.id,
+          ...data,
+          lastMessageTimestamp: data.lastMessageTimestamp?.toDate(),
+        } as Conversation);
+      });
+      setConversations(fetchedConversations);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
 
 
   React.useEffect(() => {
@@ -184,7 +215,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const existingConvo = conversations.find(c => 
         c.type === 'direct' &&
         c.participants.length === 2 &&
-        c.participants.some(p => p.id === otherParticipant?.id)
+        c.participantIds?.includes(otherParticipant!.id) &&
+        c.participantIds?.includes(currentUser.id)
       );
       if (existingConvo) {
         router.push(`/messages?conversationId=${existingConvo.id}`);
@@ -192,18 +224,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     }
     
-    // Create new conversation
-    const newConvo: Conversation = {
-      id: `convo-${Date.now()}`,
-      type: participants.length > 2 ? 'group' : 'direct',
-      name: participants.length > 2 ? 'New Group' : undefined,
-      participants: participants,
-      unreadCount: 0,
-      lastMessageTimestamp: new Date(),
-    };
-    setConversations(prev => [newConvo, ...prev]);
-    toast({ title: "Conversation created (mock)"});
-    router.push(`/messages?conversationId=${newConvo.id}`);
+    // Create new conversation in DB
+    try {
+        const groupName = participants.length > 2 ? 'New Group' : undefined;
+        const newConvoId = await createConversationInDb(participants, groupName);
+        toast({ title: "Conversation created"});
+        router.push(`/messages?conversationId=${newConvoId}`);
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'Could not create conversation.'})
+    }
   };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
@@ -603,3 +632,5 @@ function NotificationBadge({ count, className }: { count: number, className?: st
     </div>
   );
 }
+
+

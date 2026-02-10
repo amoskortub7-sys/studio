@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -80,10 +81,17 @@ export default function CreatePhotoPage() {
         setIsSubmitting(true);
         try {
             const pages = imagePreviews.map(url => ({ dataUrl: url, duration: 5 })); // 5s duration per image
-            await createStory(appContext.currentUser.id, pages);
+            const { currentUser } = appContext;
+            const userForStory = {
+                id: currentUser.id,
+                name: currentUser.name,
+                avatar: currentUser.avatar,
+            };
+            await createStory(currentUser.id, userForStory, pages);
             toast({ title: "Story posted successfully!" });
             router.push('/');
         } catch (error) {
+            console.error("Failed to post story:", error);
             toast({ variant: 'destructive', title: 'Failed to post story.' });
         } finally {
             setIsSubmitting(false);
