@@ -7,12 +7,12 @@ import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: "AIzaSyBCvvZPE7uZ7H90G26sTIXoE8Xx15bOHJY",
+  authDomain: "studio-2489916673-37593.firebaseapp.com",
+  projectId: "studio-2489916673-37593",
+  storageBucket: "studio-2489916673-37593.appspot.com",
+  messagingSenderId: "192343153020",
+  appId: "1:192343153020:web:02a4375a4450e3de8c6cf9"
 };
 
 // Initialize Firebase
