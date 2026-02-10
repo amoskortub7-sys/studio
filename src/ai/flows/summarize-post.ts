@@ -9,7 +9,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 export const SummarizePostInputSchema = z.object({
   postContent: z.string().describe('The text content of the post to be summarized.'),

@@ -5,7 +5,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { db } from '@/lib/firebase';
 import { doc, runTransaction, collection, addDoc, serverTimestamp, increment } from 'firebase/firestore';
 import type { User } from '@/lib/data';

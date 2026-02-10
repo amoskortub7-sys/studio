@@ -1,10 +1,11 @@
+
 'use server';
 /**
  * @fileOverview An AI flow for generating chat background images.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 export const GenerateChatBackgroundInputSchema = z.object({
   prompt: z.string().describe('A text prompt to generate an image from.'),

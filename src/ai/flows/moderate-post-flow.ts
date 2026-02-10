@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A content moderation flow using Google AI.
@@ -8,7 +9,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 export const PostModerationInputSchema = z.string().describe('The text content of the post to be moderated.');
 export type PostModerationInput = z.infer<typeof PostModerationInputSchema>;
