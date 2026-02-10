@@ -69,7 +69,7 @@
     {
       "id": "story2-2",
       "description": "Close-up of code on a computer screen",
-      "imageUrl": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb2RlfGVufDB8fHx8MTc2NDE3MDE2OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjb2RlfGVufDB8fHx8fDE3NjQxNzAxNjN8MA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "code screen"
     },
     {
@@ -185,6 +185,12 @@
       "description": "A cozy room with a record player and a cup of coffee",
       "imageUrl": "https://images.unsplash.com/photo-1589156229692-054944436573?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxsb2ZpJTIwYmVhdHN8ZW58MHx8fHwxNzE5NDkxMjg0fDA&ixlib-rb-4.0.3&q=80&w=400",
       "imageHint": "lofi beats"
+    },
+    {
+      "id": "login-splash",
+      "description": "Vibrant community of people having fun",
+      "imageUrl": "https://images.unsplash.com/photo-1529156069898-414d34e0add1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxmcmllbmRzJTIwaGF2aW5nJTIwZnVufGVufDB8fHx8MTc2NTMyODU0MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "friends fun"
     }
   ]
 }

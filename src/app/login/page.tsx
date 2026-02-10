@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { Loader2 } from 'lucide-react';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { AppContext } from '@/context/app-context';
 import { mockUsers } from '@/lib/mock-data';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { getImage } from '@/lib/data';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,6 +23,9 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState('alex@example.com');
   const [password, setPassword] = React.useState('password123');
   const [isLoading, setIsLoading] = React.useState(false);
+  
+  const loginSplashImage = getImage('login-splash');
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,59 +51,74 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-            <div className="mb-4 flex justify-center items-center gap-2">
-                <VIMoreLogo className="h-8 w-8" />
-                <h1 className="font-headline text-2xl font-bold tracking-tighter text-primary">VIMore</h1>
-            </div>
-          <CardTitle>Welcome Back</CardTitle>
-          <CardDescription>Enter your credentials to access your account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
+    <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
+      <div className="relative hidden bg-gray-100 lg:flex items-center justify-center dark:bg-gray-800">
+        <Image 
+            src={loginSplashImage.imageUrl}
+            alt={loginSplashImage.description}
+            fill
+            className="object-cover"
+            data-ai-hint={loginSplashImage.imageHint}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/10" />
+        <div className="relative z-10 text-white text-center p-8">
+            <VIMoreLogo className="h-20 w-20 mx-auto drop-shadow-lg" />
+            <h1 className="font-headline text-5xl font-bold mt-4 drop-shadow-md">VIMore</h1>
+            <p className="mt-4 text-xl font-medium drop-shadow">Connect, Share, Thrive.</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-center p-6 sm:p-12 min-h-screen bg-background">
+        <div className="mx-auto grid w-[350px] gap-6">
+          <div className="grid gap-2 text-center">
+             <VIMoreLogo className="h-16 w-16 mx-auto lg:hidden" />
+            <h1 className="text-3xl font-bold">Welcome Back</h1>
+            <p className="text-balance text-muted-foreground">
+              Enter your credentials to access your account.
+            </p>
+          </div>
+          <form onSubmit={handleLogin} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
                 id="email"
                 type="email"
                 placeholder="m@example.com"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                />
+              />
             </div>
-            <div className="space-y-2">
+            <div className="grid gap-2">
+              <div className="flex items-center">
                 <Label htmlFor="password">Password</Label>
-                <Input 
-                    id="password" 
-                    type="password" 
-                    required 
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                />
+                <Link href="/forgot-password" className="ml-auto inline-block text-sm underline">
+                  Forgot password?
+                </Link>
+              </div>
+              <Input 
+                id="password" 
+                type="password" 
+                required 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Log In
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Log In
             </Button>
-            </form>
-        </CardContent>
-        <CardFooter className="flex-col gap-4">
-            <div className="flex justify-between w-full text-sm">
-                <Link href="/forgot-password" passHref>
-                    <Button variant="link" size="sm" className="p-0 h-auto">Forgot password?</Button>
-                </Link>
-                <Link href="/signup" passHref>
-                     <Button variant="link" size="sm" className="p-0 h-auto">Don't have an account? Sign up</Button>
-                </Link>
-            </div>
-        </CardFooter>
-      </Card>
-       <p className="absolute bottom-8 text-sm text-muted-foreground">
-        From Media Tech Liberia
-      </p>
+            <Button variant="outline" className="w-full" type="button">
+              Login with Google
+            </Button>
+          </form>
+          <div className="mt-4 text-center text-sm">
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="underline font-semibold">
+              Sign up
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
