@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDocs, collection, query, limit } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { getImage, User } from '@/lib/data';
 
@@ -68,6 +69,11 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
   const handleSignup = async () => {
     setIsLoading(true);
     try {
+      // Check if this is the first user
+      const usersQuery = query(collection(db, 'users'), limit(1));
+      const existingUsersSnapshot = await getDocs(usersQuery);
+      const isFirstUser = existingUsersSnapshot.empty;
+
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
@@ -79,12 +85,13 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         coverPhoto: getImage('cover1'),
         bio: 'Just joined VIMore!',
         role: 'user',
+        isSuperAdmin: isFirstUser, // Set Super Admin status for the first user
         followers: 0,
         following: 0,
         followerIds: [],
         followingIds: [],
-        gold: 20, // Welcome bonus
-        diamonds: 0, // Welcome bonus
+        gold: 20,
+        diamonds: 0,
         createdAt: new Date(),
         dob: data.dob,
         gender: data.gender,

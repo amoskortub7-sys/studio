@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil } from 'lucide-react';
-import { type User } from '@/lib/data';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle } from 'lucide-react';
+import { type User, type Post } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
+import { getPostsForModeration, updatePost } from '@/services/postService';
 import { useToast } from '@/hooks/use-toast';
 import {
   Table,
@@ -30,8 +31,11 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { formatDistanceToNow } from 'date-fns';
+import Image from 'next/image';
 
-// New component for User Management
+// --- User Management Component ---
 function UserManagementTab() {
   const [users, setUsers] = React.useState<User[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -43,7 +47,7 @@ function UserManagementTab() {
     setIsLoading(true);
     getUsers()
       .then(fetchedUsers => {
-        setUsers(fetchedUsers.sort((a, b) => (a.isSuperAdmin ? -1 : 1))); // Show super admin first
+        setUsers(fetchedUsers.sort((a, b) => (a.isSuperAdmin ? -1 : 1)));
       })
       .catch(() => {
         toast({ variant: 'destructive', title: 'Failed to load users.' });
@@ -156,10 +160,94 @@ function UserManagementTab() {
             </div>
           </DialogContent>
         </Dialog>
-
       </CardContent>
     </Card>
   );
+}
+
+// --- Content Moderation Component ---
+function ContentModerationTab() {
+  const [posts, setPosts] = React.useState<Post[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    setIsLoading(true);
+    getPostsForModeration()
+      .then(setPosts)
+      .catch(() => {
+        toast({ variant: 'destructive', title: 'Failed to load posts for review.' });
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [toast]);
+  
+  const handleReview = async (postId: string, status: 'published' | 'rejected') => {
+      try {
+        await updatePost(postId, { status });
+        setPosts(prev => prev.filter(p => p.id !== postId));
+        toast({ title: `Post has been ${status === 'published' ? 'approved' : 'rejected'}.`});
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Failed to update post status.' });
+      }
+  };
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+  
+  return (
+    <Card>
+        <CardHeader>
+            <CardTitle>Content Moderation</CardTitle>
+            <CardDescription>Review posts that have been flagged as potentially violating community guidelines.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {posts.length > 0 ? (
+                <div className="space-y-4">
+                    {posts.map(post => (
+                        <Card key={post.id} className="p-4">
+                            <div className="flex items-start gap-4">
+                                <UserAvatar user={post.author} />
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                       <p className="font-semibold">{post.author.name}</p>
+                                       <p className="text-sm text-muted-foreground">@{post.author.username} · {formatDistanceToNow(post.createdAt, { addSuffix: true })}</p>
+                                    </div>
+                                    <Alert variant="destructive" className="my-2">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        <AlertTitle>Post Flagged for Review</AlertTitle>
+                                        <AlertDescription>This content may violate community guidelines. Please review and take action.</AlertDescription>
+                                    </Alert>
+                                    <p className="mt-2 whitespace-pre-wrap">{post.content}</p>
+                                    {post.images && post.images.length > 0 && (
+                                        <div className="mt-2">
+                                            <Image src={post.images[0].imageUrl} alt="Post image" width={200} height={200} className="rounded-lg object-cover" />
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-2 mt-4">
+                                <Button variant="destructive" onClick={() => handleReview(post.id, 'rejected')}>
+                                    <X className="mr-2 h-4 w-4"/> Reject
+                                </Button>
+                                <Button variant="secondary" onClick={() => handleReview(post.id, 'published')}>
+                                    <Check className="mr-2 h-4 w-4"/> Approve
+                                </Button>
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            ) : (
+                <div className="text-center p-8 border-2 border-dashed rounded-lg">
+                    <p className="font-semibold">Queue is clear!</p>
+                    <p className="text-muted-foreground">There are no posts to review at this time.</p>
+                </div>
+            )}
+        </CardContent>
+    </Card>
+  )
 }
 
 
@@ -180,6 +268,7 @@ export default function AdminDashboardPage() {
     const adminRole = currentUser.adminRole;
 
     if (!isSuperAdmin && !adminRole) {
+        // This check is now primarily a fallback, as AppShell handles the redirect.
         return (
             <div className="container mx-auto max-w-4xl py-6">
                  <Card>
@@ -232,10 +321,7 @@ export default function AdminDashboardPage() {
                 
                 {(isSuperAdmin || adminRole === 'moderator') && (
                   <TabsContent value="content" className="mt-6">
-                     <Card>
-                      <CardHeader><CardTitle>Content Moderation</CardTitle></CardHeader>
-                      <CardContent><p>Content moderation queue coming soon.</p></CardContent>
-                    </Card>
+                     <ContentModerationTab />
                   </TabsContent>
                 )}
 

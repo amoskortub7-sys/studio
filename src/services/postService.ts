@@ -125,6 +125,22 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     reactions: [],
     likedBy: [],
   });
+
+  // If the author is a super admin, create a free, permanent boost campaign
+  const authorIsSuperAdmin = postData.author.isSuperAdmin;
+  if (authorIsSuperAdmin) {
+    const campaignsCollectionRef = collection(db, 'boostCampaigns');
+    await addDoc(campaignsCollectionRef, {
+        userId: postData.author.id,
+        postId: docRef.id,
+        budget: 1000000,
+        duration: 9999, // Effectively permanent
+        goal: 'reach',
+        status: 'active',
+        createdAt: serverTimestamp(),
+    });
+  }
+  
   return docRef.id;
 }
 
@@ -146,4 +162,14 @@ export async function addComment(postId: string, post: Post, commentData: Omit<C
 export async function updatePost(postId: string, data: Partial<Post>): Promise<void> {
     const postRef = doc(db, 'posts', postId);
     await updateDoc(postRef, data);
+}
+
+export async function getPostsForModeration(): Promise<Post[]> {
+  const postsRef = collection(db, 'posts');
+  const q = query(postsRef, where('status', '==', 'pending_review'), orderBy('createdAt', 'desc'));
+  const querySnapshot = await getDocs(q);
+  return querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return { id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post;
+  });
 }
