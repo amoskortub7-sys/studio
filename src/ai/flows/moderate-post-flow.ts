@@ -10,6 +10,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { logApiUsage } from '@/services/usageLogService';
 
 export const PostModerationInputSchema = z.string().describe('The text content of the post to be moderated.');
 export type PostModerationInput = z.infer<typeof PostModerationInputSchema>;
@@ -52,6 +53,7 @@ const moderatePostFlow = ai.defineFlow(
     outputSchema: PostModerationOutputSchema,
   },
   async (input) => {
+    await logApiUsage('googleAI_text');
     const { output } = await moderationPrompt(input);
     return output!;
   }

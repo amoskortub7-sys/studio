@@ -1,6 +1,7 @@
 
 import { RtcTokenBuilder, RtcRole } from 'agora-token';
 import { NextResponse } from 'next/server';
+import { logApiUsage } from '@/services/usageLogService';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -33,6 +34,8 @@ export async function GET(request: Request) {
       privilegeExpiredTs
     );
     
+    await logApiUsage('agora_token');
+
     return NextResponse.json({ token });
   } catch (error) {
     console.error("Agora token generation error:", error);

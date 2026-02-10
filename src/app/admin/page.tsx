@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp } from 'lucide-react';
 import { type User, type Post, type PurchaseRequest } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
@@ -35,6 +35,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
+import { getApiCostSummary, type ApiCostSummary } from '@/ai/flows/get-api-costs';
+import { db } from '@/lib/firebase';
+import { collection, query, where, Timestamp, onSnapshot } from 'firebase/firestore';
+import { cn } from '@/lib/utils';
 
 // --- User Management Component ---
 function UserManagementTab() {
@@ -383,6 +387,106 @@ function PurchaseRequestsList() {
   )
 }
 
+// --- API Costs Component ---
+function ApiCostsTab() {
+  const [summary, setSummary] = React.useState<ApiCostSummary | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const { toast } = useToast();
+
+  // Initial fetch for all data
+  React.useEffect(() => {
+    getApiCostSummary()
+      .then(setSummary)
+      .catch(() => toast({ variant: 'destructive', title: 'Failed to load cost summary.' }))
+      .finally(() => setIsLoading(false));
+  }, [toast]);
+  
+  // Real-time listener for today's costs
+  React.useEffect(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const q = query(
+      collection(db, 'apiUsageLogs'),
+      where('timestamp', '>=', Timestamp.fromDate(startOfToday))
+    );
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        // We calculate today's total from the real-time snapshot
+        let todayTotalGoogleAI = 0;
+        let todayTotalAgora = 0;
+        let todayTotalFirebase = 0;
+        let todayTotal = 0;
+        
+        snapshot.forEach(doc => {
+            const log = doc.data();
+            if (log.service && log.cost) {
+                if (log.service === 'Google AI') todayTotalGoogleAI += log.cost;
+                if (log.service === 'Agora') todayTotalAgora += log.cost;
+                if (log.service === 'Firebase') todayTotalFirebase += log.cost;
+                todayTotal += log.cost;
+            }
+        });
+
+        // Update the state, preserving the monthly total from the initial fetch
+        setSummary(prevSummary => ({
+            today: {
+                'Google AI': todayTotalGoogleAI,
+                'Agora': todayTotalAgora,
+                'Firebase': todayTotalFirebase,
+                'Total': todayTotal
+            },
+            // Keep the 'thisMonth' data from the initial server-side fetch
+            thisMonth: prevSummary ? prevSummary.thisMonth : { 'Google AI': 0, 'Agora': 0, 'Firebase': 0, 'Total': 0 },
+        }));
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const formatCurrency = (value: number) => {
+    return `$${value.toFixed(4)}`;
+  }
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>API Cost Monitoring</CardTitle>
+        <CardDescription>Real-time estimates of your spending across integrated services.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <CostCard title="Total Spend" today={summary?.today.Total} month={summary?.thisMonth.Total} format={formatCurrency} isTotal />
+        <CostCard title="Google AI" today={summary?.today['Google AI']} month={summary?.thisMonth['Google AI']} format={formatCurrency} />
+        <CostCard title="Agora" today={summary?.today.Agora} month={summary?.thisMonth.Agora} format={formatCurrency} />
+        <CostCard title="Firebase" today={summary?.today.Firebase} month={summary?.thisMonth.Firebase} format={formatCurrency} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function CostCard({ title, today, month, format, isTotal }: { title: string, today?: number, month?: number, format: (val: number) => string, isTotal?: boolean }) {
+    return (
+        <Card className={cn(isTotal && "bg-primary/10 border-primary")}>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-lg">{title}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+                <div>
+                    <p className="text-3xl font-bold">{format(today ?? 0)}</p>
+                    <p className="text-sm text-muted-foreground">Today's Estimate</p>
+                </div>
+                 <div>
+                    <p className="text-xl font-semibold">{format(month ?? 0)}</p>
+                    <p className="text-xs text-muted-foreground">This Month's Estimate</p>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 export default function AdminDashboardPage() {
     const router = useRouter();
@@ -466,10 +570,7 @@ export default function AdminDashboardPage() {
                 
                 {isSuperAdmin && (
                    <TabsContent value="costs" className="mt-6">
-                     <Card>
-                      <CardHeader><CardTitle>API Costs</CardTitle></CardHeader>
-                      <CardContent><p>API cost monitoring interface coming soon.</p></CardContent>
-                    </Card>
+                     <ApiCostsTab />
                   </TabsContent>
                 )}
             </Tabs>

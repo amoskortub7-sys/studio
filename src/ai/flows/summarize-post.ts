@@ -10,6 +10,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { logApiUsage } from '@/services/usageLogService';
 
 export const SummarizePostInputSchema = z.object({
   postContent: z.string().describe('The text content of the post to be summarized.'),
@@ -43,6 +44,7 @@ const summarizePostFlow = ai.defineFlow(
     outputSchema: SummarizePostOutputSchema,
   },
   async (input) => {
+    await logApiUsage('googleAI_text');
     const { output } = await summaryPrompt(input);
     return output!;
   }

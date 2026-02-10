@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { db } from '@/lib/firebase';
 import { doc, runTransaction, collection, addDoc, serverTimestamp, increment } from 'firebase/firestore';
 import type { User } from '@/lib/data';
+import { logApiUsage } from '@/services/usageLogService';
 
 // --- Plan Generation Flow ---
 
@@ -56,6 +57,7 @@ const generateBoostPlanFlow = ai.defineFlow(
     outputSchema: GenerateBoostPlanOutputSchema,
   },
   async (input) => {
+    await logApiUsage('googleAI_text');
     const { output } = await boostStrategyPrompt(input);
     return output!;
   }
