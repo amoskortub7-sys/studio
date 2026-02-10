@@ -4,11 +4,10 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AppNotification, FollowNotification, LikeNotification, CommentNotification, MentionNotification, NewReleaseNotification, User } from '@/lib/data';
+import { AppNotification, User } from '@/lib/data';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles, Loader2 } from 'lucide-react';
+import { Heart, MessageSquare, UserPlus, AtSign, Music, Sparkles } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -16,7 +15,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { AppContext } from '@/context/app-context';
-import { getNotifications } from '@/services/notificationService';
+import { db } from '@/lib/firebase';
+import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import NotificationsLoading from './loading';
 
 export default function NotificationsPage() {
@@ -25,21 +25,31 @@ export default function NotificationsPage() {
   const appContext = React.useContext(AppContext);
 
   React.useEffect(() => {
-    const fetchNotifications = async () => {
-      if (!appContext?.currentUser) return;
-      setIsLoading(true);
-      try {
-        const userNotifications = await getNotifications(appContext.currentUser.id);
-        setNotifications(userNotifications);
-        // In a real app, you might also have a function to mark notifications as read on the backend here.
-      } catch (error) {
-        console.error("Failed to fetch notifications:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    if (!appContext?.currentUser) return;
+    
+    setIsLoading(true);
 
-    fetchNotifications();
+    const notificationsRef = collection(db, 'notifications');
+    const q = query(notificationsRef, where('userId', '==', appContext.currentUser.id), orderBy('timestamp', 'desc'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const fetchedNotifications: AppNotification[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedNotifications.push({
+          id: doc.id,
+          ...data,
+          timestamp: data.timestamp?.toDate(),
+        } as AppNotification);
+      });
+      setNotifications(fetchedNotifications);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Failed to fetch notifications:", error);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
   }, [appContext?.currentUser]);
 
   const today: AppNotification[] = [];
@@ -51,7 +61,7 @@ export default function NotificationsPage() {
   const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
   notifications.forEach(notif => {
-    const timestamp = new Date(notif.timestamp);
+    const timestamp = notif.timestamp ? new Date(notif.timestamp) : new Date();
     if (timestamp >= oneWeekAgo) {
       if (timestamp.getDate() === now.getDate() && timestamp.getMonth() === now.getMonth() && timestamp.getFullYear() === now.getFullYear()) {
         today.push(notif);
@@ -108,9 +118,9 @@ function NotificationGroup({ title, notifications }: { title: string; notificati
 function NotificationItem({ notification }: { notification: AppNotification }) {
     let icon, text, link, secondaryContent;
 
-    const postImageUrl = (notification.type === 'like' || notification.type === 'comment' || notification.type === 'mention') ? notification.post.images?.[0]?.imageUrl : null;
-
-    const UserName = ({ user }: { user: { name: string, isVerified?: boolean }}) => (
+    const postImageUrl = (notification.type === 'like' || notification.type === 'comment' || notification.type === 'mention') ? notification.post?.image?.imageUrl : null;
+    
+    const UserName = ({ user }: { user: Partial<User> }) => (
       <span className="font-bold inline-flex items-center">
         {user.name}
         <VerifiedBadge user={user as User} />
@@ -134,7 +144,6 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
         </p>
       );
     };
-
 
     switch (notification.type) {
         case 'welcome':
@@ -174,16 +183,19 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
             break;
     }
 
+    const timeAgo = notification.timestamp ? formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true }) : 'just now';
+
     return (
         <Link href={link}>
             <div className={cn("flex items-start gap-4 p-4 hover:bg-accent", !notification.read && "bg-primary/5")}>
                 {icon}
                 <div className="flex-1 space-y-1">
                     <div className="text-sm">{text}</div>
-                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true })}</p>
+                    <p className="text-xs text-muted-foreground">{timeAgo}</p>
                 </div>
                 {secondaryContent}
             </div>
         </Link>
     );
 }
+

@@ -1,4 +1,5 @@
 
+
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -386,6 +387,9 @@ export type ConversionRates = {
 
 // --- Notification Types ---
 
+type MiniUser = Partial<Pick<User, 'id' | 'name' | 'username' | 'avatar' | 'isVerified' | 'isSuperAdmin' | 'adminRole'>>;
+type MiniPost = Partial<Pick<Post, 'id' | 'content' | 'images'>>;
+
 type BaseNotification = {
   id: string;
   userId: string;
@@ -401,32 +405,32 @@ export type WelcomeNotification = BaseNotification & {
 
 export type LikeNotification = BaseNotification & {
   type: 'like';
-  user: User;
-  post: Post;
+  user: MiniUser;
+  post: MiniPost;
 };
 
 export type CommentNotification = BaseNotification & {
   type: 'comment';
-  user: User;
-  post: Post;
+  user: MiniUser;
+  post: MiniPost;
   comment: string;
 };
 
 export type FollowNotification = BaseNotification & {
   type: 'follow';
-  user: User;
+  user: MiniUser;
 };
 
 export type MentionNotification = BaseNotification & {
   type: 'mention';
-  user: User;
-  post: Post;
+  user: MiniUser;
+  post: MiniPost;
 };
 
 export type NewReleaseNotification = BaseNotification & {
   type: 'new_release';
-  artist: User; // Changed from Artist
-  album: Album;
+  artist: MiniUser;
+  album: Partial<Album>;
 };
 
 export type AppNotification =

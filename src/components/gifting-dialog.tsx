@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -13,9 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
-import { Separator } from './ui/separator';
 import { AppContext } from '@/context/app-context';
-import { processTransaction } from '@/ai/flows/process-transaction';
+import { processTransaction } from '@/services/transactionService';
 
 const mockGoldGifts: GiftType[] = [
   { id: 'g1', name: 'Rose', icon: '🌹', price: 1, currency: 'gold' },
@@ -73,13 +73,13 @@ export function GiftingDialog({ creator, children }: GiftingDialogProps) {
     });
 
     try {
-        const result = await processTransaction({
-            fromUserId: currentUser.id,
-            toUserId: creator.id,
-            amount: selectedGift.price,
-            currency: selectedGift.currency,
-            type: 'gift',
-        });
+        const result = await processTransaction(
+            currentUser.id,
+            creator.id,
+            selectedGift.price,
+            selectedGift.currency,
+            'gift'
+        );
 
         if (result.success) {
             setCurrentUser({ ...currentUser, [selectedGift.currency]: result.newBalance! });

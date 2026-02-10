@@ -1,22 +1,38 @@
 
+
 'use server';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
+import { createFollowNotification } from './notificationService';
 
 export async function getUser(identifier: string, field: 'id' | 'username' = 'id'): Promise<User | undefined> {
   if (field === 'id') {
     const userDoc = await getDoc(doc(db, 'users', identifier));
     if (userDoc.exists()) {
-      return { id: userDoc.id, ...userDoc.data() } as User;
+      const data = userDoc.data();
+      return { 
+        id: userDoc.id, 
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+        dob: data.dob?.toDate(),
+        lastVerified: data.lastVerified?.toDate(),
+      } as User;
     }
   } else {
     const q = query(collection(db, 'users'), where('username', '==', identifier));
     const querySnapshot = await getDocs(q);
     if (!querySnapshot.empty) {
       const userDoc = querySnapshot.docs[0];
-      return { id: userDoc.id, ...userDoc.data() } as User;
+      const data = userDoc.data();
+      return { 
+        id: userDoc.id, 
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+        dob: data.dob?.toDate(),
+        lastVerified: data.lastVerified?.toDate(),
+      } as User;
     }
   }
   return undefined;
@@ -68,19 +84,21 @@ export async function getBlockedUsers(userId: string): Promise<User[]> {
     return [];
 }
 
-export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
+export async function toggleFollow(currentUser: User, targetUser: User, isCurrentlyFollowing: boolean): Promise<void> {
     const batch = writeBatch(db);
-    const currentUserRef = doc(db, 'users', currentUserId);
-    const targetUserRef = doc(db, 'users', targetUserId);
+    const currentUserRef = doc(db, 'users', currentUser.id);
+    const targetUserRef = doc(db, 'users', targetUser.id);
 
     if (isCurrentlyFollowing) {
         // Unfollow
-        batch.update(currentUserRef, { followingIds: arrayRemove(targetUserId) });
-        batch.update(targetUserRef, { followerIds: arrayRemove(currentUserId) });
+        batch.update(currentUserRef, { followingIds: arrayRemove(targetUser.id) });
+        batch.update(targetUserRef, { followerIds: arrayRemove(currentUser.id) });
     } else {
         // Follow
-        batch.update(currentUserRef, { followingIds: arrayUnion(targetUserId) });
-        batch.update(targetUserRef, { followerIds: arrayUnion(currentUserId) });
+        batch.update(currentUserRef, { followingIds: arrayUnion(targetUser.id) });
+        batch.update(targetUserRef, { followerIds: arrayUnion(currentUser.id) });
+        
+        await createFollowNotification(currentUser, targetUser);
     }
     await batch.commit();
 }
@@ -136,10 +154,4 @@ export async function updateUser(userId: string, data: Partial<User>, avatarFile
     }
 
     await updateDoc(userRef, updateData);
-}
-
-export async function createUserDocument(user: { uid: string, email: string | null }, additionalData: any): Promise<void> {
-    console.log(`(Mock) Creating user document for ${user.uid} with data:`, additionalData);
-    // This is handled in the signup flow, but could be a separate utility
-    return;
 }

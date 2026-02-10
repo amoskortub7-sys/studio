@@ -5,7 +5,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
-import { mockUsers, type User } from '@/lib/data';
+import { type User } from '@/lib/data';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
@@ -13,7 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { useToast } from '@/hooks/use-toast';
 import { cn, formatNumber } from '@/lib/utils';
 import { Input } from './ui/input';
-import { processTransaction } from '@/ai/flows/process-transaction';
+import { processTransaction } from '@/services/transactionService';
 import { AppContext } from '@/context/app-context';
 
 interface SupportDialogProps {
@@ -60,13 +60,13 @@ export function SupportDialog({ creator, children }: SupportDialogProps) {
     });
 
     try {
-        const result = await processTransaction({
-            fromUserId: currentUser.id,
-            toUserId: creator.id,
-            amount: tipAmount,
-            currency: 'gold', // Tipping is always in Gold
-            type: 'tip',
-        });
+        const result = await processTransaction(
+            currentUser.id,
+            creator.id,
+            tipAmount,
+            'gold', // Tipping is always in Gold
+            'tip'
+        );
         
         if (result.success) {
             setCurrentUser({ ...currentUser, gold: result.newBalance! });
@@ -79,7 +79,7 @@ export function SupportDialog({ creator, children }: SupportDialogProps) {
                 variant: 'destructive',
                 title: 'Transaction Failed',
                 description: result.message || 'Please check your balance and try again.',
-                action: result.message === 'Insufficient funds.' ? <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link> : undefined,
+                action: result.message?.includes('Insufficient funds.') ? <Link href="/buy-currency"><Button variant="secondary">Buy Gold</Button></Link> : undefined,
             });
         }
     } catch (error) {

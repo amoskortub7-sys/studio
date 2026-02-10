@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -17,9 +18,8 @@ import {
 } from '@/components/ui/dialog';
 import { User } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
-import { purchaseVerification } from '@/ai/flows/purchase-verification';
+import { processVerificationPurchase } from '@/services/transactionService';
 import { AppContext } from './app-shell';
 
 export function GetVerifiedDialog({ children }: { children: React.ReactNode }) {
@@ -40,7 +40,7 @@ export function GetVerifiedDialog({ children }: { children: React.ReactNode }) {
   const handlePurchase = async () => {
     setIsPurchasing(true);
     try {
-      const result = await purchaseVerification({ userId: currentUser.id });
+      const result = await processVerificationPurchase(currentUser.id);
       if (result.success) {
         // Update local user state
         setCurrentUser({ 

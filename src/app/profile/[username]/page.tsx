@@ -37,10 +37,9 @@ import { VerifiedBadge } from '@/components/verified-badge';
 import { GetVerifiedDialog } from '@/components/get-verified-dialog';
 import { AppContext } from '@/context/app-context';
 import { getUser, updateUser, getFollowers, getFollowing, toggleFollow } from '@/services/userService';
-import { subscribeToCreator } from '@/services/monetizationService';
+import { processSubscription } from '@/services/transactionService';
 import ProfileLoading from './loading';
 import { getPosts, updatePost } from '@/services/postService';
-import { processTransaction } from '@/ai/flows/process-transaction';
 import { canUserReceiveSubscriptions } from '@/lib/monetization-rules';
 import { uploadFile } from '@/services/storageService';
 
@@ -126,7 +125,7 @@ export default function ProfilePage() {
 
 
     try {
-        await toggleFollow(currentUser.id, user.id, currentlyFollowing);
+        await toggleFollow(currentUser, user, currentlyFollowing);
         toast({ title: currentlyFollowing ? `Unfollowed ${user.name}` : `You are now following ${user.name}` });
     } catch (error) {
         // Revert UI on error
@@ -157,12 +156,17 @@ export default function ProfilePage() {
     setIsSubscribed(!currentlySubscribed);
 
     try {
-      const result = await subscribeToCreator(currentUser.id, user.id, currentlySubscribed);
+      const result = await processSubscription(currentUser.id, user.id, currentlySubscribed);
       
       if (result.success) {
         if (result.newBalance !== undefined) {
            setCurrentUser({ ...currentUser!, diamonds: result.newBalance });
         }
+        const updatedSubs = currentlySubscribed
+            ? (currentUser.subscriptions || []).filter(id => id !== user.id)
+            : [...(currentUser.subscriptions || []), user.id];
+        setCurrentUser({ ...currentUser, subscriptions: updatedSubs });
+        
         toast({ title: result.message });
       } else {
         // Revert UI on failure
