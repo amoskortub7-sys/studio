@@ -72,7 +72,7 @@ import {
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-// import { generateChatBackground } from '@/ai/flows/generate-chat-background'; // Disabled: Groq does not support image models.
+import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
@@ -80,9 +80,10 @@ import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
 import { sendMessageToDb, createCallSession } from '@/services/chatService';
 import { uploadFile } from '@/services/storageService';
-import { collection, onSnapshot, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useVoiceRecorder } from 'react-voice-recorder-player';
+import { Label } from '@/components/ui/label';
 
 
 export default function MessagesPage() {
@@ -265,6 +266,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   const documentInputRef = React.useRef<HTMLInputElement>(null);
 
   const voiceRecorder = useVoiceRecorder();
+  const currentTheme = conversation.theme || allMockThemes[0];
 
   React.useEffect(() => {
     const messagesCollectionRef = collection(db, 'conversations', conversation.id, 'messages');
@@ -422,15 +424,24 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
         </div>
       </header>
 
-      <ScrollArea className="flex-1 bg-secondary/30" ref={scrollAreaRef}>
-         <div className="p-4 space-y-4">
+      <ScrollArea 
+        className="flex-1 bg-secondary/30 relative" 
+        ref={scrollAreaRef}
+        style={currentTheme.backgroundImage ? { 
+            backgroundImage: `url(${currentTheme.backgroundImage})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+        } : {}}
+      >
+        {currentTheme.backgroundImage && <div className="absolute inset-0 bg-black/30 z-0" />}
+         <div className="p-4 space-y-4 relative z-10">
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
               <Loader2 className="animate-spin" />
             </div>
           ) : (
              renderMessageGroups().map((group, index) => (
-                <MessageGroup key={index} group={group} currentUser={currentUser} />
+                <MessageGroup key={index} group={group} currentUser={currentUser} hasBackground={!!currentTheme.backgroundImage} />
              ))
           )}
         </div>
@@ -455,144 +466,310 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   );
 }
 
-// ... rest of the file is identical
-]];></content>
-  </change>
-  <change>
-    <file>/src/services/chatService.ts</file>
-    <content><![CDATA[
+function MessageGroup({ group, currentUser, hasBackground }: { group: Message[], currentUser: User, hasBackground: boolean }) {
+  const isOutgoing = group[0].sender.id === currentUser.id;
 
-'use server';
-import { type User, type Message, type Conversation } from '@/lib/data';
-import { v4 as uuidv4 } from 'uuid';
-import { db, storage } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc, writeBatch, arrayUnion, getDoc, query, where, getDocs } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
-
-function dataURLtoBlob(dataurl: string): Blob {
-    const arr = dataurl.split(',');
-    if (arr.length < 2) {
-        throw new Error('Invalid data URL');
-    }
-    const mimeMatch = arr[0].match(/:(.*?);/);
-    if (!mimeMatch) {
-        throw new Error('Invalid data URL: mime type not found');
-    }
-    const mime = mimeMatch[1];
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new Blob([u8arr], { type: mime });
+  return (
+    <div className={cn("flex items-end gap-2", isOutgoing ? 'flex-row-reverse' : '')}>
+      {!isOutgoing && <UserAvatar user={group[0].sender} className="h-8 w-8 self-end mb-1" />}
+      <div className={cn("flex flex-col gap-1 w-fit max-w-xs sm:max-w-md", isOutgoing ? "items-end" : "items-start")}>
+        {group.map(msg => (
+            <MessageBubble key={msg.id} message={msg} isOutgoing={isOutgoing} hasBackground={hasBackground} />
+        ))}
+      </div>
+    </div>
+  )
 }
 
+function MessageBubble({ message, isOutgoing, hasBackground }: { message: Message, isOutgoing: boolean, hasBackground: boolean }) {
+  const [showReactions, setShowReactions] = React.useState(false);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const audioRef = React.useRef<HTMLAudioElement>(null);
+  
+  const content = message.content ? (
+    <div className={cn('whitespace-pre-wrap', hasBackground && !isOutgoing && 'text-white')}>
+      {message.content}
+    </div>
+  ) : message.image ? (
+    <Image src={message.image.imageUrl} alt="Sent image" width={300} height={200} className="rounded-lg object-cover"/>
+  ) : message.video ? (
+    <video src={message.video} controls className="rounded-lg w-full" />
+  ) : message.voiceMemo ? (
+    <div className="flex items-center gap-2">
+       <audio ref={audioRef} src={message.voiceMemo.src} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onEnded={() => setIsPlaying(false)} />
+       <Button size="icon" variant="ghost" onClick={() => audioRef.current?.play()}>
+          {isPlaying ? <Pause className="h-5 w-5"/> : <Play className="h-5 w-5"/>}
+       </Button>
+       <div className="w-24 h-1 bg-gray-300 rounded-full" />
+       <span className="text-xs">{formatTime(message.voiceMemo.duration)}</span>
+    </div>
+  ) : message.document ? (
+     <a href={message.document.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
+        <FileText className="h-8 w-8 text-primary" />
+        <div>
+            <p className="font-semibold line-clamp-1">{message.document.name}</p>
+            <p className="text-xs text-muted-foreground">{formatNumber(message.document.size)} bytes</p>
+        </div>
+     </a>
+  ) : null;
 
-export async function sendMessageToDb(conversationId: string, message: Partial<Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>>): Promise<string> {
-    const conversationRef = doc(db, 'conversations', conversationId);
-    const messagesCollectionRef = collection(conversationRef, 'messages');
-    
-    let finalMessageData = { ...message };
+  const bubbleStyles = cn(
+      "p-2 px-3 rounded-2xl w-fit relative group/bubble",
+      isOutgoing 
+        ? "bg-chat-outgoing text-chat-outgoing-foreground rounded-br-md" 
+        : "rounded-bl-md",
+      !isOutgoing && (hasBackground ? 'bg-black/40 backdrop-blur-sm' : 'bg-background'),
+      message.image && 'p-0'
+  );
 
-    // Handle image uploads from data URL
-    if (message.image && message.image.imageUrl.startsWith('data:')) {
-        const imageRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
-        await uploadString(imageRef, message.image.imageUrl, 'data_url');
-        const imageUrl = await getDownloadURL(imageRef);
-        finalMessageData.image = { ...message.image, imageUrl };
-    }
-
-    // Handle video uploads from data URL
-    if (message.video && message.video.startsWith('data:')) {
-        const videoRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
-        await uploadString(videoRef, message.video, 'data_url');
-        const videoUrl = await getDownloadURL(videoRef);
-        finalMessageData.video = videoUrl;
-    }
-    
-    // Handle voice memo uploads from data URL
-    if (message.voiceMemo && message.voiceMemo.src.startsWith('data:')) {
-        const voiceRef = ref(storage, `messages/${conversationId}/${uuidv4()}.wav`);
-        await uploadString(voiceRef, message.voiceMemo.src, 'data_url');
-        const voiceUrl = await getDownloadURL(voiceRef);
-        finalMessageData.voiceMemo = { ...message.voiceMemo, src: voiceUrl };
-    }
-
-    const messageDocRef = await addDoc(messagesCollectionRef, {
-        ...finalMessageData,
-        timestamp: serverTimestamp(),
-        status: 'sent',
-        reactions: []
-    });
-
-    let lastMessageContent = 'Message';
-    if (message.content) {
-        lastMessageContent = message.content;
-    } else if (message.image) {
-        lastMessageContent = 'Photo';
-    } else if (message.video) {
-        lastMessageContent = 'Video';
-    } else if (message.voiceMemo) {
-        lastMessageContent = 'Voice Note';
-    } else if (message.document) {
-        lastMessageContent = 'Document';
-    }
-
-
-    // Update the conversation's last message info
-    await updateDoc(conversationRef, {
-        lastMessageContent,
-        lastMessageTimestamp: serverTimestamp()
-    });
-
-    return messageDocRef.id;
+  return (
+    <div className={bubbleStyles}>
+      {content}
+    </div>
+  );
 }
 
-export async function createConversationInDb(participants: User[], groupName?: string): Promise<string> {
-    const conversationsCollection = collection(db, 'conversations');
+function AttachmentPopover({ onImageSelect, onVideoSelect, onDocumentSelect }: { onImageSelect: () => void, onVideoSelect: () => void, onDocumentSelect: () => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon"><Paperclip /></Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-2" side="top" align="start">
+        <div className="flex flex-col gap-1">
+           <Button variant="ghost" className="justify-start gap-2" onClick={onImageSelect}><ImageIcon className="h-4 w-4"/>Photo</Button>
+           <Button variant="ghost" className="justify-start gap-2" onClick={onVideoSelect}><FileVideo className="h-4 w-4"/>Video</Button>
+           <Button variant="ghost" className="justify-start gap-2" onClick={onDocumentSelect}><FileText className="h-4 w-4"/>Document</Button>
+           <Button variant="ghost" className="justify-start gap-2" disabled><MapPin className="h-4 w-4"/>Location</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MicButton({ recorder }: { recorder: ReturnType<typeof useVoiceRecorder>}) {
+    return (
+        <Button 
+            variant="ghost" 
+            size="icon" 
+            type="button"
+            onMouseDown={recorder.startRecording}
+            onMouseUp={recorder.stopRecording}
+            onTouchStart={recorder.startRecording}
+            onTouchEnd={recorder.stopRecording}
+        >
+            <Mic />
+        </Button>
+    )
+}
+
+function VoiceRecordingControls({ recorder }: { recorder: ReturnType<typeof useVoiceRecorder>}) {
+    return (
+        <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                <p className="font-mono text-sm">{formatTime(recorder.recordingTime)}</p>
+            </div>
+            <div className="flex items-center gap-2">
+                <Button variant="ghost" size="icon" onClick={recorder.stopRecording}><Trash2 className="text-destructive"/></Button>
+                <Button size="icon" onClick={recorder.stopRecording}><Check /></Button>
+            </div>
+        </div>
+    )
+}
+
+function ChatMenu({ conversation, onUpdateConversation }: { conversation: Conversation, onUpdateConversation: (convo: Conversation) => void }) {
+  const { toast } = useToast();
+
+  const handleAction = (action: string) => {
+    toast({ title: 'Action not implemented', description: `The "${action}" feature is not yet available.`});
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon"><MoreVertical /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onClick={() => handleAction('View Info')}>
+            <Info className="mr-2 h-4 w-4" /> View Info
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleAction('Search')}>
+            <Search className="mr-2 h-4 w-4" /> Search
+        </DropdownMenuItem>
+        <ThemeAndBackgroundDialog conversation={conversation} onUpdateConversation={onUpdateConversation}>
+            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                <Palette className="mr-2 h-4 w-4" /> Theme & Background
+            </DropdownMenuItem>
+        </ThemeAndBackgroundDialog>
+        <Separator />
+        {conversation.type === 'group' && (
+            <>
+                <DropdownMenuItem onClick={() => handleAction('Group Members')}>
+                    <Users className="mr-2 h-4 w-4" /> Group Members
+                </DropdownMenuItem>
+                 <DropdownMenuItem onClick={() => handleAction('Leave Group')}>
+                    <UserMinus className="mr-2 h-4 w-4 text-red-500" /> <span className="text-red-500">Leave Group</span>
+                </DropdownMenuItem>
+            </>
+        )}
+         <DropdownMenuItem onClick={() => handleAction('Block')}>
+            <ShieldX className="mr-2 h-4 w-4 text-red-500" /> <span className="text-red-500">Block</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function NewChatDialog({ onCreateConversation, currentUser, children }: { onCreateConversation: (participants: User[]) => Promise<void>; currentUser: User; children: React.ReactNode; }) {
+  const [selectedUsers, setSelectedUsers] = React.useState<User[]>([]);
+  const [following, setFollowing] = React.useState<User[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setIsLoading(true);
+      getFollowing(currentUser.id)
+        .then(setFollowing)
+        .finally(() => setIsLoading(false));
+    }
+  }, [isOpen, currentUser.id]);
+
+  const handleSelectUser = (user: User) => {
+    setSelectedUsers(prev =>
+      prev.some(u => u.id === user.id)
+        ? prev.filter(u => u.id !== user.id)
+        : [...prev, user]
+    );
+  };
+  
+  const handleCreate = () => {
+    if (selectedUsers.length > 0) {
+      onCreateConversation([currentUser, ...selectedUsers]);
+      setIsOpen(false);
+      setSelectedUsers([]);
+    }
+  }
+  
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New Message</DialogTitle>
+          <DialogDescription>Select one or more people to start a conversation.</DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="h-80 -mx-6">
+            <div className="px-6 space-y-2">
+              {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                        <Skeleton className="h-10 w-10 rounded-full" />
+                        <Skeleton className="h-4 w-32 flex-1" />
+                        <Skeleton className="h-5 w-5 rounded-sm" />
+                    </div>
+                  ))
+              ) : (
+                following.map(user => (
+                    <label key={user.id} htmlFor={`user-select-${user.id}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent cursor-pointer">
+                        <UserAvatar user={user} />
+                        <p className="font-semibold flex-1">{user.name}</p>
+                        <Checkbox
+                            id={`user-select-${user.id}`}
+                            checked={selectedUsers.some(u => u.id === user.id)}
+                            onCheckedChange={() => handleSelectUser(user)}
+                        />
+                    </label>
+                ))
+              )}
+            </div>
+        </ScrollArea>
+        <DialogFooter>
+            <Button className="w-full" onClick={handleCreate} disabled={selectedUsers.length === 0}>
+                {selectedUsers.length > 1 ? 'Create Group Chat' : 'Start Chat'}
+            </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ThemeAndBackgroundDialog({ conversation, onUpdateConversation, children }: { conversation: Conversation; onUpdateConversation: (convo: Conversation) => void; children: React.ReactNode }) {
+    const { toast } = useToast();
+    const [prompt, setPrompt] = React.useState('');
+    const [isGenerating, setIsGenerating] = React.useState(false);
+    const [generatedImage, setGeneratedImage] = React.useState<string | null>(null);
+    const [isOpen, setIsOpen] = React.useState(false);
     
-    const participantIds = participants.map(p => p.id).sort();
-    
-    if (participants.length === 2) {
-        // Check if a conversation already exists
-        const q = query(
-            conversationsCollection, 
-            where('type', '==', 'direct'), 
-            where('participantIds', '==', participantIds)
-        );
-        const existingConvos = await getDocs(q);
-        if (!existingConvos.empty) {
-            return existingConvos.docs[0].id;
+    const handleGenerate = async () => {
+        if (!prompt) return;
+        setIsGenerating(true);
+        setGeneratedImage(null);
+        try {
+            const { imageUrl } = await generateChatBackground({ prompt });
+            setGeneratedImage(imageUrl);
+        } catch (e: any) {
+            console.error("Background generation failed:", e);
+            toast({ variant: 'destructive', title: 'Generation Failed', description: e.message || 'Could not generate background.' });
+        } finally {
+            setIsGenerating(false);
         }
-    }
-    
-    const participantObjects = participants.map(p => ({
-        id: p.id,
-        name: p.name,
-        username: p.username,
-        avatar: p.avatar
-    }));
-
-    const newConvoData: Omit<Conversation, 'id'| 'messages' | 'unreadCount'> = {
-        type: participants.length > 2 ? 'group' : 'direct',
-        participants: participantObjects,
-        participantIds: participantIds,
-        lastMessageTimestamp: serverTimestamp(),
     };
-    
-    if (participants.length > 2) {
-        newConvoData.name = groupName || 'New Group';
-        newConvoData.adminIds = [participantIds[0]]; // Assume creator is admin
-    }
 
-    const docRef = await addDoc(conversationsCollection, newConvoData);
-    return docRef.id;
-}
+    const handleSetBackground = async () => {
+        if (!generatedImage) return;
 
+        const newTheme = {
+            ...(conversation.theme || allMockThemes[0]),
+            backgroundImage: generatedImage,
+        };
+        
+        try {
+            const conversationRef = doc(db, 'conversations', conversation.id);
+            await updateDoc(conversationRef, { theme: newTheme });
+            onUpdateConversation({ ...conversation, theme: newTheme });
+            toast({ title: 'Background updated!' });
+            setIsOpen(false);
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Update failed', description: e.message });
+        }
+    };
 
-export async function createCallSession(caller: User, receiver: User, type: 'audio' | 'video', conversationId: string): Promise<string> {
-    console.log(`(Mock) Creating ${type} call session between ${caller.name} and ${receiver.name}`);
-    // This could create a document in a `calls` collection
-    return Promise.resolve(`session_${uuidv4()}`);
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Theme & Background</DialogTitle>
+                    <DialogDescription>
+                        Personalize your chat with a unique, AI-generated background.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    {generatedImage ? (
+                        <div className="space-y-4 text-center">
+                            <Image src={generatedImage} alt="Generated background" width={400} height={400} className="rounded-lg object-cover w-full aspect-square"/>
+                            <p className="text-sm text-muted-foreground">Happy with this background?</p>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Button variant="outline" onClick={() => setGeneratedImage(null)}>Try Again</Button>
+                                <Button onClick={handleSetBackground}>Set as Background</Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <form onSubmit={(e) => { e.preventDefault(); handleGenerate(); }} className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="bg-prompt">Describe the background you want</Label>
+                                <Input id="bg-prompt" placeholder="e.g., a serene, mystical forest at night" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={isGenerating || !prompt}>
+                                {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                {isGenerating ? 'Generating...' : 'Generate with AI'}
+                            </Button>
+                        </form>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
 }
