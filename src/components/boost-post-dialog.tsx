@@ -23,7 +23,8 @@ import { Input } from './ui/input';
 import { Card, CardContent } from './ui/card';
 import { cn } from '@/lib/utils';
 import { Slider } from './ui/slider';
-import { manageBoost, type ManageBoostInput } from '@/ai/flows/manage-boost-flow';
+import { generateBoostPlan, manageBoost, type ManageBoostInput } from '@/ai/flows/manage-boost-flow';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 
 interface BoostPostDialogProps {
@@ -42,6 +43,7 @@ type AiPlan = {
   duration: number;
   estimatedReach: string;
   predictedOutcome: string;
+  creativeSuggestion: string;
   cost: number;
 }
 
@@ -98,57 +100,36 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
   }, [budget, duration, contentType]);
 
 
-  const handleGeneratePlan = () => {
+  const handleGeneratePlan = async () => {
     if (budget < 5) {
         toast({ variant: 'destructive', title: 'Minimum budget is 5 💎' });
         return;
     }
     setIsGenerating(true);
-    // Simulate AI analysis and plan generation
-    setTimeout(() => {
-        let targetAudience = '';
-        let predictedOutcome = '';
-        
-        switch (goal) {
-            case 'engagement':
-                targetAudience = "Users who frequently like and comment on similar content.";
-                predictedOutcome = `~${formatNumber(budget * 20)} new engagements`;
-                break;
-            case 'followers':
-                 targetAudience = "People who follow creators with similar content to yours.";
-                predictedOutcome = `~${formatNumber(budget * 2)} new followers`;
-                break;
-             case 'streams':
-                targetAudience = "Listeners of similar genres and artists.";
-                predictedOutcome = `~${formatNumber(budget * 100)} new streams`;
-                break;
-            case 'sound-usage':
-                targetAudience = "Creators who use trending and similar sounds.";
-                predictedOutcome = `~${formatNumber(budget * 5)} new videos using your sound`;
-                break;
-            case 'views':
-                targetAudience = "A broad audience interested in your video's topics.";
-                predictedOutcome = `Up to ${formatNumber(estimatedReach)} video views`;
-                break;
-            case 'reach':
-            default:
-                targetAudience = "A broad audience interested in your post's topics.";
-                predictedOutcome = `Up to ${formatNumber(estimatedReach)} people reached`;
-                break;
-        }
-
-        setAiPlan({
+    
+    try {
+        const plan = await generateBoostPlan({
+            postContent: post.content,
             goal,
-            targetAudience,
+            budget,
+            duration,
+            contentType
+        });
+        
+        setAiPlan({
+            ...plan,
+            goal,
             duration,
             estimatedReach: formatNumber(estimatedReach),
-            predictedOutcome,
             cost: budget
         });
-
-        setIsGenerating(false);
+        
         setStep(2);
-    }, 1500);
+    } catch(e: any) {
+        toast({ variant: 'destructive', title: 'Could not generate plan', description: e.message });
+    } finally {
+        setIsGenerating(false);
+    }
   }
 
   const handleLaunchBoost = async () => {
@@ -282,6 +263,13 @@ export function BoostPostDialog({ children, user, post, contentType = 'post', on
                         </div>
                     </CardContent>
                 </Card>
+                 <Alert>
+                    <Lightbulb className="h-4 w-4" />
+                    <AlertTitle>AI Suggestion</AlertTitle>
+                    <AlertDescription>
+                        {aiPlan.creativeSuggestion}
+                    </AlertDescription>
+                </Alert>
                 <div className="text-sm space-y-2">
                     <p><strong>Goal:</strong> <span className="capitalize">{aiPlan.goal.replace('-', ' ')}</span></p>
                     <p><strong>Target Audience:</strong> {aiPlan.targetAudience}</p>
