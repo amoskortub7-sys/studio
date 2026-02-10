@@ -200,6 +200,7 @@ export type Post = {
   unlockPrice?: number; // In Gold
   // Add a flexible likedBy field for optimistic updates
   likedBy?: { userId: string, type: PostReaction['type'] }[];
+  status?: 'published' | 'pending_review' | 'rejected';
 };
 
 export type MessageReaction = {
