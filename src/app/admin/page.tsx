@@ -7,9 +7,10 @@ import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle } from 'lucide-react';
-import { type User, type Post } from '@/lib/data';
+import { type User, type Post, type PurchaseRequest } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
+import { getPurchaseRequests, approvePurchaseRequest, rejectPurchaseRequest } from '@/services/monetizationService';
 import { useToast } from '@/hooks/use-toast';
 import {
   Table,
@@ -250,6 +251,138 @@ function ContentModerationTab() {
   )
 }
 
+// --- Financial Management Component ---
+function FinancialsTab() {
+  return (
+    <Tabs defaultValue="purchases" className="w-full">
+      <TabsList className="grid w-full grid-cols-2">
+        <TabsTrigger value="purchases">Purchase Requests</TabsTrigger>
+        <TabsTrigger value="payouts">Payout Requests</TabsTrigger>
+      </TabsList>
+      <TabsContent value="purchases" className="mt-6">
+        <PurchaseRequestsList />
+      </TabsContent>
+      <TabsContent value="payouts" className="mt-6">
+        <Card>
+          <CardHeader><CardTitle>Payout Requests</CardTitle></CardHeader>
+          <CardContent><p>Payout request management coming soon.</p></CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function PurchaseRequestsList() {
+    const [requests, setRequests] = React.useState<PurchaseRequest[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+    const [selectedImage, setSelectedImage] = React.useState<string | null>(null);
+    const { toast } = useToast();
+
+    const fetchRequests = React.useCallback(() => {
+        setIsLoading(true);
+        getPurchaseRequests()
+        .then(setRequests)
+        .catch(() => toast({ variant: 'destructive', title: 'Failed to load purchase requests.'}))
+        .finally(() => setIsLoading(false));
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchRequests();
+    }, [fetchRequests]);
+
+    const handleApprove = async (req: PurchaseRequest) => {
+        try {
+        await approvePurchaseRequest(req.id, req.user.id, req.transaction.currency!, req.transaction.amount!, req.transaction.transactionCode);
+        toast({ title: 'Purchase Approved', description: `${req.user.name} has received ${req.transaction.amount} ${req.transaction.currency}.`});
+        fetchRequests(); // Refresh list
+        } catch (e) {
+        toast({ variant: 'destructive', title: 'Approval Failed'});
+        }
+    };
+
+    const handleReject = async (req: PurchaseRequest) => {
+        try {
+        await rejectPurchaseRequest(req.id, req.user.id, req.transaction.transactionCode);
+        toast({ variant: 'destructive', title: 'Purchase Rejected' });
+        fetchRequests(); // Refresh list
+        } catch(e) {
+        toast({ variant: 'destructive', title: 'Rejection Failed' });
+        }
+    };
+  
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Purchase Requests</CardTitle>
+        <CardDescription>Review and approve/reject user currency purchases.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Actions</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {requests.map(req => (
+                    <TableRow key={req.id}>
+                        <TableCell>
+                            <div className="flex items-center gap-3">
+                                <UserAvatar user={req.user} className="h-10 w-10" />
+                                <div>
+                                    <p className="font-medium flex items-center">{req.user.name}</p>
+                                    <p className="text-sm text-muted-foreground">@{req.user.username}</p>
+                                </div>
+                            </div>
+                        </TableCell>
+                        <TableCell>{req.transaction.package}</TableCell>
+                        <TableCell className="font-bold">{req.transaction.amount} {req.transaction.currency === 'gold' ? '🪙' : '💎'}</TableCell>
+                        <TableCell>{req.transaction.price}</TableCell>
+                        <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
+                        <TableCell className="space-x-2">
+                             <Button variant="outline" size="sm" onClick={() => setSelectedImage(req.screenshot)}>View Proof</Button>
+                             <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleReject(req)}>
+                                <X className="h-4 w-4" />
+                             </Button>
+                             <Button variant="ghost" size="icon" className="text-green-600 hover:bg-green-500/10 hover:text-green-600" onClick={() => handleApprove(req)}>
+                                <Check className="h-4 w-4" />
+                            </Button>
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+        {requests.length === 0 && (
+          <div className="text-center p-8 border-2 border-dashed rounded-lg mt-4">
+              <p className="font-semibold">All clear!</p>
+              <p className="text-muted-foreground">There are no pending purchase requests.</p>
+          </div>
+        )}
+
+        <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
+            <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Payment Screenshot</DialogTitle>
+                </DialogHeader>
+                <div className="py-4">
+                    <Image src={selectedImage || ''} alt="Payment proof" width={800} height={800} className="w-full h-auto object-contain rounded-md"/>
+                </div>
+            </DialogContent>
+        </Dialog>
+      </CardContent>
+    </Card>
+  )
+}
+
 
 export default function AdminDashboardPage() {
     const router = useRouter();
@@ -327,10 +460,7 @@ export default function AdminDashboardPage() {
 
                 {(isSuperAdmin || adminRole === 'financial') && (
                   <TabsContent value="financials" className="mt-6">
-                     <Card>
-                      <CardHeader><CardTitle>Financials</CardTitle></CardHeader>
-                      <CardContent><p>Financial management interface coming soon.</p></CardContent>
-                    </Card>
+                     <FinancialsTab />
                   </TabsContent>
                 )}
                 
