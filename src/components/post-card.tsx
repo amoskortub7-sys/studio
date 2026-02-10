@@ -96,16 +96,15 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [summary, setSummary] = React.useState<string | null>(null);
   const [isSummarizing, setIsSummarizing] = React.useState(false);
   
-  // Real-time listener is removed, component now manages its own state from initial props
   React.useEffect(() => {
     setPost(initialPost);
   }, [initialPost]);
 
-  const [userReaction, setUserReaction] = React.useState<PostReaction['type'] | null>(() => {
+  const userReaction = React.useMemo(() => {
     if (!currentUser) return null;
     const reaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
     return reaction ? reaction.type : null;
-  });
+  }, [post.reactions, currentUser]);
 
 
   const [lightboxImages, setLightboxImages] = React.useState<string[]>([]);
@@ -133,34 +132,39 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
   const [isSaved, setIsSaved] = React.useState(() => currentUser.savedPostIds?.includes(post.id) ?? false);
 
   const handleReaction = async (type: PostReaction['type']) => {
-    const existingReaction = (post.reactions || []).find(r => r.user.id === currentUser.id);
-    let newReactions: PostReaction[];
     const wasLiked = userReaction === 'like';
-    const isNowLiking = type === 'like' && !wasLiked;
+    const isNowLiking = type === 'like' && userReaction !== 'like';
+    const isUnliking = userReaction === 'like' && type === 'like';
 
+    const existingReactionIndex = (post.reactions || []).findIndex(r => r.user.id === currentUser.id);
+    let newReactions: PostReaction[];
 
-    // Optimistically update UI
-    if (existingReaction && existingReaction.type === type) {
-      newReactions = (post.reactions || []).filter(r => r.user.id !== currentUser.id);
-      setUserReaction(null);
+    if (existingReactionIndex > -1) {
+      if (post.reactions[existingReactionIndex].type === type) {
+        // User is removing their reaction
+        newReactions = post.reactions.filter((_, i) => i !== existingReactionIndex);
+      } else {
+        // User is changing their reaction
+        newReactions = [...post.reactions];
+        newReactions[existingReactionIndex] = { user: currentUser, type };
+      }
     } else {
-      const otherReactions = (post.reactions || []).filter(r => r.user.id !== currentUser.id);
-      newReactions = [...otherReactions, { user: currentUser, type }];
-      setUserReaction(type);
+      // User is adding a new reaction
+      newReactions = [...(post.reactions || []), { user: currentUser, type }];
     }
     
-    const oldPostState = { ...post };
-    setPost(prevPost => ({ ...prevPost, reactions: newReactions }));
+    // Optimistically update UI
+    const oldPost = { ...post };
+    setPost(prev => ({ ...prev, reactions: newReactions }));
 
     try {
       await updatePost(post.id, { reactions: newReactions });
       if (isNowLiking) {
-          await createLikeNotification(currentUser, post);
+        await createLikeNotification(currentUser, post);
       }
     } catch (error) {
-      // Revert UI on error
-      setPost(oldPostState);
-      setUserReaction(existingReaction ? existingReaction.type : null);
+      // Revert on error
+      setPost(oldPost);
       toast({
         variant: 'destructive',
         title: 'Could not save reaction.',
@@ -186,7 +190,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
 
   const handlePointerDown = () => {
     isLongPress.current = false;
-    longPressTimer.current = setTimeout(handleLongPress, 1000);
+    longPressTimer.current = setTimeout(handleLongPress, 500); // 500ms for long press
   };
 
   const handlePointerUp = () => {
@@ -317,11 +321,11 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         {postType === 'profile_update' && post.images?.[0] ? (
              <div className="p-4">
                 <CardHeader className="flex-row items-center gap-3 p-0 mb-4">
-                    <Link href={`/profile/${post.author.id}`}>
+                    <Link href={`/profile/${post.author.username}`}>
                         <UserAvatar user={post.author} />
                     </Link>
                     <div className="flex-1">
-                        <Link href={`/profile/${post.author.id}`} className="hover:underline">
+                        <Link href={`/profile/${post.author.username}`} className="hover:underline">
                             <p className="font-semibold inline-flex items-center">
                                 {post.author.name}
                                 <VerifiedBadge user={post.author} />
@@ -342,14 +346,14 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                         />
                     </div>
                 </div>
-                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={onPointerDown} onPointerUp={onPointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : postType === 'cover_update' && post.images?.[0] ? (
              <div className="p-4">
                 <div className="flex items-center gap-3 text-sm text-muted-foreground mb-4">
                     <UserAvatar user={post.author}/>
                     <p>
-                        <Link href={`/profile/${post.author.id}`} className="font-bold text-foreground hover:underline inline-flex items-center">
+                        <Link href={`/profile/${post.author.username}`} className="font-bold text-foreground hover:underline inline-flex items-center">
                             {post.author.name}
                             <VerifiedBadge user={post.author} />
                         </Link>
@@ -371,7 +375,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                         </div>
                     )}
                 </div>
-                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                 <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={onPointerDown} onPointerUp={onPointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
             </div>
         ) : hasBackground ? (
             <div
@@ -383,11 +387,11 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
             >
               <div className="absolute inset-0 bg-black/20" />
               <header className="relative flex-row items-center gap-3 flex z-10">
-                  <Link href={`/profile/${post.author.id}`}>
+                  <Link href={`/profile/${post.author.username}`}>
                       <UserAvatar user={post.author} />
                   </Link>
                   <div className="flex-1">
-                    <Link href={`/profile/${post.author.id}`} className="hover:underline">
+                    <Link href={`/profile/${post.author.username}`} className="hover:underline">
                       <p className={cn("font-semibold inline-flex items-center text-white/90")}>
                           {post.author.name}
                           <VerifiedBadge user={post.author} />
@@ -398,7 +402,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                           )}
                       </p>
                     </Link>
-                    <p className={cn("text-xs text-white/70")}>{post.createdAt ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true }) : 'some time ago'}</p>
+                    <p className={cn("text-xs text-white/70")}>{post.createdAt ? formatDistanceToNow(post.createdAt, { addSuffix: true }) : 'some time ago'}</p>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -427,17 +431,17 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                 <p className={cn("text-center text-2xl font-bold p-6 text-white drop-shadow-md")}>{post.content}</p>
               </div>
                <div className="relative z-10">
-                <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+                <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={onPointerDown} onPointerUp={onPointerUp} postUrl={postUrl} isOwnPost={isOwnPost} isBackgroundPost onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
                </div>
             </div>
         ) : (
           <>
             <CardHeader className="flex-row items-center gap-3 p-4">
-              <Link href={`/profile/${post.author.id}`}>
+              <Link href={`/profile/${post.author.username}`}>
                   <UserAvatar user={post.author} />
               </Link>
               <div className="flex-1">
-                <Link href={`/profile/${post.author.id}`} className="hover:underline">
+                <Link href={`/profile/${post.author.username}`} className="hover:underline">
                     <p className="font-semibold inline-flex items-center">
                       {post.author.name}
                       <VerifiedBadge user={post.author} />
@@ -449,7 +453,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
                     </p>
                 </Link>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <p>{post.createdAt ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true }) : 'some time ago'}</p>
+                  <p>{post.createdAt ? formatDistanceToNow(post.createdAt, { addSuffix: true }) : 'some time ago'}</p>
                   {post.isPinned && <Pin className="w-3 h-3" />}
                   {isOwnPost && post.isBoosted && <span className="text-primary font-bold flex items-center gap-1"><TrendingUp className="h-3 w-3"/>Boosted</span>}
                   {post.isSponsored && <Badge variant="secondary" className="gap-1 text-purple-600 border-purple-200"><Megaphone className="h-3 w-3"/>Sponsored</Badge>}
@@ -541,7 +545,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
               )}
             </CardContent>
 
-            <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
+            <PostFooter post={post} reactions={reactions} onReaction={handleReaction} userReaction={userReaction} onLikeClick={handleLikeClick} onPointerDown={onPointerDown} onPointerUp={onPointerUp} postUrl={postUrl} isOwnPost={isOwnPost} onBoost={onBoostPost} onSave={handleSavePost} isSaved={isSaved} isPopoverOpen={isPopoverOpen} setIsPopoverOpen={setIsPopoverOpen} />
           </>
         )}
         {isLocked && !isFreeMode && (
@@ -579,7 +583,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
     }
 
     const mainReaction = userReaction ? getEmojiForReaction(userReaction) : '❤️';
-    const mainReactionComponent = userReaction ? <span className="text-lg">{mainReaction}</span> : <Heart className={cn("h-5 w-5", userReaction === 'like' && "fill-current text-red-500")} />;
+    const mainReactionComponent = userReaction ? <span className="text-lg">{mainReaction}</span> : <Heart className={cn("h-5 w-5")} />;
 
     return (
         <CardFooter className="flex-col items-start gap-2 p-4 pt-2">
@@ -619,8 +623,8 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                           onPointerUp={onPointerUp} 
                           onContextMenu={(e) => e.preventDefault()}
                         >
-                            <ActionButton onClick={onLikeClick} className={cn(userReaction && `text-primary`)}>
-                               {mainReactionComponent}
+                            <ActionButton onClick={onLikeClick} className={cn(userReaction === 'like' && `text-red-500`)}>
+                               {userReaction === 'like' ? <Heart className="h-5 w-5 fill-current"/> : mainReactionComponent}
                             </ActionButton>
                         </div>
                     </PopoverTrigger>
@@ -809,7 +813,7 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
       variant="ghost" 
       className={cn(
         "w-full text-muted-foreground hover:text-foreground",
-        (props.className || '').includes('text-primary') && 'text-primary font-bold',
+        (props.className || '').includes('text-red-500') && 'text-red-500 font-bold',
          isToggled && "text-primary font-bold"
       )}
       {...props}

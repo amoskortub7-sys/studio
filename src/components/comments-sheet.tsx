@@ -21,13 +21,15 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { UserAvatar } from '@/components/user-avatar';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import type { Post, Comment, User } from '@/lib/data';
 import { VerifiedBadge } from './verified-badge';
 import { formatDistanceToNow } from 'date-fns';
 import { addComment } from '@/services/postService';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { Skeleton } from './ui/skeleton';
 
 export function CommentsSheet({ post, children, currentUser }: { post: Post; children: React.ReactNode, currentUser: User }) {
   const isMobile = useIsMobile();
@@ -41,7 +43,7 @@ export function CommentsSheet({ post, children, currentUser }: { post: Post; chi
           <SheetHeader className="p-4">
             <SheetTitle>Comments</SheetTitle>
           </SheetHeader>
-          <CommentSection post={post} currentUser={currentUser} />
+          {open && <CommentSection post={post} currentUser={currentUser} />}
         </SheetContent>
       </Sheet>
     );
@@ -54,35 +56,72 @@ export function CommentsSheet({ post, children, currentUser }: { post: Post; chi
         <DialogHeader>
           <DialogTitle>Comments</DialogTitle>
         </DialogHeader>
-        <CommentSection post={post} currentUser={currentUser} />
+        {open && <CommentSection post={post} currentUser={currentUser} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 function CommentSection({ post, currentUser }: { post: Post, currentUser: User }) {
-  const [comments, setComments] = React.useState<Comment[]>(post.comments);
+  const [comments, setComments] = React.useState<Comment[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [newComment, setNewComment] = React.useState('');
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    const commentsCollectionRef = collection(db, 'posts', post.id, 'comments');
+    const q = query(commentsCollectionRef, orderBy('createdAt', 'desc'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const fetchedComments = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
+        } as Comment;
+      });
+      setComments(fetchedComments);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [post.id]);
 
   const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim()) return;
 
-    const commentToAdd: Omit<Comment, 'id'> = {
-      author: currentUser,
-      content: newComment,
-      createdAt: Timestamp.now(),
+    const authorInfo = {
+        id: currentUser.id,
+        name: currentUser.name,
+        username: currentUser.username,
+        avatar: currentUser.avatar,
+        isVerified: currentUser.isVerified,
+        isSuperAdmin: currentUser.isSuperAdmin,
+        adminRole: currentUser.adminRole,
     };
     
-    const displayComment: Comment = { ...commentToAdd, id: `temp-${Date.now()}` } as Comment;
-    const oldComments = comments;
-    setComments([displayComment, ...comments]);
+    const optimisticComment: Comment = {
+      id: `temp-${Date.now()}`,
+      author: authorInfo as User,
+      content: newComment,
+      createdAt: new Date(),
+    };
+    
+    // Optimistic UI update
+    setComments([optimisticComment, ...comments]);
+    const originalNewComment = newComment;
     setNewComment('');
 
     try {
-      await addComment(post.id, commentToAdd);
+      const commentData = {
+          author: authorInfo,
+          content: originalNewComment,
+      }
+      await addComment(post.id, commentData as Omit<Comment, 'id'>);
+      // Real-time listener will handle the final state
     } catch (error) {
         toast({
             variant: 'destructive',
@@ -90,45 +129,49 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
             description: 'Please try again.'
         });
         // Revert optimistic update
-        setComments(oldComments);
+        setComments(prev => prev.filter(c => c.id !== optimisticComment.id));
+        setNewComment(originalNewComment);
     }
   };
-
-  React.useEffect(() => {
-    // Scroll to bottom when new comment is added
-    if (scrollAreaRef.current) {
-        // We scroll to top because the list is reversed
-        scrollAreaRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [comments])
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
        <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <div className="p-4 space-y-4">
-            {comments.map((comment) => (
-            <div key={comment.id} className="flex items-start gap-3">
-                <Link href={`/profile/${comment.author.username}`}>
-                    <UserAvatar user={comment.author} className="h-8 w-8" />
-                </Link>
-                <div className="flex-1">
-                <div className="text-sm bg-secondary rounded-lg p-2 px-3">
-                    <Link href={`/profile/${comment.author.username}`} className="hover:underline inline-flex items-center">
-                        <span className="font-semibold">{comment.author.name}</span>
-                        <VerifiedBadge user={comment.author} />
+            {isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Skeleton className="h-8 w-8 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-48" />
+                  </div>
+                </div>
+              ))
+            ) : comments.length > 0 ? (
+                comments.map((comment) => (
+                <div key={comment.id} className="flex items-start gap-3">
+                    <Link href={`/profile/${comment.author.username}`}>
+                        <UserAvatar user={comment.author} className="h-8 w-8" />
                     </Link>
-                    <p className="whitespace-pre-wrap">{comment.content}</p>
+                    <div className="flex-1">
+                    <div className="text-sm bg-secondary rounded-lg p-2 px-3">
+                        <Link href={`/profile/${comment.author.username}`} className="hover:underline inline-flex items-center">
+                            <span className="font-semibold">{comment.author.name}</span>
+                            <VerifiedBadge user={comment.author} />
+                        </Link>
+                        <p className="whitespace-pre-wrap">{comment.content}</p>
+                    </div>
+                    <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">
+                        <span>{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</span>
+                        <button className="font-semibold hover:underline">Like</button>
+                        <button className="font-semibold hover:underline">Reply</button>
+                    </div>
+                    </div>
                 </div>
-                <div className="text-xs text-muted-foreground flex gap-2 px-2 pt-1">
-                    <span>{comment.createdAt instanceof Timestamp ? formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true }) : comment.createdAt}</span>
-                    <button className="font-semibold hover:underline">Like</button>
-                    <button className="font-semibold hover:underline">Reply</button>
-                </div>
-                </div>
-            </div>
-            ))}
-            {comments.length === 0 && (
-            <p className="text-sm text-center text-muted-foreground py-10">No comments yet.</p>
+                ))
+            ) : (
+                <p className="text-sm text-center text-muted-foreground py-10">No comments yet. Be the first!</p>
             )}
         </div>
       </ScrollArea>
