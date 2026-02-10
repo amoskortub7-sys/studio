@@ -2,7 +2,7 @@
 
 'use server';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
 import { createFollowNotification } from './notificationService';
@@ -91,12 +91,24 @@ export async function toggleFollow(currentUser: User, targetUser: User, isCurren
 
     if (isCurrentlyFollowing) {
         // Unfollow
-        batch.update(currentUserRef, { followingIds: arrayRemove(targetUser.id) });
-        batch.update(targetUserRef, { followerIds: arrayRemove(currentUser.id) });
+        batch.update(currentUserRef, { 
+            followingIds: arrayRemove(targetUser.id),
+            following: increment(-1) 
+        });
+        batch.update(targetUserRef, { 
+            followerIds: arrayRemove(currentUser.id),
+            followers: increment(-1)
+        });
     } else {
         // Follow
-        batch.update(currentUserRef, { followingIds: arrayUnion(targetUser.id) });
-        batch.update(targetUserRef, { followerIds: arrayUnion(currentUser.id) });
+        batch.update(currentUserRef, { 
+            followingIds: arrayUnion(targetUser.id),
+            following: increment(1)
+        });
+        batch.update(targetUserRef, { 
+            followerIds: arrayUnion(currentUser.id),
+            followers: increment(1)
+        });
         
         await createFollowNotification(currentUser, targetUser);
     }

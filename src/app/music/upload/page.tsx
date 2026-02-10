@@ -14,9 +14,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { AppContext } from '@/components/app-shell';
+import { AppContext } from '@/context/app-context';
 import { uploadFile } from '@/services/storageService';
-import { createAlbum, createSong } from '@/services/musicService';
+import { createAlbum, createSong, addSongToAlbum } from '@/services/musicService';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import type { Album, Song } from '@/lib/data';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 const MAX_FILES = 12;
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/mp3', 'audio/mp4', 'audio/x-m4a'];
@@ -103,34 +107,44 @@ export default function UploadPage() {
     setIsUploading(true);
 
     try {
-        let coverArtUrl = 'https://picsum.photos/seed/default/400/400';
+        let coverArtUrl = PlaceHolderImages.find(p => p.id === 'album-art-1')!.imageUrl;
         if (coverArt) {
-            coverArtUrl = await uploadFile(coverArt);
+            coverArtUrl = await uploadFile(coverArt, appContext.currentUser.id);
         }
 
-        const albumData = {
+        const albumData: Omit<Album, 'id' | 'songs' | 'streams'> = {
             title: isAlbum ? albumName : tracks[0].name,
             artist: appContext.currentUser,
             cover: { id: `cover-${Date.now()}`, imageUrl: coverArtUrl, description: 'Uploaded cover', imageHint: 'album cover' },
         };
         
         const newAlbumId = await createAlbum(albumData);
+        
+        const albumForSongObject = { ...albumData, id: newAlbumId };
+
+        const createdSongs: Song[] = [];
 
         for (const track of tracks) {
-            const audioUrl = await uploadFile(track.file);
+            const audioUrl = await uploadFile(track.file, appContext.currentUser.id);
             
             // This is a mock duration. In a real app, you'd use a library 
             // to read audio metadata on the client or server.
-            const newSongData = {
+            const newSongData: Omit<Song, 'id'|'streams'|'downloads'> = {
                 title: track.name,
                 artist: appContext.currentUser,
-                album: { id: newAlbumId, ...albumData },
+                album: albumForSongObject,
                 duration: '3:00', 
                 src: audioUrl,
                 isUsableAsSound: allowAsSound,
             };
-            await createSong(newSongData);
+            const newSongId = await createSong(newSongData);
+            createdSongs.push({ ...newSongData, id: newSongId, streams: 0, downloads: 0 });
         }
+        
+        const albumRef = doc(db, "albums", newAlbumId);
+        await updateDoc(albumRef, {
+            songs: createdSongs,
+        });
 
         setIsUploading(false);
         toast({

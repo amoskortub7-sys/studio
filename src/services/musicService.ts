@@ -1,9 +1,13 @@
 
+
 'use server';
 
 import { mockSongs, mockAlbums, mockArtists, mockPlaylists, allMockSongs } from '@/lib/mock-data';
 import type { Song, Album, Playlist, User } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
+import { db } from '@/lib/firebase';
+import { collection, addDoc, doc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
+
 
 export async function getSongs(limit: number, sortBy: string): Promise<Song[]> {
   return mockSongs.slice(0, limit);
@@ -55,16 +59,46 @@ export async function getPlaylistsForUser(userId: string): Promise<Playlist[]> {
 }
 
 export async function createAlbum(albumData: Omit<Album, 'id' | 'songs' | 'streams'>): Promise<string> {
-    console.log('(Mock) Creating album:', albumData);
-    return `album-${uuidv4()}`;
+    const albumsCollection = collection(db, 'albums');
+    const docRef = await addDoc(albumsCollection, {
+        ...albumData,
+        songs: [], // Initially empty
+        streams: 0,
+        createdAt: serverTimestamp()
+    });
+    return docRef.id;
 }
 
 export async function createSong(songData: Omit<Song, 'id' | 'streams' | 'downloads'>): Promise<string> {
-    console.log('(Mock) Creating song:', songData);
-    return `song-${uuidv4()}`;
+    const songsCollection = collection(db, 'songs');
+    const docRef = await addDoc(songsCollection, {
+        ...songData,
+        streams: 0,
+        downloads: 0
+    });
+    return docRef.id;
+}
+
+export async function addSongToAlbum(albumId: string, song: Song): Promise<void> {
+    const albumRef = doc(db, 'albums', albumId);
+    await updateDoc(albumRef, {
+        songs: arrayUnion(song)
+    });
 }
 
 export async function addSongToPlaylist(playlistId: string, song: Song): Promise<void> {
-    console.log(`(Mock) Adding song ${song.id} to playlist ${playlistId}`);
-    return;
+    const playlistRef = doc(db, 'playlists', playlistId);
+    await updateDoc(playlistRef, {
+        songs: arrayUnion(song)
+    });
+}
+
+export async function createPlaylist(playlistData: Omit<Playlist, 'id' | 'songs'>): Promise<string> {
+    const playlistsCollection = collection(db, 'playlists');
+    const docRef = await addDoc(playlistsCollection, {
+        ...playlistData,
+        songs: [], // Initially empty
+        createdAt: serverTimestamp(),
+    });
+    return docRef.id;
 }
