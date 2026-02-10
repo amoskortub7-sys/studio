@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -84,8 +83,8 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         following: 0,
         followerIds: [],
         followingIds: [],
-        gold: 100, // Welcome bonus
-        diamonds: 5, // Welcome bonus
+        gold: 20, // Welcome bonus
+        diamonds: 0, // Welcome bonus
         createdAt: new Date(),
         dob: data.dob,
         gender: data.gender,
