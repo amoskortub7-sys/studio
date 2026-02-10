@@ -166,12 +166,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     if (!currentUser && !isPublicPage) {
       router.push('/login');
+      return;
     }
     
-    if (currentUser && isPublicPage) {
-      router.push('/');
+    if (currentUser) {
+      if (isPublicPage) {
+        router.push('/');
+        return;
+      }
+      
+      // Admin page check
+      const isAdminPage = pathname.startsWith('/admin');
+      if(isAdminPage && !currentUser.isSuperAdmin && !currentUser.adminRole) {
+          toast({ variant: 'destructive', title: 'Access Denied', description: 'You do not have permission to view this page.' });
+          router.push('/');
+      }
     }
-  }, [currentUser, isPublicPage, authIsLoading, router, pathname]);
+  }, [currentUser, isPublicPage, authIsLoading, router, pathname, toast]);
 
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
@@ -399,11 +410,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <LayoutDashboard /> Dashboard
                                 </Button>
                             </Link>
-                             <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>
-                                <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
-                                    <Shield /> Admin
-                                </Button>
-                            </Link>
+                             {(currentUser.isSuperAdmin || !!currentUser.adminRole) && (
+                                <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>
+                                    <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
+                                        <Shield /> Admin
+                                    </Button>
+                                </Link>
+                             )}
                              <Link href="/features" onClick={() => setIsMobileMenuOpen(false)}>
                                 <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                     <FileText /> How It Works
@@ -572,12 +585,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <span>Install App</span>
                     </DropdownMenuItem>
                 )}
-                <DropdownMenuItem asChild>
-                    <Link href="/admin">
-                        <Shield className="mr-2 h-4 w-4" />
-                        <span>Admin</span>
-                    </Link>
-                </DropdownMenuItem>
+                {(currentUser.isSuperAdmin || !!currentUser.adminRole) && (
+                    <DropdownMenuItem asChild>
+                        <Link href="/admin">
+                            <Shield className="mr-2 h-4 w-4" />
+                            <span>Admin</span>
+                        </Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link href="/settings">
                         <Settings className="mr-2 h-4 w-4" />
