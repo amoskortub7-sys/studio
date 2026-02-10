@@ -41,7 +41,7 @@ import { LinkPreviewCard } from './link-preview-card';
 import { canUserReceiveGifts } from '@/lib/monetization-rules';
 import { formatDistanceToNow } from 'date-fns';
 import { createLikeNotification } from '@/services/notificationService';
-import { processTransaction } from '@/ai/flows/process-transaction';
+import { processTransaction } from '@/services/transactionService';
 
 const CONTENT_LENGTH_THRESHOLD = 250;
 
@@ -205,13 +205,13 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
     setShowUnlockDialog(false);
     
     try {
-        const result = await processTransaction({
-            fromUserId: currentUser.id,
-            toUserId: post.author.id,
-            amount: post.unlockPrice,
-            currency: 'gold',
-            type: 'unlock',
-        });
+        const result = await processTransaction(
+            currentUser.id,
+            post.author.id,
+            post.unlockPrice,
+            'gold',
+            'unlock'
+        );
 
         if (result.success) {
             appContext.setCurrentUser({ ...currentUser, gold: result.newBalance! });
