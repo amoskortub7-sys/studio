@@ -1,75 +1,145 @@
 
 'use server';
-import { mockUsers } from '@/lib/mock-data';
+import { db } from '@/lib/firebase';
+import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch } from 'firebase/firestore';
 import type { User } from '@/lib/data';
+import { uploadFile } from './storageService';
 
 export async function getUser(identifier: string, field: 'id' | 'username' = 'id'): Promise<User | undefined> {
   if (field === 'id') {
-    return mockUsers.find(u => u.id === identifier);
+    const userDoc = await getDoc(doc(db, 'users', identifier));
+    if (userDoc.exists()) {
+      return { id: userDoc.id, ...userDoc.data() } as User;
+    }
+  } else {
+    const q = query(collection(db, 'users'), where('username', '==', identifier));
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+      const userDoc = querySnapshot.docs[0];
+      return { id: userDoc.id, ...userDoc.data() } as User;
+    }
   }
-  return mockUsers.find(u => u.username === identifier);
+  return undefined;
 }
 
+
 export async function getUsers(): Promise<User[]> {
-  return mockUsers;
+    const querySnapshot = await getDocs(collection(db, 'users'));
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 }
 
 export async function getFriendSuggestions(userId: string, limit: number = 5): Promise<User[]> {
-  return mockUsers.filter(u => u.id !== userId).slice(0, limit);
+    // This mock logic needs to be replaced with a real suggestion algorithm
+    const allUsers = await getUsers();
+    return allUsers.filter(u => u.id !== userId).slice(0, limit);
 }
 
 export async function getFollowers(userId: string): Promise<User[]> {
-    const user = mockUsers.find(u => u.id === userId);
-    if (!user) return [];
-    // Simulate followers - for now, just return some other users
-    return mockUsers.filter(u => u.id !== userId).slice(0, Math.floor(Math.random() * 5));
+    const q = query(collection(db, "users"), where("followingIds", "array-contains", userId));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 }
 
 export async function getFollowing(userId: string): Promise<User[]> {
-    const user = mockUsers.find(u => u.id === userId);
-    if (!user) return [];
-    // Simulate following - for now, just return some other users
-    return mockUsers.filter(u => u.id !== userId).slice(2, 5);
-}
+    const userDoc = await getDoc(doc(db, 'users', userId));
+    if (userDoc.exists()) {
+        const userData = userDoc.data() as User;
+        const followingIds = userData.followingIds || [];
+        if (followingIds.length === 0) return [];
 
-export async function getBlockedUsers(userId: string): Promise<User[]> {
-    // Return an empty list for the mock
+        const q = query(collection(db, 'users'), where('__name__', 'in', followingIds));
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+    }
     return [];
 }
 
-export async function toggleFollow(currentUserId: string, targetUserId: string, isFollowing: boolean): Promise<void> {
-    console.log(`(Mock) User ${currentUserId} is ${isFollowing ? 'unfollowing' : 'following'} ${targetUserId}`);
-    return;
+export async function getBlockedUsers(userId: string): Promise<User[]> {
+    const userDoc = await getDoc(doc(db, 'users', userId));
+    if (userDoc.exists()) {
+        const userData = userDoc.data() as User;
+        const blockedIds = userData.blockedUserIds || [];
+        if (blockedIds.length === 0) return [];
+
+        const q = query(collection(db, 'users'), where('__name__', 'in', blockedIds));
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+    }
+    return [];
 }
 
-export async function toggleBlock(currentUserId: string, targetUserId: string, isBlocked: boolean): Promise<void> {
-    console.log(`(Mock) User ${currentUserId} is ${isBlocked ? 'unblocking' : 'blocking'} ${targetUserId}`);
-    return;
+export async function toggleFollow(currentUserId: string, targetUserId: string, isCurrentlyFollowing: boolean): Promise<void> {
+    const batch = writeBatch(db);
+    const currentUserRef = doc(db, 'users', currentUserId);
+    const targetUserRef = doc(db, 'users', targetUserId);
+
+    if (isCurrentlyFollowing) {
+        // Unfollow
+        batch.update(currentUserRef, { followingIds: arrayRemove(targetUserId) });
+        batch.update(targetUserRef, { followerIds: arrayRemove(currentUserId) });
+    } else {
+        // Follow
+        batch.update(currentUserRef, { followingIds: arrayUnion(targetUserId) });
+        batch.update(targetUserRef, { followerIds: arrayUnion(currentUserId) });
+    }
+    await batch.commit();
 }
+
+export async function toggleBlock(currentUserId: string, targetUserId: string, isCurrentlyBlocked: boolean): Promise<void> {
+    const userRef = doc(db, 'users', currentUserId);
+    if (isCurrentlyBlocked) {
+        await updateDoc(userRef, { blockedUserIds: arrayRemove(targetUserId) });
+    } else {
+        await updateDoc(userRef, { blockedUserIds: arrayUnion(targetUserId) });
+    }
+}
+
 
 export async function toggleSavePost(userId: string, postId: string, isSaving: boolean): Promise<void> {
-    console.log(`(Mock) User ${userId} is ${isSaving ? 'saving' : 'unsaving'} post ${postId}`);
-    return;
+    const userRef = doc(db, 'users', userId);
+    if (isSaving) {
+        await updateDoc(userRef, { savedPostIds: arrayUnion(postId) });
+    } else {
+        await updateDoc(userRef, { savedPostIds: arrayRemove(postId) });
+    }
 }
 
 export async function toggleSaveAlbum(userId: string, albumId: string, isSaving: boolean): Promise<void> {
-    console.log(`(Mock) User ${userId} is ${isSaving ? 'saving' : 'unsaving'} album ${albumId}`);
-    return;
+    const userRef = doc(db, 'users', userId);
+    if (isSaving) {
+        await updateDoc(userRef, { savedAlbumIds: arrayUnion(albumId) });
+    } else {
+        await updateDoc(userRef, { savedAlbumIds: arrayRemove(albumId) });
+    }
 }
 
 export async function toggleSavePlaylist(userId: string, playlistId: string, isSaving: boolean): Promise<void> {
-    console.log(`(Mock) User ${userId} is ${isSaving ? 'saving' : 'unsaving'} playlist ${playlistId}`);
-    return;
+    const userRef = doc(db, 'users', userId);
+    if (isSaving) {
+        await updateDoc(userRef, { savedPlaylistIds: arrayUnion(playlistId) });
+    } else {
+        await updateDoc(userRef, { savedPlaylistIds: arrayRemove(playlistId) });
+    }
 }
 
 export async function updateUser(userId: string, data: Partial<User>, avatarFile?: File | null, coverFile?: File | null): Promise<void> {
-    console.log(`(Mock) Updating user ${userId} with data:`, data);
-    if (avatarFile) console.log(`(Mock) with new avatar: ${avatarFile.name}`);
-    if (coverFile) console.log(`(Mock) with new cover: ${coverFile.name}`);
-    return;
+    const userRef = doc(db, 'users', userId);
+    let updateData = { ...data };
+
+    if (avatarFile) {
+        const avatarUrl = await uploadFile(avatarFile, userId);
+        updateData.avatar = { ...data.avatar, imageUrl: avatarUrl };
+    }
+    if (coverFile) {
+        const coverUrl = await uploadFile(coverFile, userId);
+        updateData.coverPhoto = { ...data.coverPhoto, imageUrl: coverUrl };
+    }
+
+    await updateDoc(userRef, updateData);
 }
 
 export async function createUserDocument(user: { uid: string, email: string | null }, additionalData: any): Promise<void> {
     console.log(`(Mock) Creating user document for ${user.uid} with data:`, additionalData);
+    // This is handled in the signup flow, but could be a separate utility
     return;
 }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -7,7 +8,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { ScrollArea } from '../ui/scroll-area';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import { getImage, User } from '@/lib/data';
 
 interface StepProps {
   data: SignupFormData;
@@ -63,12 +68,39 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
 
   const handleSignup = async () => {
     setIsLoading(true);
-    // Mock creating user and sending verification email
-    setTimeout(() => {
-        toast({ title: "Verification Email Sent (Mock)" });
-        nextStep();
-        setIsLoading(false);
-    }, 1500);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      const newUserDoc: Omit<User, 'id'> = {
+        name: data.name,
+        username: data.email.split('@')[0] + Math.floor(Math.random() * 10000),
+        email: data.email,
+        avatar: getImage('profile1'),
+        coverPhoto: getImage('cover1'),
+        bio: 'Just joined VIMore!',
+        role: 'user',
+        followers: 0,
+        following: 0,
+        followerIds: [],
+        followingIds: [],
+        gold: 100, // Welcome bonus
+        diamonds: 5, // Welcome bonus
+        createdAt: new Date(),
+        dob: data.dob,
+        gender: data.gender,
+      };
+
+      await setDoc(doc(db, "users", user.uid), newUserDoc);
+      await sendEmailVerification(user);
+
+      toast({ title: "Verification Email Sent", description: "Please check your inbox to verify your account." });
+      nextStep();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Sign Up Failed', description: error.message });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

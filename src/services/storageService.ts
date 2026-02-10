@@ -1,14 +1,19 @@
 
 'use server';
 
-// Mock implementation of a file upload service.
-export async function uploadFile(file: File, userId?: string): Promise<string> {
-  console.log(`(Mock) Uploading file: ${file.name} for user: ${userId}`);
-  
-  // Simulate upload delay
-  await new Promise(resolve => setTimeout(resolve, 1500));
+import { storage } from '@/lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { v4 as uuidv4 } from 'uuid';
 
-  // Return a placeholder image URL from an external service
-  const randomId = Math.floor(Math.random() * 1000);
-  return `https://picsum.photos/seed/${randomId}/600/400`;
+// Implementation of a file upload service using Firebase Storage.
+export async function uploadFile(file: File, userId?: string): Promise<string> {
+  console.log(`Uploading file: ${file.name} for user: ${userId}`);
+  
+  const filePath = `uploads/${userId || 'public'}/${uuidv4()}-${file.name}`;
+  const storageRef = ref(storage, filePath);
+
+  const snapshot = await uploadBytes(storageRef, file);
+  const downloadURL = await getDownloadURL(snapshot.ref);
+
+  return downloadURL;
 }
