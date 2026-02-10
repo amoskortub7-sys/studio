@@ -67,55 +67,57 @@ export default function LoginPage() {
             <p className="mt-4 text-xl font-medium drop-shadow">Connect, Share, Thrive.</p>
         </div>
       </div>
-      <div className="flex flex-col items-center justify-center p-6 sm:p-12 bg-background relative">
-        <div className="mx-auto grid w-full max-w-sm gap-6">
-          <div className="grid gap-2 text-center">
-             <VIMoreLogo className="h-16 w-16 mx-auto lg:hidden" />
-            <h1 className="text-3xl font-bold">Welcome Back</h1>
-            <p className="text-balance text-muted-foreground">
-              Enter your credentials to access your account.
-            </p>
-          </div>
-          <form onSubmit={handleLogin} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+      <div className="flex flex-col items-center p-6 sm:p-12 bg-background min-h-screen">
+         <div className="flex-1 flex flex-col justify-center w-full">
+            <div className="mx-auto grid w-full max-w-sm gap-6">
+                <div className="grid gap-2 text-center">
+                    <VIMoreLogo className="h-16 w-16 mx-auto lg:hidden" />
+                    <h1 className="text-3xl font-bold">Welcome Back</h1>
+                    <p className="text-balance text-muted-foreground">
+                    Enter your credentials to access your account.
+                    </p>
+                </div>
+                <form onSubmit={handleLogin} className="grid gap-4">
+                    <div className="grid gap-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        placeholder="m@example.com"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                    />
+                    </div>
+                    <div className="grid gap-2">
+                    <div className="flex items-center">
+                        <Label htmlFor="password">Password</Label>
+                        <Link href="/forgot-password" className="ml-auto inline-block text-sm underline">
+                        Forgot password?
+                        </Link>
+                    </div>
+                    <Input 
+                        id="password" 
+                        type="password" 
+                        required 
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Log In
+                    </Button>
+                </form>
+                <div className="mt-4 text-center text-sm">
+                    Don&apos;t have an account?{" "}
+                    <Link href="/signup" className="underline font-semibold">
+                    Sign up
+                    </Link>
+                </div>
             </div>
-            <div className="grid gap-2">
-              <div className="flex items-center">
-                <Label htmlFor="password">Password</Label>
-                <Link href="/forgot-password" className="ml-auto inline-block text-sm underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <Input 
-                id="password" 
-                type="password" 
-                required 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Log In
-            </Button>
-          </form>
-          <div className="mt-4 text-center text-sm">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="underline font-semibold">
-              Sign up
-            </Link>
-          </div>
         </div>
-        <p className="absolute bottom-8 text-sm text-muted-foreground">
+        <p className="py-8 text-sm text-muted-foreground">
             From Media Tech Liberia
         </p>
       </div>
