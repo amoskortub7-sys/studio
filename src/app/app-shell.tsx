@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -43,11 +42,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
 import { MiniPlayer } from '@/components/music/mini-player';
-import { Separator } from './ui/separator';
+import { Separator } from '@/components/ui/separator';
 import { AdBanner } from '@/components/ad-banner';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { Switch } from './ui/switch';
-import { Label } from './ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from '@/components/splash-screen';
 import { AppContext } from '@/context/app-context';
@@ -632,5 +631,3 @@ function NotificationBadge({ count, className }: { count: number, className?: st
     </div>
   );
 }
-
-
