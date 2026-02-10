@@ -54,6 +54,9 @@ export type User = {
   status?: 'active' | 'suspended' | 'banned';
 };
 
+export const isUserVerified = (user: User) => user.isVerified || user.isSuperAdmin;
+export const isSuperAdmin = (user: User) => user.isSuperAdmin;
+
 export type Transaction = {
     id: string;
     userId: string;
@@ -435,8 +438,6 @@ export type AppNotification =
   | NewReleaseNotification;
   
 // --- End Notification Types ---
-
-export { mockUsers, mockArtists, mockAlbums, mockSongs, allMockSongs, mockPlaylists, mockPosts, mockStories, mockHighlights, mockComments, mockConversations, mockNotifications, mockTrendingItems, isUserVerified, isSuperAdmin } from './mock-data';
 
 export let allMockThemes: ConversationTheme[] = [
   { name: 'default', displayName: 'Default', color: { primary: 'hsl(var(--primary))', primaryForeground: 'hsl(var(--primary-foreground))' }, previewImage: 'https://picsum.photos/seed/default-theme/400/400' },

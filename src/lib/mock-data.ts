@@ -183,9 +183,6 @@ export const mockPosts: Post[] = [
 
 export const mockFollowers: User[] = [mockUsers[2], mockUsers[3]];
 export const mockFriends: User[] = [mockUsers[4], mockUsers[1]];
-export const isUserVerified = (user: User) => user.isVerified || user.isSuperAdmin;
-export const isSuperAdmin = (user: User) => user.isSuperAdmin;
-
 
 export const mockHighlights: StoryHighlight[] = [
   { id: 'h1', title: 'Travel', cover: getImage('post1'), pages: [] },
@@ -271,4 +268,3 @@ export const mockTrendingItems: TrendingItem[] = [
   { id: 't1', type: 'hashtag', postsCount: 125000, url: '/search?q=summerfit' },
   { id: 't2', type: 'sound', postsCount: 89000, url: '/sounds/s1' },
 ];
-

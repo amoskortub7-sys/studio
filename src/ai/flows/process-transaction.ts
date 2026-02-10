@@ -1,8 +1,9 @@
+
 'use server';
 /**
  * @fileOverview A mock AI flow for processing transactions.
  */
-import { mockUsers } from '@/lib/data';
+import { mockUsers } from '@/lib/mock-data';
 
 type ProcessTransactionInput = {
     fromUserId: string;

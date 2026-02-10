@@ -3,7 +3,8 @@
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
-import { Post, mockPosts } from '@/lib/data';
+import { type Post } from '@/lib/data';
+import { mockPosts } from '@/lib/mock-data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';

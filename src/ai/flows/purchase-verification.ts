@@ -1,8 +1,9 @@
+
 'use server';
 /**
  * @fileOverview A mock AI flow for handling profile verification purchases.
  */
-import { mockUsers } from '@/lib/data';
+import { mockUsers } from '@/lib/mock-data';
 
 type PurchaseVerificationInput = {
     userId: string;

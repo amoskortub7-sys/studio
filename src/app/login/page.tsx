@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import { VIMoreLogo } from '@/components/icons/logo';
 import { AppContext } from '@/context/app-context';
-import { mockUsers } from '@/lib/data';
+import { mockUsers } from '@/lib/mock-data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function LoginPage() {

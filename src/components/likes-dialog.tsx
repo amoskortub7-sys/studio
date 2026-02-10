@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -21,7 +22,8 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-import { Post, User, mockFollowers, mockFriends, mockConversations, PostReaction, mockUsers } from '@/lib/data';
+import { type Post, type User, type PostReaction, type Conversation } from '@/lib/data';
+import { mockFollowers, mockFriends, mockConversations, mockUsers } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
 import { useIsMobile } from '@/hooks/use-mobile';

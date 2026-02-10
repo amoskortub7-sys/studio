@@ -1,9 +1,11 @@
+
 'use client';
 
 import * as React from 'react';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import { PostCard } from '@/components/post-card';
-import { type Post, mockPosts } from '@/lib/data';
+import { type Post } from '@/lib/data';
+import { mockPosts } from '@/lib/mock-data';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
