@@ -85,5 +85,11 @@ service cloud.firestore {
      match /conversations/{conversationId}/messages/{messageId} {
         allow read, create: if get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds.hasAny([request.auth.uid]);
      }
+     
+     // Calls: Users can create calls and update calls they are a part of.
+     match /calls/{callId} {
+      allow read, create: if request.auth != null;
+      allow update: if request.auth.uid == resource.data.caller.id || request.auth.uid == resource.data.receiver.id;
+     }
   }
 }

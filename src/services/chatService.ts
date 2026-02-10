@@ -1,9 +1,11 @@
+
 'use server';
-import { type User, type Message, type Conversation } from '@/lib/data';
+import { type User, type Message, type Conversation, type CallSession } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, writeBatch, arrayUnion, getDoc, query, where, getDocs } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { RtcTokenBuilder, RtcRole } from 'agora-token';
 
 function dataURLtoBlob(dataurl: string): Blob {
     const arr = dataurl.split(',');
@@ -128,7 +130,37 @@ export async function createConversationInDb(participants: User[], groupName?: s
 
 
 export async function createCallSession(caller: User, receiver: User, type: 'audio' | 'video', conversationId: string): Promise<string> {
-    console.log(`(Mock) Creating ${type} call session between ${caller.name} and ${receiver.name}`);
-    // This could create a document in a `calls` collection
-    return Promise.resolve(`session_${uuidv4()}`);
+    const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID;
+    const appCertificate = process.env.AGORA_APP_CERTIFICATE;
+
+    if (!appId || !appCertificate) {
+        throw new Error("Agora credentials not configured on the server.");
+    }
+    
+    const channelName = conversationId;
+    const uid = 0; // Or a specific user ID if you have that logic
+    const role = RtcRole.PUBLISHER;
+    const expirationTimeInSeconds = 3600; // 1 hour
+    const currentTimestamp = Math.floor(Date.now() / 1000);
+    const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
+
+    const token = RtcTokenBuilder.buildTokenWithUid(appId, appCertificate, channelName, uid, role, privilegeExpiredTs);
+    
+    const callData: Omit<CallSession, 'id'> = {
+        channelName,
+        caller: { id: caller.id, name: caller.name, avatar: caller.avatar },
+        receiver: { id: receiver.id, name: receiver.name, avatar: receiver.avatar },
+        status: 'ringing',
+        type,
+        createdAt: new Date(),
+        token,
+    };
+    
+    const callDocRef = await addDoc(collection(db, 'calls'), callData);
+    return callDocRef.id;
+}
+
+export async function updateCallSessionStatus(sessionId: string, status: CallSession['status']) {
+    const callRef = doc(db, 'calls', sessionId);
+    await updateDoc(callRef, { status });
 }

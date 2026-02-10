@@ -271,6 +271,7 @@ export type CallSession = {
   status: 'ringing' | 'answered' | 'declined' | 'missed' | 'ended';
   type: 'audio' | 'video';
   createdAt: Date;
+  token: string;
 };
 
 

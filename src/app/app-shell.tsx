@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -52,7 +53,7 @@ import { SplashScreen } from '@/components/splash-screen';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, onSnapshot, orderBy, updateDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { createConversationInDb } from '@/services/chatService';
 
@@ -103,6 +104,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // Cleanup subscription on unmount
     return () => unsubscribe();
   }, []);
+
+  // Listen for incoming calls
+  React.useEffect(() => {
+    if (!currentUser) return;
+    
+    const q = query(
+      collection(db, 'calls'),
+      where('receiver.id', '==', currentUser.id),
+      where('status', '==', 'ringing')
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!snapshot.empty) {
+        const callDoc = snapshot.docs[0];
+        setIncomingCall({
+            id: callDoc.id,
+            ...callDoc.data()
+        } as CallSession);
+      } else {
+        setIncomingCall(null);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
 
   // Fetch conversations for the current user
   React.useEffect(() => {
@@ -236,12 +263,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
   
-  const handleAnswerCall = (call: CallSession) => {
-    toast({ title: 'Call feature is disabled.' });
+  const handleAnswerCall = async (call: CallSession) => {
+    const callRef = doc(db, 'calls', call.id);
+    await updateDoc(callRef, { status: 'answered' });
     setIncomingCall(null);
+    router.push(`/call?sessionId=${call.id}`);
   };
 
-  const handleDeclineCall = (call: CallSession) => {
+  const handleDeclineCall = async (call: CallSession) => {
+    const callRef = doc(db, 'calls', call.id);
+    await updateDoc(callRef, { status: 'declined' });
     setIncomingCall(null);
   };
 
@@ -273,20 +304,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       );
   }
 
-  if (isPublicPage) {
-    return <AppContext.Provider value={appContextValue}><main>{children}</main></AppContext.Provider>;
-  }
-  
-  if (!currentUser) {
-     return (
-        <AppContext.Provider value={appContextValue}>
-         <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin" />
-         </div>
-        </AppContext.Provider>
-      )
-  }
-
   const renderApp = () => (
     <>
       {incomingCall && (
@@ -299,6 +316,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {children}
     </>
   );
+
+
+  if (isPublicPage) {
+    return <AppContext.Provider value={appContextValue}><main>{renderApp()}</main></AppContext.Provider>;
+  }
+  
+  if (!currentUser) {
+     return (
+        <AppContext.Provider value={appContextValue}>
+         <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Loader2 className="h-8 w-8 animate-spin" />
+         </div>
+        </AppContext.Provider>
+      )
+  }
 
   if (isMusicPage) {
     return <AppContext.Provider value={appContextValue}><main>{renderApp()}</main></AppContext.Provider>;
