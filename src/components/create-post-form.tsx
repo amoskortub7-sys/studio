@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -46,7 +45,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogClose, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { Input } from './ui/input';
-import { mockTrendingItems } from '@/lib/data';
+import { mockTrendingItems } from '@/lib/mock-data';
 import { Checkbox } from './ui/checkbox';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -89,15 +88,17 @@ const getDailyAiBackground = () => {
 
 export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = '', onAction }: { user: User; onPostCreated?: () => void; isSheet?: boolean; initialContent?: string; onAction?: () => void; }) {
   const router = useRouter();
+  const { toast } = useToast();
+
   const [content, setContent] = React.useState(initialContent);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isSafe, setIsSafe] = React.useState<boolean | null>(null);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
   
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = React.useState<string[]>([]);
   
-  const { toast } = useToast();
   const [audience, setAudience] = React.useState(audienceOptions[0]);
 
   const [taggedUsers, setTaggedUsers] = React.useState<User[]>([]);
@@ -165,6 +166,19 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         setBackground('bg-white');
     }
   }
+  
+  const resetForm = () => {
+    setContent('');
+    setImageFiles([]);
+    setImagePreviews([]);
+    setPoll(null);
+    setTaggedUsers([]);
+    setLocation('');
+    setFeeling(null);
+    setBackground('bg-white');
+    setUnlockPrice(null);
+    setAudience(audienceOptions[0]);
+  }
 
   const formRef = React.useRef<HTMLFormElement>(null);
 
@@ -178,10 +192,12 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
       });
       return;
     }
+    
+    setIsSubmitting(true);
 
     try {
       const uploadedImageUrls = await Promise.all(
-        imageFiles.map(file => uploadFile(file))
+        imageFiles.map(file => uploadFile(file, user.id))
       );
       
       const newPostData = {
@@ -201,6 +217,7 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         title: "Post Published!",
         description: "Your post is now live.",
       });
+      resetForm();
       router.refresh();
 
     } catch (error) {
@@ -210,6 +227,8 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
         title: "Failed to create post",
         description: "There was an error saving your post. Please try again."
       });
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -331,7 +350,10 @@ export function CreatePostForm({ user, onPostCreated, isSheet, initialContent = 
     <Card className={cn("border-0 shadow-none", isSheet && "h-full flex flex-col")}>
       <CardHeader className={cn("p-4 flex flex-row items-center justify-between", isSheet ? "border-b" : "")}>
         <DialogTitle>Create Post</DialogTitle>
-        <Button onClick={handleSubmit}>Post</Button>
+        <Button onClick={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+            Post
+        </Button>
       </CardHeader>
       <CardContent className={cn("p-0", isSheet && "flex-1 flex flex-col")}>
         {formContent}

@@ -5,9 +5,9 @@ import * as React from 'react';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import { PostCard } from '@/components/post-card';
 import { type Post } from '@/lib/data';
-import { mockPosts } from '@/lib/mock-data';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getPostById } from '@/services/postService';
 
 export default function PostPage() {
   const router = useRouter();
@@ -17,12 +17,18 @@ export default function PostPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   
   React.useEffect(() => {
-    // In a real app, you would fetch the post from your backend
-    const foundPost = mockPosts.find(p => p.id === postId);
-    if(foundPost) {
-      setPost(foundPost);
+    if (!postId) return;
+    
+    const fetchPost = async () => {
+        setIsLoading(true);
+        const foundPost = await getPostById(postId);
+        if(foundPost) {
+          setPost(foundPost);
+        }
+        setIsLoading(false);
     }
-    setIsLoading(false);
+    
+    fetchPost();
   }, [postId]);
 
   if (isLoading) {

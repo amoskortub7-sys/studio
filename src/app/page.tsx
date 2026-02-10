@@ -1,16 +1,17 @@
+
 'use client';
 
 import { Stories } from '@/components/stories';
 import { PostCard } from '@/components/post-card';
 import { AdPostCard } from '@/components/ad-post-card';
 import { type Post } from '@/lib/data';
-import { mockPosts } from '@/lib/mock-data';
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { FollowSuggestionsCard } from '@/components/follow-suggestions-card';
 import { PostCardSkeleton } from '@/components/post-card-skeleton';
 import { AppContext } from '@/context/app-context';
 import { CreatePostForm } from '@/components/create-post-form';
+import { getPosts } from '@/services/postService';
 
 export default function HomePage() {
   const [posts, setPosts] = React.useState<Post[]>([]);
@@ -21,12 +22,24 @@ export default function HomePage() {
   const currentUser = appContext?.currentUser;
 
   React.useEffect(() => {
-    // Simulate fetching posts
-    setTimeout(() => {
-      setPosts(mockPosts);
-      setIsLoading(false);
-    }, 1000);
-  }, []);
+    const fetchPosts = async () => {
+        setIsLoading(true);
+        try {
+            const livePosts = await getPosts();
+            setPosts(livePosts);
+        } catch (error) {
+            console.error("Failed to fetch posts:", error);
+            toast({
+                variant: "destructive",
+                title: "Could not load feed",
+                description: "There was an issue fetching posts. Please try again later."
+            });
+        }
+        setIsLoading(false);
+    };
+    
+    fetchPosts();
+  }, [toast]);
 
 
   const handleBoostPost = async (postId: string) => {
@@ -72,3 +85,4 @@ export default function HomePage() {
     </div>
   );
 }
+

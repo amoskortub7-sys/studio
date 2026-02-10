@@ -4,23 +4,47 @@
 import type { Post, Comment } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, orderBy, getDoc } from 'firebase/firestore';
+
+export async function getPostById(postId: string): Promise<Post | undefined> {
+    const postRef = doc(db, 'posts', postId);
+    const postDoc = await getDoc(postRef);
+    if (postDoc.exists()) {
+        const data = postDoc.data();
+        return { 
+            id: postDoc.id, 
+            ...data,
+            createdAt: data.createdAt?.toDate(),
+        } as Post;
+    }
+    return undefined;
+}
+
 
 export async function getPosts(options?: { userId?: string; songId?: string }): Promise<Post[]> {
   const postsRef = collection(db, 'posts');
-  let q = query(postsRef);
-
+  
+  const queryConstraints = [orderBy('createdAt', 'desc')];
   if (options?.userId) {
-    q = query(postsRef, where('author.id', '==', options.userId));
+    queryConstraints.unshift(where('author.id', '==', options.userId));
   }
   if (options?.songId) {
-    q = query(postsRef, where('song.id', '==', options.songId));
+    queryConstraints.unshift(where('song.id', '==', options.songId));
   }
+  
+  const q = query(postsRef, ...queryConstraints);
+
 
   const querySnapshot = await getDocs(q);
   const posts: Post[] = [];
   querySnapshot.forEach((doc) => {
-    posts.push({ id: doc.id, ...doc.data() } as Post);
+    const data = doc.data();
+    const post: Post = { 
+        id: doc.id, 
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+    } as Post;
+    posts.push(post);
   });
   return posts;
 }
