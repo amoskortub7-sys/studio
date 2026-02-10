@@ -67,8 +67,8 @@ export default function LoginPage() {
             <p className="mt-4 text-xl font-medium drop-shadow">Connect, Share, Thrive.</p>
         </div>
       </div>
-      <div className="flex flex-col items-center justify-center p-6 sm:p-12 min-h-screen bg-background relative">
-        <div className="mx-auto grid w-[350px] gap-6">
+      <div className="flex flex-col items-center justify-center p-6 sm:p-12 bg-background relative">
+        <div className="mx-auto grid w-full max-w-sm gap-6">
           <div className="grid gap-2 text-center">
              <VIMoreLogo className="h-16 w-16 mx-auto lg:hidden" />
             <h1 className="text-3xl font-bold">Welcome Back</h1>
