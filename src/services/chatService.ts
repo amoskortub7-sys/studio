@@ -1,5 +1,3 @@
-
-
 'use server';
 import { type User, type Message, type Conversation } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
@@ -33,11 +31,28 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
     
     let finalMessageData = { ...message };
 
+    // Handle image uploads from data URL
     if (message.image && message.image.imageUrl.startsWith('data:')) {
         const imageRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
         await uploadString(imageRef, message.image.imageUrl, 'data_url');
         const imageUrl = await getDownloadURL(imageRef);
         finalMessageData.image = { ...message.image, imageUrl };
+    }
+
+    // Handle video uploads from data URL
+    if (message.video && message.video.startsWith('data:')) {
+        const videoRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
+        await uploadString(videoRef, message.video, 'data_url');
+        const videoUrl = await getDownloadURL(videoRef);
+        finalMessageData.video = videoUrl;
+    }
+    
+    // Handle voice memo uploads from data URL
+    if (message.voiceMemo && message.voiceMemo.src.startsWith('data:')) {
+        const voiceRef = ref(storage, `messages/${conversationId}/${uuidv4()}.wav`);
+        await uploadString(voiceRef, message.voiceMemo.src, 'data_url');
+        const voiceUrl = await getDownloadURL(voiceRef);
+        finalMessageData.voiceMemo = { ...message.voiceMemo, src: voiceUrl };
     }
 
     const messageDocRef = await addDoc(messagesCollectionRef, {
@@ -47,9 +62,23 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
         reactions: []
     });
 
+    let lastMessageContent = 'Message';
+    if (message.content) {
+        lastMessageContent = message.content;
+    } else if (message.image) {
+        lastMessageContent = 'Photo';
+    } else if (message.video) {
+        lastMessageContent = 'Video';
+    } else if (message.voiceMemo) {
+        lastMessageContent = 'Voice Note';
+    } else if (message.document) {
+        lastMessageContent = 'Document';
+    }
+
+
     // Update the conversation's last message info
     await updateDoc(conversationRef, {
-        lastMessageContent: message.content || (message.image ? 'Photo' : 'Message'),
+        lastMessageContent,
         lastMessageTimestamp: serverTimestamp()
     });
 
