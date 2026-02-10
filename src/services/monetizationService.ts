@@ -3,8 +3,10 @@
 'use server';
 
 import type { Transaction, CurrencyPackage, PurchaseRequest } from '@/lib/data';
-import { db } from '@/lib/firebase';
-import { getDoc, doc } from 'firebase/firestore';
+import { db, storage } from '@/lib/firebase';
+import { getDoc, doc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { v4 as uuidv4 } from 'uuid';
 
 
 export async function getMonetizationConfig() {
@@ -26,9 +28,17 @@ export async function getPaymentDetails() {
 }
 
 export async function createPurchaseRequest(request: Omit<PurchaseRequest, 'id'|'timestamp'|'status'>): Promise<void> {
-    console.log('(Mock) Creating purchase request:', request);
-    // This would typically write to a 'purchaseRequests' collection in Firestore
-    return;
+    const screenshotRef = ref(storage, `purchase-proofs/${request.user.id}/${uuidv4()}`);
+    await uploadString(screenshotRef, request.screenshot, 'data_url');
+    const screenshotUrl = await getDownloadURL(screenshotRef);
+
+    const purchaseRequestsCollection = collection(db, 'purchaseRequests');
+    await addDoc(purchaseRequestsCollection, {
+        ...request,
+        screenshot: screenshotUrl,
+        status: 'pending',
+        timestamp: serverTimestamp(),
+    });
 }
 
 export async function getTransactions(userId: string): Promise<Transaction[]> {

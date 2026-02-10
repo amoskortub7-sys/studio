@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -33,7 +34,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { createSupportTicket } from '@/services/supportService';
 import { getTransactions } from '@/services/monetizationService';
 import { AppContext } from '@/context/app-context';
-import { subscribeToCreator } from '@/services/monetizationService';
+import { processSubscription } from '@/services/transactionService';
 import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/userService';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -597,11 +598,11 @@ function ManageSubscriptionsDialog({ user, onUserUpdate, children }: { user: Use
         fetchCreators();
     }, [isOpen, user.subscriptions, toast]);
 
-    const handleCancel = async (userId: string) => {
+    const handleCancel = async (creatorId: string) => {
         try {
-            const result = await subscribeToCreator(user.id, userId, true);
+            const result = await processSubscription(user.id, creatorId, true);
             if (result.success) {
-                const updatedSubs = (user.subscriptions || []).filter(id => id !== userId);
+                const updatedSubs = (user.subscriptions || []).filter(id => id !== creatorId);
                 onUserUpdate({ ...user, subscriptions: updatedSubs });
                 toast({ title: result.message });
             } else {
