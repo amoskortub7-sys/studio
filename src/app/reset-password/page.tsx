@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -8,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { confirmPasswordReset } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -21,17 +24,22 @@ export default function ResetPasswordPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!oobCode) return;
     if (password !== confirmPassword) {
       toast({ variant: 'destructive', title: 'Passwords do not match.' });
       return;
     }
     setIsLoading(true);
-    // Mock password reset
-    setTimeout(() => {
-        toast({ title: "Password Reset Successful", description: "You can now log in with your new password." });
-        router.push('/login');
-        setIsLoading(false);
-    }, 1500);
+    
+    try {
+      await confirmPasswordReset(auth, oobCode, password);
+      toast({ title: "Password Reset Successful", description: "You can now log in with your new password." });
+      router.push('/login');
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } finally {
+      setIsLoading(false);
+    }
   };
   
   if (!oobCode) {

@@ -1,1 +1,15 @@
-// This file has been removed as Firebase is no longer used.
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Allow authenticated users to read and write any file.
+    // For production, you should restrict this further, e.g., to specific paths or file types.
+    // For example, allow a user to only write to their own folder:
+    // match /users/{userId}/{allPaths=**} {
+    //   allow write: if request.auth != null && request.auth.uid == userId;
+    // }
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

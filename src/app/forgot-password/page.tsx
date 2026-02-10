@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -10,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { VIMoreLogo } from '@/components/icons/logo';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export default function ForgotPasswordPage() {
   const { toast } = useToast();
@@ -21,11 +24,18 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setIsLoading(true);
     
-    // Mock sending email
-    setTimeout(() => {
+    try {
+      await sendPasswordResetEmail(auth, email);
       setIsSent(true);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error.message,
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -59,7 +69,10 @@ export default function ForgotPasswordPage() {
                   <ArrowLeft className="mr-2 h-4 w-4" /> Back to Login
                 </Button>
               </Link>
-               <Button variant="link" size="sm" disabled>Resend Email (Coming Soon)</Button>
+               <Button variant="link" size="sm" onClick={handleResetPassword} disabled={isLoading}>
+                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                 Resend Email
+               </Button>
             </CardFooter>
           </>
         ) : (

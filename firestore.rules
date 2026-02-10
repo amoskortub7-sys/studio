@@ -1,1 +1,38 @@
-// This file has been removed as Firebase is no longer used.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default: Logged-in users can read, but nobody can write.
+    // This is a safe starting point. We'll open up write access per-collection.
+    match /{document=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    
+    // Users: Can create their own user doc. Can only read/update/delete their own doc.
+    match /users/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Posts: Logged-in users can read all posts.
+    // Users can create posts.
+    // Users can only update/delete their own posts.
+    match /posts/{postId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.author.id == request.auth.uid;
+    }
+    
+    // Comments: Logged-in users can read all comments.
+    // Logged-in users can create comments.
+    // Users can only delete their own comments.
+    match /posts/{postId}/comments/{commentId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null;
+        allow delete: if request.auth != null && resource.data.author.id == request.auth.uid;
+    }
+  }
+}
