@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -24,7 +25,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { Post, User, PostReaction, type Conversation } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from './verified-badge';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { getFollowers, getFollowing, toggleFollow } from '@/services/userService';
 import { AppContext } from '@/context/app-context';
 import { Skeleton } from './ui/skeleton';
@@ -100,27 +101,8 @@ function ReactionsList({ reactions }: { reactions: PostReaction[] }) {
 
     const handleMessage = (user: User) => {
         if (!currentUser || !appContext) return;
-        const { conversations, createConversation } = appContext;
-        
-        const existingConvo = conversations.find(c => 
-          c.type === 'direct' &&
-          c.participants.length === 2 &&
-          c.participants.some(p => p.id === user.id) &&
-          c.participants.some(p => p.id === currentUser.id)
-        );
-
-        if (existingConvo) {
-          router.push(`/messages?conversationId=${existingConvo.id}`);
-        } else {
-          const newConvo: Conversation = {
-            id: `dm-${Date.now()}`,
-            type: 'direct',
-            participants: [currentUser, user],
-            messages: [],
-            unreadCount: 0,
-          };
-          createConversation(newConvo);
-        }
+        const { createConversation } = appContext;
+        createConversation([currentUser, user]);
     };
     
     const handleFollowToggle = async (targetUser: User, isFollowing: boolean) => {

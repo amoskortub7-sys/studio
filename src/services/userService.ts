@@ -1,7 +1,7 @@
 
 'use server';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch, increment } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion, arrayRemove, writeBatch, increment, limit } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { uploadFile } from './storageService';
 import { createFollowNotification } from './notificationService';
@@ -43,16 +43,35 @@ export async function getUsers(): Promise<User[]> {
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 }
 
-export async function getFriendSuggestions(userId: string, limit: number = 5): Promise<User[]> {
-    // This mock logic needs to be replaced with a real suggestion algorithm
+export async function getFriendSuggestions(userId: string, suggestionLimit: number = 5): Promise<User[]> {
+    const currentUser = await getUser(userId);
+    if (!currentUser) return [];
+
+    const followingIds = currentUser.followingIds || [];
+    const excludeIds = [userId, ...followingIds];
+
     const allUsers = await getUsers();
-    return allUsers.filter(u => u.id !== userId).slice(0, limit);
+    const suggestions = allUsers
+        .filter(u => !excludeIds.includes(u.id))
+        // Add some "randomness" by sorting by username and taking a slice
+        .sort((a, b) => a.username.localeCompare(b.username)) 
+        .slice(0, suggestionLimit);
+
+    return suggestions;
 }
 
 export async function getFollowers(userId: string): Promise<User[]> {
-    const q = query(collection(db, "users"), where("followingIds", "array-contains", userId));
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+    const userDoc = await getDoc(doc(db, 'users', userId));
+    if (userDoc.exists()) {
+        const userData = userDoc.data() as User;
+        const followerIds = userData.followerIds || [];
+        if (followerIds.length === 0) return [];
+        
+        const followerPromises = followerIds.map(id => getUser(id));
+        const followers = await Promise.all(followerPromises);
+        return followers.filter(Boolean) as User[];
+    }
+    return [];
 }
 
 export async function getFollowing(userId: string): Promise<User[]> {
@@ -61,10 +80,10 @@ export async function getFollowing(userId: string): Promise<User[]> {
         const userData = userDoc.data() as User;
         const followingIds = userData.followingIds || [];
         if (followingIds.length === 0) return [];
-
-        const q = query(collection(db, 'users'), where('__name__', 'in', followingIds));
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+        
+        const followingPromises = followingIds.map(id => getUser(id));
+        const following = await Promise.all(followingPromises);
+        return following.filter(Boolean) as User[];
     }
     return [];
 }

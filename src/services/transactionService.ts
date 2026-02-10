@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from '@/lib/firebase';
-import { doc, runTransaction, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
+import { doc, runTransaction, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { CREATOR_TRANSACTION_FEE } from '@/lib/monetization-config';
 
@@ -31,6 +31,7 @@ export async function processTransaction(
             }
 
             const fromUserData = fromUserDoc.data() as User;
+            const toUserData = toUserDoc.data() as User;
 
             if ((fromUserData[currency] || 0) < amount) {
                 throw new Error("Insufficient funds.");
@@ -43,9 +44,21 @@ export async function processTransaction(
             transaction.update(toUserRef, { [`creatorBalance.${currency}`]: increment(creatorAmount) });
 
             newBalance = fromUserData[currency] - amount;
-        });
 
-        // TODO: Log this transaction to a `transactions` collection for history.
+            // Log the transaction
+            const transactionsRef = collection(db, 'transactions');
+            transaction.set(doc(transactionsRef), {
+                type,
+                fromUserId,
+                fromUserName: fromUserData.name,
+                toUserId,
+                toUserName: toUserData.name,
+                cost: amount,
+                currency,
+                date: serverTimestamp(),
+                status: 'Completed'
+            });
+        });
 
         return { success: true, message: "Transaction successful.", newBalance };
 
@@ -79,6 +92,18 @@ export async function processVerificationPurchase(userId: string): Promise<{ suc
             });
             
             newBalance = userData.diamonds - cost;
+
+             // Log the transaction
+            const transactionsRef = collection(db, 'transactions');
+            transaction.set(doc(transactionsRef), {
+                type: 'verification',
+                fromUserId: userId,
+                toUserId: 'platform', // Or a system ID
+                cost,
+                currency: 'diamond',
+                date: serverTimestamp(),
+                status: 'Completed'
+            });
         });
         
         return { success: true, message: "Verification successful!", newBalance };
@@ -104,10 +129,14 @@ export async function processSubscription(currentUserId: string, creatorId: stri
         let newBalance = 0;
         await runTransaction(db, async (transaction) => {
             const currentUserDoc = await transaction.get(currentUserRef);
-            if (!currentUserDoc.exists()) {
-                throw new Error("Current user not found.");
+            const creatorDoc = await transaction.get(creatorRef);
+
+            if (!currentUserDoc.exists() || !creatorDoc.exists()) {
+                throw new Error("User not found.");
             }
             const currentUserData = currentUserDoc.data() as User;
+            const creatorData = creatorDoc.data() as User;
+
 
             if ((currentUserData.diamonds || 0) < cost) {
                 throw new Error("Insufficient funds.");
@@ -121,6 +150,20 @@ export async function processSubscription(currentUserId: string, creatorId: stri
             transaction.update(creatorRef, { [`creatorBalance.diamonds`]: increment(creatorAmount) });
 
             newBalance = currentUserData.diamonds - cost;
+
+             // Log the transaction
+            const transactionsRef = collection(db, 'transactions');
+            transaction.set(doc(transactionsRef), {
+                type: 'subscription',
+                fromUserId: currentUserId,
+                fromUserName: currentUserData.name,
+                toUserId: creatorId,
+                toUserName: creatorData.name,
+                cost,
+                currency: 'diamond',
+                date: serverTimestamp(),
+                status: 'Completed'
+            });
         });
         return { success: true, message: "Subscribed successfully!", newBalance };
     } catch (error: any) {

@@ -1,10 +1,9 @@
 
-
 'use server';
 
 import type { Transaction, CurrencyPackage, PurchaseRequest } from '@/lib/data';
 import { db, storage } from '@/lib/firebase';
-import { getDoc, doc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getDoc, doc, collection, addDoc, serverTimestamp, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -21,7 +20,12 @@ export async function getMonetizationConfig() {
 export async function getPaymentDetails() {
     const paymentsDoc = await getDoc(doc(db, 'config', 'paymentDetails'));
     if (paymentsDoc.exists()) {
-        return paymentsDoc.data();
+        const data = paymentsDoc.data();
+        return {
+            orange: data.orange || { name: '', number: ''},
+            mtn: data.mtn || { name: '', number: ''},
+            momoPSB: data.momoPSB || { name: '', number: ''},
+        }
     }
     // Fallback
     return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' } };
@@ -32,6 +36,7 @@ export async function createPurchaseRequest(request: Omit<PurchaseRequest, 'id'|
     await uploadString(screenshotRef, request.screenshot, 'data_url');
     const screenshotUrl = await getDownloadURL(screenshotRef);
 
+    // Create the purchase request for admin approval
     const purchaseRequestsCollection = collection(db, 'purchaseRequests');
     await addDoc(purchaseRequestsCollection, {
         ...request,
@@ -39,14 +44,36 @@ export async function createPurchaseRequest(request: Omit<PurchaseRequest, 'id'|
         status: 'pending',
         timestamp: serverTimestamp(),
     });
+
+    // Also create a transaction record for user's history
+    const transactionsCollection = collection(db, 'transactions');
+    await addDoc(transactionsCollection, {
+        ...request.transaction,
+        userId: request.user.id,
+        fromUserId: request.user.id, // User is "buying from" the platform
+        toUserId: 'platform',
+        type: 'purchase',
+        status: 'Pending',
+        date: serverTimestamp(),
+    });
 }
 
 export async function getTransactions(userId: string): Promise<Transaction[]> {
-    // This is a mock implementation
-    const mockTransactions: Transaction[] = [
-        { id: 'tx1', userId: 'u1', date: new Date(Date.now() - 86400000 * 2), package: 'Gold Bundle', currency: 'gold', amount: 550, price: '$5.00', transactionCode: 'VIM-AB12', status: 'Completed' },
-        { id: 'tx2', userId: 'u1', date: new Date(Date.now() - 86400000 * 5), package: 'Diamond Pack', currency: 'diamond', amount: 100, price: '$50.00', transactionCode: 'VIM-CD34', status: 'Completed' },
-        { id: 'tx3', userId: 'u1', date: new Date(Date.now() - 86400000 * 1), package: 'Starter Gold', currency: 'gold', amount: 100, price: '$1.00', transactionCode: 'VIM-EF56', status: 'Pending' },
-    ];
-    return mockTransactions.filter(tx => tx.userId === userId);
+    if (!userId) return [];
+    
+    const transactionsCollection = collection(db, 'transactions');
+    const q = query(transactionsCollection, where('fromUserId', '==', userId), orderBy('date', 'desc'));
+    
+    const querySnapshot = await getDocs(q);
+    
+    const transactions = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            id: doc.id,
+            ...data,
+            date: data.date?.toDate(),
+        } as Transaction;
+    });
+
+    return transactions;
 }

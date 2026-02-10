@@ -29,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { type Conversation, type User as UserType, type CallSession, mockUsers, mockConversations } from '@/lib/data';
+import { type Conversation, type User as UserType, type CallSession } from '@/lib/data';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CreatePostForm } from './create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -51,7 +51,10 @@ import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from './splash-screen';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
-
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { doc, getDoc, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import { createConversationInDb } from '@/services/chatService';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -62,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   
   const [currentUser, setCurrentUser] = React.useState<UserType | null>(null);
-  const [conversations, setConversations] = React.useState<Conversation[]>(mockConversations);
+  const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
   const [incomingCall, setIncomingCall] = React.useState<CallSession | null>(null);
 
@@ -72,22 +75,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const publicPages = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-action'];
   const isPublicPage = publicPages.some(page => pathname.startsWith(page));
 
-  // This effect simulates authentication and fetching user data.
+  // Listen for auth state changes
   React.useEffect(() => {
-    // Simulate loading
-    setTimeout(() => {
-      // In a real app, you'd check for a token in localStorage.
-      // For this mock, we'll just log in the first mock user.
-      const storedUser = sessionStorage.getItem('currentUser');
-      if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // User is signed in, fetch their profile from Firestore.
+        const userDocRef = doc(db, "users", user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+          setCurrentUser({ id: user.uid, ...userDoc.data() } as UserType);
+        } else {
+          // This can happen if auth succeeds but Firestore doc creation fails,
+          // or if it's an old session and the DB was cleared.
+          console.error("No user document found for authenticated user:", user.uid);
+          // Sign out the user to prevent an inconsistent state.
+          await signOut(auth);
+          setCurrentUser(null);
+        }
       } else {
-        // If not "logged in", set current user to null
+        // User is signed out.
         setCurrentUser(null);
       }
       setAuthIsLoading(false);
-    }, 500);
+    });
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
   }, []);
+
+  // Fetch conversations for the current user
+  React.useEffect(() => {
+    if (!currentUser) {
+      setConversations([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, 'conversations'), 
+      where('participantIds', 'array-contains', currentUser.id),
+      orderBy('lastMessageTimestamp', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const fetchedConversations: Conversation[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedConversations.push({
+          id: doc.id,
+          ...data,
+          lastMessageTimestamp: data.lastMessageTimestamp?.toDate(),
+        } as Conversation);
+      });
+      setConversations(fetchedConversations);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
 
   React.useEffect(() => {
     if (authIsLoading) return;
@@ -136,10 +181,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    sessionStorage.removeItem('currentUser');
-    setCurrentUser(null);
+    await signOut(auth);
+    // onAuthStateChanged will handle setting currentUser to null, and the useEffect will redirect.
     toast({ title: "Logged out successfully" });
-    router.push('/login');
     if (isMobileMenuOpen) setIsMobileMenuOpen(false);
   };
 
@@ -170,7 +214,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const existingConvo = conversations.find(c => 
         c.type === 'direct' &&
         c.participants.length === 2 &&
-        c.participants.some(p => p.id === otherParticipant?.id)
+        c.participantIds?.includes(otherParticipant!.id) &&
+        c.participantIds?.includes(currentUser.id)
       );
       if (existingConvo) {
         router.push(`/messages?conversationId=${existingConvo.id}`);
@@ -178,18 +223,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     }
     
-    // Create new conversation
-    const newConvo: Conversation = {
-      id: `convo-${Date.now()}`,
-      type: participants.length > 2 ? 'group' : 'direct',
-      name: participants.length > 2 ? 'New Group' : undefined,
-      participants: participants,
-      unreadCount: 0,
-      lastMessageTimestamp: new Date(),
-    };
-    setConversations(prev => [newConvo, ...prev]);
-    toast({ title: "Conversation created (mock)"});
-    router.push(`/messages?conversationId=${newConvo.id}`);
+    // Create new conversation in DB
+    try {
+        const groupName = participants.length > 2 ? 'New Group' : undefined;
+        const newConvoId = await createConversationInDb(participants, groupName);
+        toast({ title: "Conversation created"});
+        router.push(`/messages?conversationId=${newConvoId}`);
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'Could not create conversation.'})
+    }
   };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
@@ -210,11 +252,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       updateConversation: handleUpdateConversation,
       createConversation: handleCreateConversation,
       setCurrentUser: (user: UserType | null) => {
-        if (user) {
-          sessionStorage.setItem('currentUser', JSON.stringify(user));
-        } else {
-          sessionStorage.removeItem('currentUser');
-        }
+        // This function can be used for optimistic UI updates in child components
+        // but the auth state is primarily managed by onAuthStateChanged.
         setCurrentUser(user);
       },
       isFreeMode,
@@ -242,7 +281,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
      return (
         <AppContext.Provider value={appContextValue}>
          <div className="flex h-screen w-full items-center justify-center bg-background">
-            <p>Redirecting to login...</p>
+            <Loader2 className="h-8 w-8 animate-spin" />
          </div>
         </AppContext.Provider>
       )
