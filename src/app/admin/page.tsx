@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert } from 'lucide-react';
 import { type User, type Post, type PurchaseRequest } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
@@ -37,8 +37,13 @@ import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { getApiCostSummary, type ApiCostSummary } from '@/ai/flows/get-api-costs';
 import { db } from '@/lib/firebase';
-import { collection, query, where, Timestamp, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, Timestamp, onSnapshot, orderBy } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
+import { Separator } from '@/components/ui/separator';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { auditTransactions } from '@/ai/flows/audit-transactions-flow';
+import { diagnoseError } from '@/ai/flows/diagnose-error-flow';
+
 
 // --- User Management Component ---
 function UserManagementTab() {
@@ -393,7 +398,6 @@ function ApiCostsTab() {
   const [isLoading, setIsLoading] = React.useState(true);
   const { toast } = useToast();
 
-  // Initial fetch for all data
   React.useEffect(() => {
     getApiCostSummary()
       .then(setSummary)
@@ -401,7 +405,6 @@ function ApiCostsTab() {
       .finally(() => setIsLoading(false));
   }, [toast]);
   
-  // Real-time listener for today's costs
   React.useEffect(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -412,7 +415,6 @@ function ApiCostsTab() {
     );
     
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        // We calculate today's total from the real-time snapshot
         let todayTotalGoogleAI = 0;
         let todayTotalAgora = 0;
         let todayTotalFirebase = 0;
@@ -428,7 +430,6 @@ function ApiCostsTab() {
             }
         });
 
-        // Update the state, preserving the monthly total from the initial fetch
         setSummary(prevSummary => ({
             today: {
                 'Google AI': todayTotalGoogleAI,
@@ -436,7 +437,6 @@ function ApiCostsTab() {
                 'Firebase': todayTotalFirebase,
                 'Total': todayTotal
             },
-            // Keep the 'thisMonth' data from the initial server-side fetch
             thisMonth: prevSummary ? prevSummary.thisMonth : { 'Google AI': 0, 'Agora': 0, 'Firebase': 0, 'Total': 0 },
         }));
     });
@@ -488,6 +488,162 @@ function CostCard({ title, today, month, format, isTotal }: { title: string, tod
     );
 }
 
+// --- Security Audit Component ---
+function SecurityAuditTab() {
+  const [alerts, setAlerts] = React.useState<any[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isAuditing, setIsAuditing] = React.useState(false);
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    const alertsQuery = query(collection(db, 'adminAlerts'), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(alertsQuery, (snapshot) => {
+      setAlerts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching admin alerts:", error);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleRunAudit = async () => {
+    setIsAuditing(true);
+    toast({ title: 'AI Audit Started', description: 'Analyzing recent transactions for suspicious activity...' });
+    try {
+      const result = await auditTransactions();
+      toast({ title: 'Audit Complete', description: `${result.findings.length} new suspicious patterns found and logged.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Audit Failed', description: error.message });
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>AI Transaction Auditor</CardTitle>
+        <CardDescription>Detect suspicious financial activity using AI.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button onClick={handleRunAudit} disabled={isAuditing}>
+          {isAuditing ? <Loader2 className="animate-spin mr-2" /> : <Bot className="mr-2" />}
+          Run Hourly Transaction Audit
+        </Button>
+        <Separator className="my-6" />
+        <h3 className="font-semibold mb-4">Recent Alerts</h3>
+        <div className="space-y-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>
+          ) : alerts.length > 0 ? (
+            alerts.map(alert => (
+              <Alert key={alert.id} variant={alert.severity === 'high' ? 'destructive' : 'default'}>
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle className="font-bold">{alert.pattern}</AlertTitle>
+                <AlertDescription>
+                  <p>{alert.description}</p>
+                  <p className="text-xs mt-2"><strong>Involved Users:</strong> {alert.involvedUserIds.join(', ')}</p>
+                </AlertDescription>
+              </Alert>
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground text-center p-4">No suspicious activity detected yet.</p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// --- Error Log Component ---
+function ErrorLogTab() {
+  const [errorLogs, setErrorLogs] = React.useState<any[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [diagnosingId, setDiagnosingId] = React.useState<string | null>(null);
+  const { toast } = useToast();
+  
+  React.useEffect(() => {
+    const errorLogQuery = query(collection(db, 'errorLogs'), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(errorLogQuery, (snapshot) => {
+      setErrorLogs(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching error logs:", error);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleDiagnose = async (logId: string) => {
+    setDiagnosingId(logId);
+    try {
+      await diagnoseError({ errorLogId: logId });
+      toast({ title: 'Diagnosis Complete', description: 'AI analysis has been added to the error log.'});
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Diagnosis Failed', description: error.message });
+    } finally {
+      setDiagnosingId(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Application Error Logs</CardTitle>
+        <CardDescription>Review and diagnose critical application errors with AI.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>
+        ) : (
+          <Accordion type="single" collapsible className="w-full">
+            {errorLogs.map(log => (
+              <AccordionItem key={log.id} value={log.id}>
+                <AccordionTrigger>
+                  <div className="flex items-center gap-4 text-left">
+                    {log.status === 'diagnosed' ? <Check className="h-4 w-4 text-green-500" /> : <Bug className="h-4 w-4 text-destructive" />}
+                    <span className="flex-1">{log.errorMessage}</span>
+                    <span className="text-xs text-muted-foreground">{log.timestamp ? formatDistanceToNow(log.timestamp.toDate(), { addSuffix: true }) : 'just now'}</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-4">
+                  {log.status === 'diagnosed' ? (
+                    <>
+                      <Alert variant="success">
+                        <Bot className="h-4 w-4" />
+                        <AlertTitle>AI Diagnosis</AlertTitle>
+                        <AlertDescription>{log.diagnosis}</AlertDescription>
+                      </Alert>
+                      <Alert>
+                        <Pencil className="h-4 w-4" />
+                        <AlertTitle>Suggested Fix</AlertTitle>
+                        <AlertDescription>{log.suggestedFix}</AlertDescription>
+                      </Alert>
+                    </>
+                  ) : (
+                    <Button onClick={() => handleDiagnose(log.id)} disabled={diagnosingId === log.id}>
+                      {diagnosingId === log.id ? <Loader2 className="animate-spin mr-2" /> : <Bot className="mr-2" />}
+                      Diagnose with AI
+                    </Button>
+                  )}
+                  <pre className="text-xs bg-muted p-2 rounded-md max-h-48 overflow-auto">
+                    <code>{log.stackTrace}</code>
+                  </pre>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        )}
+        {errorLogs.length === 0 && !isLoading && (
+          <p className="text-sm text-muted-foreground text-center p-4">No errors logged yet. The system is healthy!</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+
 export default function AdminDashboardPage() {
     const router = useRouter();
     const appContext = React.useContext(AppContext);
@@ -505,7 +661,6 @@ export default function AdminDashboardPage() {
     const adminRole = currentUser.adminRole;
 
     if (!isSuperAdmin && !adminRole) {
-        // This check is now primarily a fallback, as AppShell handles the redirect.
         return (
             <div className="container mx-auto max-w-4xl py-6">
                  <Card>
@@ -533,11 +688,13 @@ export default function AdminDashboardPage() {
                 <p className="text-muted-foreground">Manage your platform and users.</p>
             </header>
             <Tabs defaultValue={getDefaultTab()} className="w-full">
-                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
+                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 md:grid-cols-7">
                     {isSuperAdmin && <TabsTrigger value="overview"><LayoutDashboard className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
-                    {isSuperAdmin && <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />User Management</TabsTrigger>}
-                    {(isSuperAdmin || adminRole === 'moderator') && <TabsTrigger value="content"><ShieldCheck className="mr-2 h-4 w-4" />Content Moderation</TabsTrigger>}
+                    {isSuperAdmin && <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Users</TabsTrigger>}
+                    {(isSuperAdmin || adminRole === 'moderator') && <TabsTrigger value="content"><ShieldCheck className="mr-2 h-4 w-4" />Content</TabsTrigger>}
                     {(isSuperAdmin || adminRole === 'financial') && <TabsTrigger value="financials"><Banknote className="mr-2 h-4 w-4" />Financials</TabsTrigger>}
+                    {isSuperAdmin && <TabsTrigger value="security"><ShieldAlert className="mr-2 h-4 w-4"/>Security</TabsTrigger>}
+                    {isSuperAdmin && <TabsTrigger value="errors"><Bug className="mr-2 h-4 w-4"/>Error Logs</TabsTrigger>}
                     {isSuperAdmin && <TabsTrigger value="costs"><Signal className="mr-2 h-4 w-4" />API Costs</TabsTrigger>}
                 </TabsList>
                 
@@ -568,6 +725,18 @@ export default function AdminDashboardPage() {
                   </TabsContent>
                 )}
                 
+                {isSuperAdmin && (
+                   <TabsContent value="security" className="mt-6">
+                     <SecurityAuditTab />
+                  </TabsContent>
+                )}
+
+                {isSuperAdmin && (
+                   <TabsContent value="errors" className="mt-6">
+                     <ErrorLogTab />
+                  </TabsContent>
+                )}
+
                 {isSuperAdmin && (
                    <TabsContent value="costs" className="mt-6">
                      <ApiCostsTab />

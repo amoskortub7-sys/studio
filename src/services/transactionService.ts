@@ -5,6 +5,7 @@ import { db } from '@/lib/firebase';
 import { doc, runTransaction, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import type { User } from '@/lib/data';
 import { CREATOR_TRANSACTION_FEE } from '@/lib/monetization-config';
+import { logError } from './errorLogService';
 
 type TransactionType = 'gift' | 'tip' | 'subscription' | 'unlock';
 
@@ -64,6 +65,14 @@ export async function processTransaction(
 
     } catch (error: any) {
         console.error("Transaction failed:", error);
+        await logError(error, {
+            source: 'processTransaction',
+            fromUserId,
+            toUserId,
+            amount,
+            currency,
+            type,
+        });
         return { success: false, message: error.message || "An unexpected error occurred." };
     }
 }
@@ -108,6 +117,7 @@ export async function processVerificationPurchase(userId: string): Promise<{ suc
         
         return { success: true, message: "Verification successful!", newBalance };
     } catch (error: any) {
+        await logError(error, { source: 'processVerificationPurchase', userId });
         return { success: false, message: error.message || "Could not complete purchase." };
     }
 }
@@ -118,8 +128,13 @@ export async function processSubscription(currentUserId: string, creatorId: stri
     const creatorRef = doc(db, 'users', creatorId);
 
     if (isCancelling) {
-        await updateDoc(currentUserRef, { subscriptions: arrayRemove(creatorId) });
-        return { success: true, message: 'Subscription cancelled.' };
+        try {
+            await updateDoc(currentUserRef, { subscriptions: arrayRemove(creatorId) });
+            return { success: true, message: 'Subscription cancelled.' };
+        } catch(error: any) {
+            await logError(error, { source: 'processSubscription (cancel)', currentUserId, creatorId });
+            return { success: false, message: "An error occurred while cancelling." };
+        }
     }
 
     const cost = 10; // 10 diamonds
@@ -167,6 +182,7 @@ export async function processSubscription(currentUserId: string, creatorId: stri
         });
         return { success: true, message: "Subscribed successfully!", newBalance };
     } catch (error: any) {
+        await logError(error, { source: 'processSubscription (subscribe)', currentUserId, creatorId });
         return { success: false, message: error.message || "An error occurred." };
     }
 }

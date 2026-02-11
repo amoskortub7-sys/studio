@@ -6,6 +6,7 @@ import { db, storage } from '@/lib/firebase';
 import { getDoc, doc, collection, addDoc, serverTimestamp, query, where, getDocs, orderBy, writeBatch, Timestamp, increment, limit } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
+import { logError } from './errorLogService';
 
 
 export async function getMonetizationConfig() {
@@ -90,45 +91,55 @@ export async function getPurchaseRequests(): Promise<PurchaseRequest[]> {
 }
 
 export async function approvePurchaseRequest(requestId: string, userId: string, currency: 'gold' | 'diamond', amount: number, transactionCode?: string): Promise<void> {
-  const batch = writeBatch(db);
-  
-  // 1. Update purchase request status
-  const requestRef = doc(db, 'purchaseRequests', requestId);
-  batch.update(requestRef, { status: 'approved' });
+  try {
+    const batch = writeBatch(db);
+    
+    // 1. Update purchase request status
+    const requestRef = doc(db, 'purchaseRequests', requestId);
+    batch.update(requestRef, { status: 'approved' });
 
-  // 2. Update user's balance
-  const userRef = doc(db, 'users', userId);
-  batch.update(userRef, { [currency]: increment(amount) });
-  
-  // 3. Update the corresponding transaction status
-  if (transactionCode) {
-    const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
-    const txSnapshot = await getDocs(txQuery);
-    if (!txSnapshot.empty) {
-      const txRef = txSnapshot.docs[0].ref;
-      batch.update(txRef, { status: 'Completed' });
+    // 2. Update user's balance
+    const userRef = doc(db, 'users', userId);
+    batch.update(userRef, { [currency]: increment(amount) });
+    
+    // 3. Update the corresponding transaction status
+    if (transactionCode) {
+      const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
+      const txSnapshot = await getDocs(txQuery);
+      if (!txSnapshot.empty) {
+        const txRef = txSnapshot.docs[0].ref;
+        batch.update(txRef, { status: 'Completed' });
+      }
     }
+    
+    await batch.commit();
+  } catch (error: any) {
+    await logError(error, { source: 'approvePurchaseRequest', requestId, userId });
+    throw error;
   }
-  
-  await batch.commit();
 }
 
 export async function rejectPurchaseRequest(requestId: string, userId: string, transactionCode?: string): Promise<void> {
-    const batch = writeBatch(db);
+    try {
+      const batch = writeBatch(db);
 
-    // 1. Update purchase request status
-    const requestRef = doc(db, 'purchaseRequests', requestId);
-    batch.update(requestRef, { status: 'rejected' });
-    
-    // 2. Update transaction status
-    if (transactionCode) {
-        const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
-        const txSnapshot = await getDocs(txQuery);
-        if (!txSnapshot.empty) {
-            const txRef = txSnapshot.docs[0].ref;
-            batch.update(txRef, { status: 'Rejected' });
-        }
+      // 1. Update purchase request status
+      const requestRef = doc(db, 'purchaseRequests', requestId);
+      batch.update(requestRef, { status: 'rejected' });
+      
+      // 2. Update transaction status
+      if (transactionCode) {
+          const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
+          const txSnapshot = await getDocs(txQuery);
+          if (!txSnapshot.empty) {
+              const txRef = txSnapshot.docs[0].ref;
+              batch.update(txRef, { status: 'Rejected' });
+          }
+      }
+
+      await batch.commit();
+    } catch (error: any) {
+      await logError(error, { source: 'rejectPurchaseRequest', requestId, userId });
+      throw error;
     }
-
-    await batch.commit();
 }

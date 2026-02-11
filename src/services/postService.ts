@@ -6,6 +6,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, orderBy, getDoc, Timestamp, limit } from 'firebase/firestore';
 import { createCommentNotification } from './notificationService';
 import { moderatePost } from '@/ai/flows/moderate-post-flow';
+import { logError } from './errorLogService';
 
 export async function getPostById(postId: string): Promise<Post | undefined> {
     const postRef = doc(db, 'posts', postId);
@@ -112,6 +113,7 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
         }
     } catch (error) {
         console.error("Content moderation failed, defaulting to pending review:", error);
+        await logError(error, { source: 'createPost (moderation)', userId: postData.author.id });
         postStatus = 'pending_review';
     }
   }
@@ -145,6 +147,7 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
 }
 
 export async function addComment(postId: string, post: Post, commentData: Omit<Comment, 'id'>): Promise<string> {
+  try {
     const commentsCollection = collection(db, 'posts', postId, 'comments');
     const docRef = await addDoc(commentsCollection, {
       ...commentData,
@@ -157,11 +160,20 @@ export async function addComment(postId: string, post: Post, commentData: Omit<C
     }
 
     return docRef.id;
+  } catch (error: any) {
+    await logError(error, { source: 'addComment', postId, authorId: commentData.author.id });
+    throw error;
+  }
 }
 
 export async function updatePost(postId: string, data: Partial<Post>): Promise<void> {
-    const postRef = doc(db, 'posts', postId);
-    await updateDoc(postRef, data);
+    try {
+        const postRef = doc(db, 'posts', postId);
+        await updateDoc(postRef, data);
+    } catch (error: any) {
+        await logError(error, { source: 'updatePost', postId, data });
+        throw error;
+    }
 }
 
 export async function getPostsForModeration(): Promise<Post[]> {
