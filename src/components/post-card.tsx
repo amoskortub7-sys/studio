@@ -518,9 +518,17 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
               )}
 
               {post.images && post.images.length > 0 && (
-                <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                    <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
-                </div>
+                isFreeMode ? (
+                    <div className="mt-4 aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4 rounded-lg">
+                        <ImageIcon className="w-12 h-12 text-muted-foreground mb-2"/>
+                        <p className="font-semibold">Image hidden in Free Mode</p>
+                        <p className="text-sm text-muted-foreground">Turn off Free Mode to view.</p>
+                    </div>
+                ) : (
+                    <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
+                        <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
+                    </div>
+                )
               )}
 
               {post.poll && (
@@ -817,3 +825,4 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
     </Button>
   );
 }
+
