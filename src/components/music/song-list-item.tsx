@@ -3,7 +3,7 @@
 'use client';
 
 import Image from 'next/image';
-import { MoreHorizontal, Play, Plus } from 'lucide-react';
+import { MoreHorizontal, Play, Plus, Download } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import type { Song } from '@/lib/data';
 import { cn } from '@/lib/utils';
@@ -19,7 +19,7 @@ interface SongListItemProps {
 }
 
 export function SongListItem({ song, playlist, index }: SongListItemProps) {
-  const { playSong, currentSong, isPlaying } = useMusicPlayer();
+  const { playSong, currentSong, isPlaying, setPlayerState } = useMusicPlayer();
   const isActive = currentSong?.id === song.id;
   const { toast } = useToast();
 
@@ -27,6 +27,25 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
     playSong(song, playlist);
   };
   
+  const handleDownload = () => {
+    const downloadLogic = () => {
+      const link = document.createElement('a');
+      link.href = song.src;
+      link.download = `${song.title}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast({ title: 'Download started!' });
+    };
+
+    setPlayerState({
+      interstitialRequest: {
+        duration: 15,
+        onComplete: downloadLogic,
+      }
+    });
+  };
+
   return (
     <div className="flex items-center gap-4 p-2 rounded-md hover:bg-accent group">
       <div className="w-6 text-center text-muted-foreground font-mono text-sm">
@@ -62,6 +81,9 @@ export function SongListItem({ song, playlist, index }: SongListItemProps) {
                         <Plus className="mr-2 h-4 w-4"/> Add to Playlist
                     </DropdownMenuItem>
                 </AddToPlaylistDialog>
+                <DropdownMenuItem onSelect={handleDownload}>
+                    <Download className="mr-2 h-4 w-4"/> Download
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
       </div>

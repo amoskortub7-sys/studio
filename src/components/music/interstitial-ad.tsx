@@ -6,31 +6,30 @@ import { X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const AD_DURATION = 15; // in seconds
-
 interface InterstitialAdProps {
-  adCount: number;
+  duration: number;
   onClose: () => void;
 }
 
-export function InterstitialAd({ adCount, onClose }: InterstitialAdProps) {
-  const [currentAd, setCurrentAd] = React.useState(1);
-  const [countdown, setCountdown] = React.useState(AD_DURATION);
+export function InterstitialAd({ duration, onClose }: InterstitialAdProps) {
+  const [countdown, setCountdown] = React.useState(duration);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
 
   React.useEffect(() => {
     let timer: NodeJS.Timeout;
     if (countdown > 0) {
       timer = setTimeout(() => setCountdown(countdown - 1), 1000);
     } else {
-      if (currentAd < adCount) {
-        setCurrentAd(currentAd + 1);
-        setCountdown(AD_DURATION);
-      }
+      onClose();
     }
     return () => clearTimeout(timer);
-  }, [countdown, currentAd, adCount]);
+  }, [countdown, onClose]);
+
+  React.useEffect(() => {
+    videoRef.current?.play().catch(e => console.error("Ad video playback failed:", e));
+  }, []);
   
-  const showCloseButton = countdown === 0 && currentAd === adCount;
+  const showCloseButton = countdown === 0;
 
   return (
     <AnimatePresence>
@@ -52,27 +51,26 @@ export function InterstitialAd({ adCount, onClose }: InterstitialAdProps) {
           )}
         </div>
 
-        <AnimatePresence mode="wait">
-            <motion.div
-                key={currentAd}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.5 }}
-                className="w-full h-full"
-            >
-                <video
-                    src="https://storage.googleapis.com/static.a-studio.dev/videos/ad-placeholder.mp4"
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full h-full object-cover"
-                />
-            </motion.div>
-        </AnimatePresence>
+        <motion.div
+            key={duration}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.5 }}
+            className="w-full h-full"
+        >
+            <video
+                ref={videoRef}
+                src="https://storage.googleapis.com/static.a-studio.dev/videos/ad-placeholder.mp4"
+                playsInline
+                muted
+                loop
+                className="w-full h-full object-cover"
+            />
+        </motion.div>
 
         <div className="absolute bottom-4 left-4 text-white/70 text-xs">
-          <p>Advertisement {currentAd} of {adCount}</p>
+          <p>Advertisement</p>
         </div>
       </motion.div>
     </AnimatePresence>

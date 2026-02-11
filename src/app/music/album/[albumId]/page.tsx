@@ -5,7 +5,7 @@
 import * as React from 'react';
 import Image from 'next/image';
 import { notFound, useRouter } from 'next/navigation';
-import { PlayCircle, Shuffle, Gift, Heart, TrendingUp, Loader2, Plus, Check } from 'lucide-react';
+import { PlayCircle, Shuffle, Gift, Heart, TrendingUp, Loader2, Plus, Check, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SongListItem } from '@/components/music/song-list-item';
 import { useMusicPlayer } from '@/components/music/music-player-provider';
@@ -19,9 +19,10 @@ import { toggleSaveAlbum } from '@/services/userService';
 import { type Post, type Album } from '@/lib/data';
 import { AppContext } from '@/context/app-context';
 import { canUserBeTipped } from '@/lib/monetization-rules';
+import JSZip from 'jszip';
 
 export default function AlbumPage({ params }: { params: { albumId: string } }) {
-  const { playSong } = useMusicPlayer();
+  const { playSong, setPlayerState } = useMusicPlayer();
   const { albumId } = params;
   const { toast } = useToast();
   
@@ -48,6 +49,53 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
     }
     fetchAlbum();
   }, [albumId, currentUser]);
+  
+  const handleAlbumDownload = async () => {
+    if (!album) return;
+    try {
+      const zip = new JSZip();
+      toast({ title: 'Preparing album...' });
+  
+      const songBlobs = await Promise.all(
+        album.songs.map(song =>
+          fetch(song.src).then(res => {
+            if (!res.ok) throw new Error(`Failed to fetch ${song.title}`);
+            return res.blob();
+          })
+        )
+      );
+  
+      album.songs.forEach((song, index) => {
+        const filename = `${song.title.replace(/[^a-z0-9]/gi, '_')}.mp3`;
+        zip.file(filename, songBlobs[index]);
+      });
+  
+      toast({ title: 'Creating zip file...' });
+      const content = await zip.generateAsync({ type: 'blob' });
+  
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(content);
+      link.download = `${album.title.replace(/[^a-z0-9]/gi, '_')}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+  
+      toast({ title: 'Album download started!' });
+    } catch (error) {
+      console.error(error);
+      toast({ variant: 'destructive', title: 'Failed to download album.' });
+    }
+  };
+
+  const triggerDownloadAd = () => {
+    setPlayerState({
+      interstitialRequest: {
+        duration: 30,
+        onComplete: handleAlbumDownload,
+      }
+    })
+  }
   
   if (isLoading || !album || !currentUser) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -122,6 +170,9 @@ export default function AlbumPage({ params }: { params: { albumId: string } }) {
             <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={handleToggleSave}>
               {isSaved ? <Check className="h-6 w-6"/> : <Plus className="h-6 w-6"/>}
               {isSaved ? 'Saved' : 'Save'}
+            </Button>
+            <Button size="lg" variant="secondary" className="rounded-full px-6 gap-2" onClick={triggerDownloadAd}>
+              <Download className="h-6 w-6"/> Download
             </Button>
              {creator && !isOwnAlbum && (
                 <GiftingDialog currentUser={currentUser} creator={creator}>

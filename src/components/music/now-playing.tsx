@@ -17,6 +17,7 @@ import {
   ListMusic,
   Repeat1,
   Wallet,
+  Download,
 } from 'lucide-react';
 import { useMusicPlayer } from './music-player-provider';
 import { Slider } from '@/components/ui/slider';
@@ -26,6 +27,8 @@ import { motion, useAnimation } from 'framer-motion';
 import { SupportDialog } from '../support-dialog';
 import { AppContext } from '@/context/app-context';
 import React from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { AddToPlaylistDialog } from './add-to-playlist-dialog';
 
 const DRAG_THRESHOLD = 100;
 
@@ -50,6 +53,7 @@ export function NowPlaying() {
   const controls = useAnimation();
   const appContext = useContext(AppContext);
   const currentUser = appContext?.currentUser;
+  const { toast } = useToast();
 
   const duration = useMemo(() => {
     if (!currentSong) return 0;
@@ -67,6 +71,25 @@ export function NowPlaying() {
   
   const handleLike = () => {
     toggleLike(currentSong.id);
+  }
+
+  const handleDownload = () => {
+    const downloadLogic = () => {
+      const link = document.createElement('a');
+      link.href = currentSong.src;
+      link.download = `${currentSong.title}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast({ title: 'Download started!' });
+    };
+
+    setPlayerState({
+      interstitialRequest: {
+        duration: 15,
+        onComplete: downloadLogic,
+      }
+    });
   }
 
   const onDragEnd = (event: any, info: any) => {
@@ -99,9 +122,11 @@ export function NowPlaying() {
                 <p className="text-sm text-muted-foreground">Playing from Album</p>
                 <p className="font-semibold">{currentSong.album.title}</p>
             </div>
-            <button>
-                <MoreVertical className="h-6 w-6" />
-            </button>
+            <AddToPlaylistDialog song={currentSong}>
+                <button>
+                    <MoreVertical className="h-6 w-6" />
+                </button>
+            </AddToPlaylistDialog>
         </header>
 
         {/* Album Art */}
@@ -165,6 +190,9 @@ export function NowPlaying() {
          <div className="flex items-center justify-between p-4 mb-4 flex-shrink-0">
             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <Mic className="h-5 w-5"/> Lyrics
+            </button>
+             <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" onClick={handleDownload}>
+                <Download className="h-5 w-5"/> Download
             </button>
              {canBeTipped && !isOwnSong && (
                 <SupportDialog currentUser={currentUser} creator={currentSong.artist}>

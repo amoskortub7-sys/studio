@@ -13,7 +13,7 @@ import { updateUser } from '@/services/userService';
 type RepeatMode = 'off' | 'playlist' | 'song';
 
 type InterstitialRequest = {
-  adCount: number;
+  duration: number;
   onComplete: () => void;
 } | null;
 
@@ -259,7 +259,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     <MusicPlayerContext.Provider value={{ ...state, playSong, togglePlay, playNext, playPrev, toggleShuffle, toggleRepeat, toggleLike, isLiked, setPlayerState, seek, stopAndClearPlayer }}>
       {children}
       {state.isFullScreen && <NowPlaying />}
-      {state.interstitialRequest && <InterstitialAd onClose={handleAdClose} adCount={state.interstitialRequest.adCount} />}
+      {state.interstitialRequest && <InterstitialAd onClose={handleAdClose} duration={state.interstitialRequest.duration} />}
     </MusicPlayerContext.Provider>
   );
 };
