@@ -5,13 +5,14 @@ import * as React from 'react';
 import type { Post } from '@/lib/data';
 import { VideoPost } from '@/components/video-post';
 import { AdVideoPost } from '@/components/ad-video-post';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getPosts } from '@/services/postService';
 import { getFollowing } from '@/services/userService';
 import { AppContext } from '@/context/app-context';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function ReelsPage() {
   const router = useRouter();
@@ -22,9 +23,10 @@ export default function ReelsPage() {
   const [isLoading, setIsLoading] = React.useState(true);
 
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
+  const { currentUser, isFreeMode } = appContext || {};
 
   React.useEffect(() => {
+    if (isFreeMode) return;
     const fetchData = async () => {
       if (!currentUser) return;
       setIsLoading(true);
@@ -42,7 +44,7 @@ export default function ReelsPage() {
       }
     };
     fetchData();
-  }, [currentUser]);
+  }, [currentUser, isFreeMode]);
 
 
   const rawPosts = React.useMemo(() => {
@@ -66,6 +68,21 @@ export default function ReelsPage() {
     
     return items;
   }, [rawPosts]);
+
+  if (isFreeMode) {
+    return (
+      <div className="h-screen w-screen bg-black text-white flex flex-col items-center justify-center p-4">
+        <Alert variant="destructive" className="max-w-sm">
+            <Video className="h-4 w-4" />
+            <AlertTitle>Free Mode Active</AlertTitle>
+            <AlertDescription>
+                Video features are disabled in Free Mode to save data.
+            </AlertDescription>
+        </Alert>
+         <Button className="mt-4" onClick={() => router.back()}>Go Back</Button>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

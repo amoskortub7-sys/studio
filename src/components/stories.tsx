@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from 'next/link';
@@ -28,11 +29,7 @@ export function Stories() {
   const [stories, setStories] = React.useState<StoriesData[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
 
-  if (!appContext) {
-    return null;
-  }
-  
-  const { isFreeMode, currentUser } = appContext;
+  const { isFreeMode, currentUser } = appContext || {};
   
   React.useEffect(() => {
     if (!currentUser) return;

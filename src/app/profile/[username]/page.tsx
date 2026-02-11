@@ -5,7 +5,7 @@
 import Image from 'next/image';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import * as React from 'react';
-import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon, Loader2, Unlock } from 'lucide-react';
+import { MessageCircle, MoreHorizontal, Rss, UserPlus, Pin, Link as LinkIcon, AlertTriangle, ShieldX, Check, UserCheck, Camera, Pencil, LayoutDashboard, Diamond, Bookmark, Image as ImageIcon, Loader2, Unlock, Video } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -61,8 +61,7 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = React.useState(true);
   
   const appContext = React.useContext(AppContext);
-  const currentUser = appContext?.currentUser;
-  const isFreeMode = appContext?.isFreeMode;
+  const { currentUser, isFreeMode } = appContext || {};
 
   const [isFollowing, setIsFollowing] = React.useState(false);
   const [isSubscribed, setIsSubscribed] = React.useState(false);

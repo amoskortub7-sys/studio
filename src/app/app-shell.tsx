@@ -184,6 +184,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [currentUser, isPublicPage, authIsLoading, router, pathname, toast]);
 
+  // Automatic "Free Mode" for slow connections
+  React.useEffect(() => {
+    const connection = (navigator as any).connection;
+
+    const updateFreeMode = () => {
+      if (connection && ['slow-2g', '2g'].includes(connection.effectiveType)) {
+        if (!isFreeMode) {
+          setIsFreeMode(true);
+          toast({
+            title: 'Slow Network Detected',
+            description: "We've switched you to Free Mode to improve performance.",
+          });
+        }
+      }
+    };
+
+    if (connection) {
+      updateFreeMode();
+      connection.addEventListener('change', updateFreeMode);
+
+      return () => {
+        connection.removeEventListener('change', updateFreeMode);
+      };
+    }
+  }, [isFreeMode, toast, setIsFreeMode]);
+
 
   const isChatView = isMobile && pathname === '/messages' && searchParams.has('conversationId');
   const noNavOnPages = ['/call', '/stories', '/create', '/reels', '/search', '/settings', '/admin', '/login', '/signup', '/signup/complete-profile', '/forgot-password', '/reset-password', '/verify-action'];

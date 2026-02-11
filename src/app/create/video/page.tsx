@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -12,6 +13,7 @@ import {
     Loader2,
     Check,
     Search,
+    Video as VideoIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn, parseDurationToSeconds } from '@/lib/utils';
@@ -46,18 +48,6 @@ export default function CreateVideoPage() {
   const appContext = React.useContext(AppContext);
   if (!appContext) return null;
   const { isFreeMode } = appContext;
-  
-  React.useEffect(() => {
-    if (isFreeMode) {
-      toast({
-        variant: 'destructive',
-        title: 'Video Disabled',
-        description: 'Video uploads are disabled in Free Mode to save data.',
-      });
-      router.push('/');
-    }
-  }, [isFreeMode, router, toast]);
-
 
   // Cleanup stream on component unmount
   React.useEffect(() => {
@@ -281,6 +271,7 @@ export default function CreateVideoPage() {
     return (
       <div className="h-screen w-screen bg-black text-white flex flex-col items-center justify-center p-4">
         <Alert variant="destructive" className="max-w-sm">
+            <VideoIcon className="h-4 w-4" />
             <AlertTitle>Free Mode Active</AlertTitle>
             <AlertDescription>
                 Video features are disabled in Free Mode to save data.

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -518,14 +519,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
 
               {post.images && post.images.length > 0 && (
                 <div className="-mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
-                  {isFreeMode ? (
-                      <div className="aspect-video w-full bg-muted flex flex-col items-center justify-center text-center p-4">
-                          <ImageIcon className="w-12 h-12 text-muted-foreground mb-2"/>
-                           <p className="font-semibold">Turn off Free mode to see photo</p>
-                      </div>
-                  ) : (
                     <ImageGrid images={post.images} onImageClick={(index) => openLightbox(post.images || [], index)} />
-                  )}
                 </div>
               )}
 
