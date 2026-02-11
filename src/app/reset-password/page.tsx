@@ -29,6 +29,10 @@ export default function ResetPasswordPage() {
       toast({ variant: 'destructive', title: 'Passwords do not match.' });
       return;
     }
+    if (password.length < 6) {
+      toast({ variant: 'destructive', title: 'Password must be at least 6 characters.' });
+      return;
+    }
     setIsLoading(true);
     
     try {
@@ -78,7 +82,7 @@ export default function ResetPasswordPage() {
                 </div>
             </CardContent>
             <CardFooter>
-                 <Button type="submit" className="w-full" disabled={isLoading}>
+                 <Button type="submit" className="w-full" disabled={isLoading || !password || !confirmPassword}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Reset Password
                 </Button>

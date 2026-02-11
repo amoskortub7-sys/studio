@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -9,34 +8,54 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { confirmPayoutVerification } from '@/services/verificationService';
+import { applyActionCode } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export default function VerifyActionPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const token = searchParams.get('token');
+    const oobCode = searchParams.get('oobCode');
+    const mode = searchParams.get('mode');
     
     const [status, setStatus] = React.useState<'loading' | 'success' | 'error'>('loading');
     const [message, setMessage] = React.useState('');
 
     React.useEffect(() => {
-        if (!token) {
+        if (!oobCode || !mode) {
             setStatus('error');
-            setMessage('No verification token provided.');
+            setMessage('No verification code or mode provided.');
             return;
         }
 
-        const verifyToken = async () => {
-            const result = await confirmPayoutVerification(token);
-            if (result.success) {
-                setStatus('success');
-            } else {
+        const handleAction = async () => {
+            try {
+                switch (mode) {
+                    case 'verifyEmail':
+                        await applyActionCode(auth, oobCode);
+                        setStatus('success');
+                        setMessage('Your email has been successfully verified! You can now log in.');
+                        break;
+                    case 'customPayout':
+                        const result = await confirmPayoutVerification(oobCode);
+                        if (result.success) {
+                            setStatus('success');
+                        } else {
+                            setStatus('error');
+                        }
+                        setMessage(result.message);
+                        break;
+                    default:
+                        setStatus('error');
+                        setMessage('Invalid action type.');
+                }
+            } catch (error: any) {
                 setStatus('error');
+                setMessage(error.message || 'An unknown error occurred.');
             }
-            setMessage(result.message);
         };
 
-        verifyToken();
-    }, [token]);
+        handleAction();
+    }, [oobCode, mode]);
 
     const renderContent = () => {
         switch (status) {
@@ -73,9 +92,9 @@ export default function VerifyActionPage() {
                     {renderContent()}
                 </CardContent>
                 <CardFooter>
-                    <Link href="/dashboard" className="w-full">
-                        <Button className="w-full" variant={status === 'error' ? 'destructive' : 'default'}>
-                            Go to Dashboard
+                    <Link href="/login" className="w-full">
+                        <Button className="w-full">
+                            {status === 'success' ? 'Go to Login' : 'Back to Safety'}
                         </Button>
                     </Link>
                 </CardFooter>
