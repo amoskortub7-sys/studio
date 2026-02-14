@@ -10,7 +10,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyBCvvZPE7uZ7H90G26sTIXoE8Xx15bOHJY",
   authDomain: "studio-2489916673-37593.firebaseapp.com",
   projectId: "studio-2489916673-37593",
-  storageBucket: "studio-2489916673-37593.appspot.com",
+  storageBucket: "studio-2489916673-37593.firebasestorage.app",
   messagingSenderId: "192343153020",
   appId: "1:192343153020:web:02a4375a4450e3de8c6cf9"
 };

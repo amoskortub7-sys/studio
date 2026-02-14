@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Post, LinkPreview as LinkPreviewType, User } from '@/lib/data';
+import { Post, LinkPreview as LinkPreviewType, User, Song } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -43,7 +43,6 @@ import { LinkPreviewCard } from '@/components/link-preview-card';
 import { getImage } from '@/lib/data';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { UserAvatar } from '@/components/user-avatar';
-// import { manageBoost } from '@/ai/flows/manage-boost-flow';
 import { Badge } from '@/components/ui/badge';
 import { AppContext } from '@/context/app-context';
 import { createPost } from '@/services/postService';
@@ -51,6 +50,7 @@ import { uploadFile } from '@/services/storageService';
 import { getUsers } from '@/services/userService';
 import { canUserLockContent, CONTENT_LOCK_ELIGIBILITY_FOLLOWERS } from '@/lib/monetization-rules';
 import { formatNumber } from '@/lib/utils';
+import { getSongById } from '@/services/musicService';
 
 
 const audienceOptions = [
@@ -90,8 +90,8 @@ export default function CreatePostPage() {
   const mediaUrls = searchParams.getAll('mediaUrl');
   const mediaType = searchParams.get('mediaType');
   const mediaUrl = mediaUrls[0]; // For single media preview
+  const songId = searchParams.get('songId');
 
-  // --- State for new features ---
   const [content, setContent] = React.useState('');
   const [audience, setAudience] = React.useState(audienceOptions[0]);
   const [link, setLink] = React.useState('');
@@ -100,9 +100,18 @@ export default function CreatePostPage() {
   const [saveToDevice, setSaveToDevice] = React.useState(false);
   const [unlockPrice, setUnlockPrice] = React.useState<number | null>(null);
   const [isPosting, setIsPosting] = React.useState(false);
+  const [song, setSong] = React.useState<Song | null>(null);
   
   if (!currentUser) return null; // Should be handled by AppShell
   const isEligibleForLock = canUserLockContent(currentUser);
+
+  React.useEffect(() => {
+    if (songId) {
+      getSongById(songId).then(fetchedSong => {
+        if(fetchedSong) setSong(fetchedSong);
+      });
+    }
+  }, [songId]);
 
 
   React.useEffect(() => {
@@ -139,16 +148,11 @@ export default function CreatePostPage() {
             images: mediaType === 'image' ? uploadedMediaUrls.map((url, i) => ({ id: `img-${Date.now()}-${i}`, imageUrl: url, description: 'new post', imageHint: 'new post' })) : undefined,
             linkPreview: linkPreview,
             unlockPrice: unlockPrice ?? undefined,
+            song: song ?? undefined,
+            songId: song?.id ?? undefined,
         };
         
-        const newPostId = await createPost(newPost);
-        
-        const authorIsSuperAdmin = !!currentUser.isSuperAdmin;
-        const authorIsAdmin = !!currentUser.adminRole;
-
-        if (authorIsSuperAdmin || authorIsAdmin) {
-            console.log("Admin post created, skipping AI boost call as it is disabled.");
-        }
+        await createPost(newPost);
         
         toast({
             title: "Post Published!",

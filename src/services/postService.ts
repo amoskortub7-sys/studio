@@ -23,80 +23,48 @@ export async function getPostById(postId: string): Promise<Post | undefined> {
 }
 
 
-export async function getPosts(userId?: string): Promise<Post[]> {
+export async function getPosts(filters?: { userId?: string; songId?: string }): Promise<Post[]> {
   const postsRef = collection(db, 'posts');
-  let posts: Post[] = [];
-
-  if (userId) {
-    // Profile page: Fetch only user's posts, including non-published ones
-    const q = query(postsRef, where('author.id', '==', userId), orderBy('createdAt', 'desc'));
-    const querySnapshot = await getDocs(q);
-    querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        posts.push({ id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post);
-    });
-    return posts;
-
+  let q = query(postsRef, orderBy('createdAt', 'desc'));
+  
+  if (filters?.userId) {
+    q = query(postsRef, where('author.id', '==', filters.userId), orderBy('createdAt', 'desc'));
+  } else if (filters?.songId) {
+    q = query(postsRef, where('songId', '==', filters.songId), orderBy('createdAt', 'desc'));
   } else {
-    // Main feed: Fetch regular posts and boosted posts
-
-    // 1. Fetch regular posts
-    const regularPostsQuery = query(postsRef, where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(20));
-    const regularPostsSnapshot = await getDocs(regularPostsQuery);
-    regularPostsSnapshot.forEach((doc) => {
-        const data = doc.data();
-        posts.push({ id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post);
-    });
-
-    // 2. Fetch active boosted posts
-    const campaignsRef = collection(db, 'boostCampaigns');
-    // A more robust solution might involve a backend job to mark campaigns as 'completed',
-    // but for now, we'll query recent campaigns and check expiration on the server.
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const boostedQuery = query(campaignsRef, where('status', '==', 'active'), where('createdAt', '>=', thirtyDaysAgo), limit(5));
-    const boostedCampaignsSnapshot = await getDocs(boostedQuery);
-    
-    const activeBoostedPostIds: string[] = [];
-    boostedCampaignsSnapshot.forEach(campaignDoc => {
-        const campaign = campaignDoc.data();
-        if (campaign.createdAt) {
-            const createdAt = (campaign.createdAt as Timestamp).toDate();
-            const durationInMs = campaign.duration * 24 * 60 * 60 * 1000;
-            const expiresAt = new Date(createdAt.getTime() + durationInMs);
-
-            if (expiresAt > new Date()) {
-                activeBoostedPostIds.push(campaign.postId);
-            }
-        }
-    });
-
-    // 3. Fetch the full post data for boosted posts
-    const boostedPosts: Post[] = [];
-    if (activeBoostedPostIds.length > 0) {
-        const uniqueBoostedIds = [...new Set(activeBoostedPostIds)];
-        const boostedPostPromises = uniqueBoostedIds.map(postId => getPostById(postId));
-        const results = await Promise.all(boostedPostPromises);
-        results.forEach(post => {
-            if (post && !posts.some(p => p.id === post.id)) { // Check if post exists and is not already in the feed
-                boostedPosts.push({ ...post, isSponsored: true });
-            }
-        });
-    }
-
-    // 4. Merge and return: Intersperse boosted posts into the feed
-    const finalFeed: Post[] = [];
-    let boostedIndex = 0;
-    posts.forEach((post, index) => {
-        finalFeed.push(post);
-        // Add a boosted post every 4 regular posts, if available
-        if ((index + 1) % 4 === 0 && boostedIndex < boostedPosts.length) {
-            finalFeed.push(boostedPosts[boostedIndex]);
-            boostedIndex++;
-        }
-    });
-    
-    return finalFeed;
+    // For general feed, only fetch published posts
+    q = query(postsRef, where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(20));
   }
+
+  const querySnapshot = await getDocs(q);
+  const posts = querySnapshot.docs.map(doc => {
+      const data = doc.data();
+      return { id: doc.id, ...data, createdAt: data.createdAt?.toDate() } as Post;
+  });
+
+  // If it's a general feed, we can inject boosted/sponsored posts
+  if (!filters?.userId && !filters?.songId) {
+    // Fetch active boosted posts (simplified logic)
+    const campaignsRef = collection(db, 'boostCampaigns');
+    const boostedQuery = query(campaignsRef, where('status', '==', 'active'), limit(5));
+    const boostedCampaignsSnapshot = await getDocs(boostedQuery);
+    const activeBoostedPostIds = boostedCampaignsSnapshot.docs.map(doc => doc.data().postId);
+
+    if (activeBoostedPostIds.length > 0) {
+      const boostedPosts = await Promise.all(activeBoostedPostIds.map(id => getPostById(id)));
+      const validBoostedPosts = boostedPosts.filter(Boolean) as Post[];
+      
+      // Intersperse boosted posts
+      validBoostedPosts.forEach((boostedPost, i) => {
+        if (!posts.some(p => p.id === boostedPost.id)) {
+            const insertIndex = Math.min((i + 1) * 4, posts.length);
+            posts.splice(insertIndex, 0, { ...boostedPost, isSponsored: true });
+        }
+      });
+    }
+  }
+  
+  return posts;
 }
 
 export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shares' | 'comments' | 'reactions' | 'likedBy'>): Promise<string> {

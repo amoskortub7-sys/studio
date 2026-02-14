@@ -1,12 +1,13 @@
 
 'use server';
 
-import type { Transaction, CurrencyPackage, PurchaseRequest } from '@/lib/data';
+import type { Transaction, CurrencyPackage, PurchaseRequest, PayoutRequest } from '@/lib/data';
 import { db, storage } from '@/lib/firebase';
-import { getDoc, doc, collection, addDoc, serverTimestamp, query, where, getDocs, orderBy, writeBatch, Timestamp, increment, limit } from 'firebase/firestore';
+import { getDoc, doc, collection, addDoc, serverTimestamp, query, where, getDocs, orderBy, writeBatch, Timestamp, increment, limit, updateDoc } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { logError } from './errorLogService';
+import { getUser } from './userService';
 
 
 export async function getMonetizationConfig() {
@@ -142,4 +143,52 @@ export async function rejectPurchaseRequest(requestId: string, userId: string, t
       await logError(error, { source: 'rejectPurchaseRequest', requestId, userId });
       throw error;
     }
+}
+
+
+export async function getPayoutRequests(): Promise<PayoutRequest[]> {
+  const q = query(collection(db, 'payoutRequests'), where('status', '==', 'pending'), orderBy('timestamp', 'desc'));
+  const snapshot = await getDocs(q);
+
+  const requests = await Promise.all(snapshot.docs.map(async (doc) => {
+    const data = doc.data();
+    const user = await getUser(data.userId); // Fetch full user object
+    if (!user) return null;
+
+    return {
+      id: doc.id,
+      ...data,
+      user,
+      timestamp: (data.timestamp as Timestamp).toDate(),
+    } as PayoutRequest;
+  }));
+
+  return requests.filter(Boolean) as PayoutRequest[];
+}
+
+export async function approvePayoutRequest(requestId: string): Promise<void> {
+  const requestRef = doc(db, 'payoutRequests', requestId);
+  await updateDoc(requestRef, { status: 'completed' });
+}
+
+export async function rejectPayoutRequest(requestId: string): Promise<void> {
+  const requestRef = doc(db, 'payoutRequests', requestId);
+  const requestDoc = await getDoc(requestRef);
+
+  if (!requestDoc.exists()) {
+    throw new Error('Payout request not found.');
+  }
+
+  const data = requestDoc.data();
+  const userRef = doc(db, 'users', data.userId);
+
+  const batch = writeBatch(db);
+  // Refund the creator balance
+  batch.update(userRef, {
+    [`creatorBalance.${data.platformCurrency}`]: increment(data.amount)
+  });
+  // Mark the request as rejected
+  batch.update(requestRef, { status: 'rejected' });
+  
+  await batch.commit();
 }

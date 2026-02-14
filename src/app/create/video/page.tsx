@@ -22,9 +22,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Song } from '@/lib/data';
-import { allMockSongs } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AppContext } from '@/context/app-context';
+import { getSongs } from '@/services/musicService';
 
 
 export default function CreateVideoPage() {
@@ -189,7 +189,11 @@ export default function CreateVideoPage() {
     }
     
     const objectUrl = URL.createObjectURL(recordedBlob);
-    router.push(`/create/preview?videoUrl=${encodeURIComponent(objectUrl)}`);
+    let url = `/create/preview?videoUrl=${encodeURIComponent(objectUrl)}`;
+    if (selectedSong) {
+        url += `&songId=${selectedSong.id}`;
+    }
+    router.push(url);
   }
 
   const handleUploadClick = () => {
@@ -571,10 +575,20 @@ function AddSoundButton({ selectedSong, onSelectSong }: { selectedSong: Song | n
 
 function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; }) {
     const [search, setSearch] = React.useState('');
-    const usableSongs = allMockSongs.filter(s => s.isUsableAsSound);
-    const filteredSongs = usableSongs.filter(s => 
-        s.title.toLowerCase().includes(search.toLowerCase()) || 
-        s.artist.name.toLowerCase().includes(search.toLowerCase())
+    const [allSongs, setAllSongs] = React.useState<Song[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        getSongs(50, 'streams').then(songs => {
+            setAllSongs(songs);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const filteredSongs = allSongs.filter(s => 
+        (s.title.toLowerCase().includes(search.toLowerCase()) || 
+        s.artist.name.toLowerCase().includes(search.toLowerCase())) &&
+        s.isUsableAsSound
     );
 
     return (
@@ -585,7 +599,8 @@ function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; })
             </div>
             <ScrollArea className="h-96">
                 <div className="flex flex-col gap-2 p-1">
-                    {filteredSongs.map(song => (
+                    {isLoading ? <Loader2 className="animate-spin mx-auto"/> :
+                    filteredSongs.map(song => (
                         <DialogClose key={song.id} asChild>
                             <button className="flex items-center gap-3 p-2 rounded-md hover:bg-white/20 text-left" onClick={() => onSelectSong(song)}>
                                 <div className="p-2 bg-gray-700 rounded-md">
@@ -600,7 +615,7 @@ function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; })
                         </DialogClose>
                     ))}
                 </div>
-                 {filteredSongs.length === 0 && (
+                 {filteredSongs.length === 0 && !isLoading && (
                     <div className="text-center text-muted-foreground py-10">
                         <p>No songs found.</p>
                     </div>

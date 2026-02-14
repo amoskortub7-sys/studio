@@ -11,6 +11,7 @@ export default function CreatePreviewPage() {
   const searchParams = useSearchParams();
   const videoSrc = searchParams.get('videoUrl');
   const imageSrc = searchParams.get('imageUrl');
+  const songId = searchParams.get('songId');
   const mediaType = videoSrc ? 'video' : 'image';
   const mediaUrl = videoSrc || imageSrc;
 
@@ -35,6 +36,9 @@ export default function CreatePreviewPage() {
     const params = new URLSearchParams();
     params.set('mediaUrl', mediaUrl);
     params.set('mediaType', mediaType);
+    if (songId) {
+      params.set('songId', songId);
+    }
     router.push(`/create/post?${params.toString()}`);
   }
 

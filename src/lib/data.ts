@@ -187,6 +187,7 @@ export type Post = {
   images?: ImagePlaceholder[];
   video?: string;
   song?: Song;
+  songId?: string;
   poll?: Poll;
   background?: string;
   linkPreview?: LinkPreview;
