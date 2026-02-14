@@ -7,10 +7,10 @@ import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert } from 'lucide-react';
-import { type User, type Post, type PurchaseRequest } from '@/lib/data';
+import { type User, type Post, type PurchaseRequest, type PayoutRequest } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
-import { getPurchaseRequests, approvePurchaseRequest, rejectPurchaseRequest } from '@/services/monetizationService';
+import { getPurchaseRequests, approvePurchaseRequest, rejectPurchaseRequest, getPayoutRequests, approvePayoutRequest, rejectPayoutRequest } from '@/services/monetizationService';
 import { useToast } from '@/hooks/use-toast';
 import {
   Table,
@@ -272,10 +272,7 @@ function FinancialsTab() {
         <PurchaseRequestsList />
       </TabsContent>
       <TabsContent value="payouts" className="mt-6">
-        <Card>
-          <CardHeader><CardTitle>Payout Requests</CardTitle></CardHeader>
-          <CardContent><p>Payout request management coming soon.</p></CardContent>
-        </Card>
+        <PayoutRequestsList />
       </TabsContent>
     </Tabs>
   );
@@ -387,6 +384,107 @@ function PurchaseRequestsList() {
                 </div>
             </DialogContent>
         </Dialog>
+      </CardContent>
+    </Card>
+  )
+}
+
+function PayoutRequestsList() {
+    const [requests, setRequests] = React.useState<PayoutRequest[]>([]);
+    const [isLoading, setIsLoading] = React.useState(true);
+    const { toast } = useToast();
+
+    const fetchRequests = React.useCallback(() => {
+        setIsLoading(true);
+        getPayoutRequests()
+        .then(setRequests)
+        .catch(() => toast({ variant: 'destructive', title: 'Failed to load payout requests.'}))
+        .finally(() => setIsLoading(false));
+    }, [toast]);
+
+    React.useEffect(() => {
+        fetchRequests();
+    }, [fetchRequests]);
+
+    const handleApprove = async (req: PayoutRequest) => {
+        try {
+            await approvePayoutRequest(req.id);
+            toast({ title: 'Payout Approved', description: `Request for ${req.user.name} has been marked as completed.`});
+            fetchRequests();
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Approval Failed'});
+        }
+    };
+
+    const handleReject = async (req: PayoutRequest) => {
+        try {
+            await rejectPayoutRequest(req.id);
+            toast({ variant: 'destructive', title: 'Payout Rejected', description: `Request has been rejected and funds returned to ${req.user.name}.` });
+            fetchRequests();
+        } catch(e) {
+            toast({ variant: 'destructive', title: 'Rejection Failed' });
+        }
+    };
+  
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Payout Requests</CardTitle>
+        <CardDescription>Review and approve/reject creator payout requests.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Provider</TableHead>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {requests.map(req => (
+                    <TableRow key={req.id}>
+                        <TableCell>
+                            <div className="flex items-center gap-3">
+                                <UserAvatar user={req.user} className="h-10 w-10" />
+                                <div>
+                                    <p className="font-medium flex items-center">{req.user.name}</p>
+                                    <p className="text-sm text-muted-foreground">@{req.user.username}</p>
+                                </div>
+                            </div>
+                        </TableCell>
+                        <TableCell className="font-bold">{req.amount} {req.platformCurrency === 'gold' ? '🪙' : '💎'}</TableCell>
+                        <TableCell className="capitalize">{req.provider}</TableCell>
+                        <TableCell>
+                            <p>{req.accountName}</p>
+                            <p className="text-xs text-muted-foreground">{req.accountNumber}</p>
+                        </TableCell>
+                        <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                             <Button variant="destructive" size="sm" onClick={() => handleReject(req)}>
+                                <X className="h-4 w-4 mr-2" /> Reject
+                             </Button>
+                             <Button variant="secondary" size="sm" onClick={() => handleApprove(req)}>
+                                <Check className="h-4 w-4 mr-2" /> Approve
+                            </Button>
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+        {requests.length === 0 && (
+          <div className="text-center p-8 border-2 border-dashed rounded-lg mt-4">
+              <p className="font-semibold">All clear!</p>
+              <p className="text-muted-foreground">There are no pending payout requests.</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   )

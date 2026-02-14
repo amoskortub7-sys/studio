@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service firebase.storage {
@@ -8,33 +9,39 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    // Allow public read for avatars, covers, and post images
-    match /uploads/{userId}/{allPaths=**} {
-      allow read;
-    }
-    match /stories/{userId}/{allPaths=**} {
-      allow read;
+    // Public assets (if any) can be read by anyone
+    match /public/{allPaths=**} {
+      allow read: if true;
     }
 
-    // Allow users to write ONLY to their own upload folders
+    // User-specific uploads (avatars, covers, posts)
+    // Allow public read for these files.
+    match /uploads/{userId}/{allPaths=**} {
+      allow read: if true;
+    }
+    // Only the authenticated user can write to their own folder.
     match /uploads/{userId}/{allPaths=**} {
      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Allow users to write ONLY to their own stories folder
+    // Stories can be read by anyone logged in.
+    match /stories/{userId}/{allPaths=**} {
+      allow read: if request.auth != null;
+    }
+    // Only the authenticated user can write to their own stories folder.
     match /stories/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
     
-    // Allow users to write ONLY to their own message attachment folder
+    // Message attachments
     match /messages/{conversationId}/{fileName} {
-        // This rule is a simplification. A secure rule would check if the user 
-        // is a participant of the conversation using a Firestore read.
-        allow write: if request.auth != null;
+        allow read: if request.auth != null && get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds.hasAny([request.auth.uid]);
+        allow write: if request.auth != null && get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds.hasAny([request.auth.uid]);
     }
 
-    // Allow users to write ONLY to their own purchase proof folder
+    // Purchase proofs can only be written by the user, and read by financial admins (implicitly via secure URLs)
     match /purchase-proofs/{userId}/{fileName} {
+      allow read: if false; // Accessed via secure download URLs by admins
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }

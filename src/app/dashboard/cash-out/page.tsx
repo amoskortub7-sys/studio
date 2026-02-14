@@ -57,7 +57,6 @@ export default function CashOutPage() {
         try {
             await requestPayoutVerification({
                 userId: currentUser.id,
-                userEmail: currentUser.email,
                 amount: payoutAmount,
                 currency,
                 provider,

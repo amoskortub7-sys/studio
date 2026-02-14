@@ -4,10 +4,10 @@
 import { db } from '@/lib/firebase';
 import { collection, addDoc, doc, getDoc, deleteDoc, writeBatch, Timestamp, increment } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
+import { getUser } from './userService';
 
 type PayoutRequestData = {
     userId: string;
-    userEmail: string;
     amount: number;
     currency: 'gold' | 'diamond';
     provider: 'orange' | 'mtn';
@@ -19,6 +19,11 @@ type PayoutRequestData = {
 export async function requestPayoutVerification(data: PayoutRequestData): Promise<void> {
     const token = uuidv4();
     const expiresAt = new Date(Date.now() + 60 * 1000); // 1 minute from now
+
+    const user = await getUser(data.userId);
+    if (!user) {
+        throw new Error("User not found.");
+    }
 
     // 1. Store the token and payout data securely
     const verificationRef = doc(db, 'payoutVerificationTokens', token);
@@ -32,7 +37,7 @@ export async function requestPayoutVerification(data: PayoutRequestData): Promis
     const verificationLink = `${process.env.NEXT_PUBLIC_BASE_URL}/verify-action?mode=customPayout&oobCode=${token}`;
     
     await addDoc(collection(db, 'mail'), {
-        to: [data.userEmail],
+        to: [user.email],
         message: {
             subject: 'Confirm Your VIMore Payout Request',
             html: `
