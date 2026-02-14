@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert } from 'lucide-react';
-import { type User, type Post, type PurchaseRequest, type PayoutRequest } from '@/lib/data';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert, Headset } from 'lucide-react';
+import { type User, type Post, type PurchaseRequest, type PayoutRequest, type SupportTicket } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
 import { getPurchaseRequests, approvePurchaseRequest, rejectPurchaseRequest, getPayoutRequests, approvePayoutRequest, rejectPayoutRequest } from '@/services/monetizationService';
@@ -43,6 +43,9 @@ import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { auditTransactions } from '@/ai/flows/audit-transactions-flow';
 import { diagnoseError } from '@/ai/flows/diagnose-error-flow';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { updateTicket } from '@/services/supportService';
 
 
 // --- User Management Component ---
@@ -72,7 +75,7 @@ function UserManagementTab() {
     setIsEditRoleOpen(true);
   };
 
-  const handleRoleChange = async (newRole: 'moderator' | 'financial' | 'none') => {
+  const handleRoleChange = async (newRole: 'moderator' | 'financial' | 'support' | 'none') => {
     if (!selectedUser) return;
 
     const roleToSet = newRole === 'none' ? null : newRole;
@@ -165,6 +168,7 @@ function UserManagementTab() {
                   <SelectItem value="none">User (No Role)</SelectItem>
                   <SelectItem value="moderator">Moderator</SelectItem>
                   <SelectItem value="financial">Financial</SelectItem>
+                  <SelectItem value="support">Support</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -741,6 +745,129 @@ function ErrorLogTab() {
   );
 }
 
+// --- Support Tickets Component ---
+function SupportTicketsTab() {
+  const [tickets, setTickets] = React.useState<SupportTicket[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [replyMessages, setReplyMessages] = React.useState<{[key: string]: string}>({});
+  const { toast } = useToast();
+
+  const fetchTickets = React.useCallback(() => {
+    setIsLoading(true);
+    const q = query(collection(db, 'supportTickets'), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        setTickets(snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+            timestamp: doc.data().timestamp.toDate(),
+        } as SupportTicket)));
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Error fetching support tickets:", error);
+        toast({ variant: 'destructive', title: 'Failed to load support tickets.' });
+        setIsLoading(false);
+    });
+    return unsubscribe;
+  }, [toast]);
+
+  React.useEffect(() => {
+    const unsubscribe = fetchTickets();
+    return () => unsubscribe();
+  }, [fetchTickets]);
+
+  const handleReply = async (ticketId: string) => {
+    const reply = replyMessages[ticketId];
+    if (!reply || !reply.trim()) {
+        toast({ variant: 'destructive', title: 'Reply cannot be empty.' });
+        return;
+    }
+    try {
+        await updateTicket(ticketId, { response: reply, status: 'resolved' });
+        toast({ title: 'Reply sent and ticket resolved!' });
+        setReplyMessages(prev => ({...prev, [ticketId]: ''}));
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Failed to send reply.' });
+    }
+  };
+
+  const getStatusBadge = (status: SupportTicket['status']) => {
+    switch (status) {
+        case 'open': return <Badge variant="destructive">Open</Badge>;
+        case 'in_progress': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">In Progress</Badge>;
+        case 'resolved': return <Badge variant="success">Resolved</Badge>;
+        default: return <Badge>{status}</Badge>;
+    }
+  }
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Support Tickets</CardTitle>
+        <CardDescription>View and respond to user support requests.</CardDescription>
+      </CardHeader>
+      <CardContent>
+         {tickets.length > 0 ? (
+          <Accordion type="single" collapsible className="w-full">
+            {tickets.map(ticket => (
+              <AccordionItem key={ticket.id} value={ticket.id}>
+                <AccordionTrigger>
+                  <div className="flex items-center gap-4 text-left w-full">
+                    <div className="flex-1">
+                        <p className="font-semibold">{ticket.subject}</p>
+                        <p className="text-sm text-muted-foreground">{ticket.user.name} · {formatDistanceToNow(ticket.timestamp, { addSuffix: true })}</p>
+                    </div>
+                    {getStatusBadge(ticket.status)}
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-4">
+                  <Card className="bg-secondary">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base">User's Message</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="whitespace-pre-wrap">{ticket.message}</p>
+                    </CardContent>
+                  </Card>
+                  {ticket.status === 'resolved' && ticket.response ? (
+                    <Card>
+                         <CardHeader className="pb-2">
+                            <CardTitle className="text-base">Your Reply</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                             <p className="whitespace-pre-wrap">{ticket.response}</p>
+                        </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="space-y-2">
+                        <Label htmlFor={`reply-${ticket.id}`}>Your Reply</Label>
+                        <Textarea 
+                            id={`reply-${ticket.id}`}
+                            placeholder="Type your response here..."
+                            value={replyMessages[ticket.id] || ''}
+                            onChange={(e) => setReplyMessages(prev => ({...prev, [ticket.id]: e.target.value}))}
+                        />
+                        <Button onClick={() => handleReply(ticket.id)}>Send Reply & Resolve</Button>
+                    </div>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        ) : (
+             <div className="text-center p-8 border-2 border-dashed rounded-lg">
+                <p className="font-semibold">All clear!</p>
+                <p className="text-muted-foreground">There are no open support tickets.</p>
+            </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 
 export default function AdminDashboardPage() {
     const router = useRouter();
@@ -775,6 +902,7 @@ export default function AdminDashboardPage() {
       if (isSuperAdmin) return 'overview';
       if (adminRole === 'moderator') return 'content';
       if (adminRole === 'financial') return 'financials';
+      if (adminRole === 'support') return 'support';
       return 'overview';
     }
 
@@ -786,11 +914,12 @@ export default function AdminDashboardPage() {
                 <p className="text-muted-foreground">Manage your platform and users.</p>
             </header>
             <Tabs defaultValue={getDefaultTab()} className="w-full">
-                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 md:grid-cols-7">
+                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 md:grid-cols-8">
                     {isSuperAdmin && <TabsTrigger value="overview"><LayoutDashboard className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
                     {isSuperAdmin && <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Users</TabsTrigger>}
                     {(isSuperAdmin || adminRole === 'moderator') && <TabsTrigger value="content"><ShieldCheck className="mr-2 h-4 w-4" />Content</TabsTrigger>}
                     {(isSuperAdmin || adminRole === 'financial') && <TabsTrigger value="financials"><Banknote className="mr-2 h-4 w-4" />Financials</TabsTrigger>}
+                    {(isSuperAdmin || adminRole === 'support') && <TabsTrigger value="support"><Headset className="mr-2 h-4 w-4"/>Support</TabsTrigger>}
                     {isSuperAdmin && <TabsTrigger value="security"><ShieldAlert className="mr-2 h-4 w-4"/>Security</TabsTrigger>}
                     {isSuperAdmin && <TabsTrigger value="errors"><Bug className="mr-2 h-4 w-4"/>Error Logs</TabsTrigger>}
                     {isSuperAdmin && <TabsTrigger value="costs"><Signal className="mr-2 h-4 w-4" />API Costs</TabsTrigger>}
@@ -820,6 +949,12 @@ export default function AdminDashboardPage() {
                 {(isSuperAdmin || adminRole === 'financial') && (
                   <TabsContent value="financials" className="mt-6">
                      <FinancialsTab />
+                  </TabsContent>
+                )}
+
+                {(isSuperAdmin || adminRole === 'support') && (
+                  <TabsContent value="support" className="mt-6">
+                     <SupportTicketsTab />
                   </TabsContent>
                 )}
                 

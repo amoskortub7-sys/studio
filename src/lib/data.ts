@@ -16,7 +16,7 @@ export type User = {
   coverPhoto: ImagePlaceholder;
   bio: string;
   role: 'user' | 'artist';
-  adminRole?: 'financial' | 'moderator';
+  adminRole?: 'financial' | 'moderator' | 'support';
   isSuperAdmin?: boolean;
   isVerified?: boolean;
   lastVerified?: Date;
