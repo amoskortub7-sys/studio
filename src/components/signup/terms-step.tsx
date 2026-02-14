@@ -10,9 +10,10 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { doc, setDoc, getDocs, collection, query, limit } from 'firebase/firestore';
+import { doc, setDoc, getDocs, collection, query, limit, addDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { getImage, User } from '@/lib/data';
+import { createWelcomeNotification } from '@/services/notificationService';
 
 interface StepProps {
   data: SignupFormData;
@@ -99,6 +100,63 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
 
       await setDoc(doc(db, "users", user.uid), newUserDoc);
       await sendEmailVerification(user);
+
+      // --- NEW: Send Welcome Notification and Email ---
+      await createWelcomeNotification(user.uid);
+      await addDoc(collection(db, 'mail'), {
+        to: [user.email],
+        message: {
+            subject: 'Welcome to VIMore! Your Adventure Begins Now.',
+            html: `<!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Welcome to VIMore!</title>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8f9fa; }
+        .container { max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .header { background-color: #6d28d9; color: #ffffff; padding: 40px; text-align: center; }
+        .header h1 { margin: 0; font-size: 28px; }
+        .content { padding: 30px; line-height: 1.6; color: #343a40; }
+        .content h2 { color: #495057; font-size: 20px; }
+        .feature-list { list-style: none; padding: 0; }
+        .feature-list li { margin-bottom: 15px; display: flex; align-items: flex-start; }
+        .feature-list span { font-size: 24px; margin-right: 15px; color: #6d28d9; }
+        .button { display: inline-block; background-color: #6d28d9; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; margin-top: 20px; }
+        .footer { text-align: center; padding: 20px; font-size: 12px; color: #6c757d; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1>Welcome to VIMore!</h1>
+        </div>
+        <div class="content">
+          <p>Hi ${data.name},</p>
+          <p>We are thrilled to have you join our community of creators and fans. Your adventure on VIMore starts now, and a whole world of content is waiting for you.</p>
+          
+          <h2>Here's a glimpse of what you can do:</h2>
+          <ul class="feature-list">
+            <li><span>🎬</span> <strong>Dive into Reels:</strong> Discover an endless stream of short-form videos from creators around the globe.</li>
+            <li><span>🎵</span> <strong>Explore Music:</strong> Upload your own tracks, use sounds from other artists, and find your next favorite song.</li>
+            <li><span>💎</span> <strong>Support Creators:</strong> Send gifts, unlock exclusive content, and subscribe to show your appreciation.</li>
+          </ul>
+
+          <p>To learn more about all the features available, check out our guide:</p>
+          <a href="${process.env.NEXT_PUBLIC_BASE_URL || 'https://vimore.com'}/features" class="button">See How It Works</a>
+          
+          <p>Happy creating,<br>The VIMore Team</p>
+        </div>
+        <div class="footer">
+          <p>&copy; 2024 VIMore from Media Tech Liberia. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>`,
+        },
+    });
+      // --- END NEW ---
 
       toast({ title: "Verification Email Sent", description: "Please check your inbox to verify your account." });
       nextStep();
