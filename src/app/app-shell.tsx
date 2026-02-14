@@ -71,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [isFreeMode, setIsFreeMode] = React.useState(false);
   const [incomingCall, setIncomingCall] = React.useState<CallSession | null>(null);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = React.useState(0);
 
   const [authIsLoading, setAuthIsLoading] = React.useState(true);
   const [isDataLoading, setIsDataLoading] = React.useState(true);
@@ -183,6 +184,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [currentUser]);
 
+   // Listen for unread notifications in real-time
+  React.useEffect(() => {
+    if (!currentUser) {
+        setUnreadNotificationsCount(0);
+        return;
+    }
+
+    const q = query(
+        collection(db, "notifications"),
+        where("userId", "==", currentUser.id),
+        where("read", "==", false)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        setUnreadNotificationsCount(snapshot.size);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser]);
+
 
   React.useEffect(() => {
     if (authIsLoading) return;
@@ -273,14 +294,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
 
-  const [notifications, setNotifications] = React.useState({
-    messages: 3,
-    notifications: 5,
-  });
-
-  const clearNotification = (section: keyof typeof notifications) => {
-    setNotifications(prev => ({ ...prev, [section]: 0 }));
+  const notifications = {
+    messages: 3, // Placeholder for message count
+    notifications: unreadNotificationsCount,
   };
+
 
   const handleUpdateConversation = (updatedConvo: Conversation) => {
     setConversations(prev => 
@@ -466,7 +484,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                         <MessageCircle /> Messages
                                     </Button>
-                                </Link>
+                                 </Link>
                                 <Link href="/buy-currency" onClick={() => setIsMobileMenuOpen(false)}>
                                     <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                         <Wallet /> Buy Currency
@@ -508,7 +526,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   const isActive = pathname === item.href;
                   const notifCount = notifications[item.key as keyof typeof notifications] || 0;
                   return (
-                     <Link href={item.href} key={item.href} onClick={() => clearNotification(item.key as keyof typeof notifications)} aria-label={item.label}>
+                     <Link href={item.href} key={item.href} aria-label={item.label}>
                         <div
                           className={cn(
                             'flex-1 flex-col h-full w-full flex items-center justify-center relative gap-1',

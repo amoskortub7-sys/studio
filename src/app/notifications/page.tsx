@@ -16,7 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { AppContext } from '@/context/app-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import NotificationsLoading from './loading';
 
 export default function NotificationsPage() {
@@ -51,6 +51,36 @@ export default function NotificationsPage() {
 
     return () => unsubscribe();
   }, [appContext?.currentUser]);
+
+  // Mark notifications as read when the component mounts
+  React.useEffect(() => {
+    if (!appContext?.currentUser) return;
+
+    const markNotificationsAsRead = async () => {
+        const unreadQuery = query(
+            collection(db, 'notifications'),
+            where('userId', '==', appContext.currentUser!.id),
+            where('read', '==', false)
+        );
+
+        const unreadSnapshot = await getDocs(unreadQuery);
+        if (unreadSnapshot.empty) return;
+
+        const batch = writeBatch(db);
+        unreadSnapshot.docs.forEach(doc => {
+            batch.update(doc.ref, { read: true });
+        });
+
+        await batch.commit();
+    };
+
+    // Use a timeout to avoid a race condition on initial load and to ensure
+    // the user has a moment to see the notification badge before it clears.
+    const timeoutId = setTimeout(markNotificationsAsRead, 2000);
+    
+    return () => clearTimeout(timeoutId);
+
+}, [appContext?.currentUser]);
 
   const today: AppNotification[] = [];
   const thisWeek: AppNotification[] = [];
@@ -198,4 +228,3 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
         </Link>
     );
 }
-
