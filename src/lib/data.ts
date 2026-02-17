@@ -1,5 +1,4 @@
 
-
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -53,6 +52,10 @@ export type User = {
   blockedUserIds?: string[];
   likedSongIds?: string[];
   status?: 'active' | 'suspended' | 'banned';
+  // Admin Security
+  adminId?: string;
+  adminOtp?: string;
+  adminOtpExpires?: any; // Stored as Firestore Timestamp
 };
 
 export const isUserVerified = (user: User) => user.isVerified || user.isSuperAdmin;

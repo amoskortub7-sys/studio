@@ -4,9 +4,9 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert, Headset } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert, Headset, KeyRound, Mail, ShieldQuestion } from 'lucide-react';
 import { type User, type Post, type PurchaseRequest, type PayoutRequest, type SupportTicket } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
@@ -46,7 +46,9 @@ import { diagnoseError } from '@/ai/flows/diagnose-error-flow';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { updateTicket } from '@/services/supportService';
-
+import { saveAdminId, requestAdminOtp, verifyAdminOtp } from '@/services/adminAuthService';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 // --- User Management Component ---
 function UserManagementTab() {
@@ -868,12 +870,199 @@ function SupportTicketsTab() {
   );
 }
 
+function AdminAuthEnrollment({ user, onEnrolled }: { user: User, onEnrolled: () => void }) {
+    const [adminId, setAdminId] = React.useState('');
+    const [hasSaved, setHasSaved] = React.useState(false);
+    const [isSaving, setIsSaving] = React.useState(false);
+    const { toast } = useToast();
+
+    React.useEffect(() => {
+        // Generate a unique 10-digit ID formatted as XXXX-XXX-XXX
+        const id = Math.random().toString().slice(2, 12);
+        const formattedId = `${id.slice(0, 4)}-${id.slice(4, 7)}-${id.slice(7, 10)}`;
+        setAdminId(formattedId);
+    }, []);
+
+    const handleConfirmSave = async () => {
+        if (!hasSaved) {
+            toast({ variant: 'destructive', title: 'Please confirm you have saved your ID.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            await saveAdminId(user.id, adminId);
+            toast({ title: 'Admin ID Secured!', description: 'You will now be asked to log in.' });
+            onEnrolled();
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not save your Admin ID. Please try again.' });
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Card className="w-full max-w-md">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><ShieldQuestion /> One-Time Security Setup</CardTitle>
+                    <CardDescription>
+                        This is your unique Admin ID. Save it in a secure place like a password manager. 
+                        <strong> You will not be shown this ID again.</strong>
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="p-4 text-center bg-muted rounded-lg">
+                        <p className="text-sm text-muted-foreground">Your Admin ID</p>
+                        <p className="text-2xl font-mono font-bold tracking-widest text-primary">{adminId}</p>
+                    </div>
+                    <Alert variant="destructive">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Warning</AlertTitle>
+                        <AlertDescription>
+                            Losing this ID may result in permanent loss of access to your admin account. Treat it like a master password.
+                        </AlertDescription>
+                    </Alert>
+                    <div className="flex items-center space-x-2">
+                        <Checkbox id="confirm-save" checked={hasSaved} onCheckedChange={(checked) => setHasSaved(!!checked)} />
+                        <label htmlFor="confirm-save" className="text-sm font-medium leading-none">
+                            I have securely saved my Admin ID.
+                        </label>
+                    </div>
+                </CardContent>
+                <CardFooter>
+                    <Button className="w-full" onClick={handleConfirmSave} disabled={!hasSaved || isSaving}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Continue to Admin Login
+                    </Button>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+}
+
+function AdminAuthLogin({ user, onAuthenticated }: { user: User, onAuthenticated: () => void }) {
+    const [step, setStep] = React.useState<'id' | 'otp'>('id');
+    const [adminIdInput, setAdminIdInput] = React.useState('');
+    const [otpInput, setOtpInput] = React.useState('');
+    const [isLoading, setIsLoading] = React.useState(false);
+    const { toast } = useToast();
+
+    const handleIdSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (adminIdInput !== user.adminId) {
+            toast({ variant: 'destructive', title: 'Invalid Admin ID' });
+            return;
+        }
+        setIsLoading(true);
+        try {
+            await requestAdminOtp(user.id, user.email);
+            toast({ title: 'Verification Code Sent', description: 'Check your email for your one-time code.' });
+            setStep('otp');
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not send verification code.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleOtpSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsLoading(true);
+        try {
+            const isValid = await verifyAdminOtp(user.id, otpInput);
+            if (isValid) {
+                toast({ title: 'Verification Successful!' });
+                onAuthenticated();
+            } else {
+                toast({ variant: 'destructive', title: 'Invalid or Expired Code', description: 'Please try again.' });
+            }
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not verify your code.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Card className="w-full max-w-sm">
+                <CardHeader>
+                    <CardTitle>Admin Verification Required</CardTitle>
+                    <CardDescription>
+                        {step === 'id' ? 'Please enter your secret Admin ID to continue.' : 'Enter the 6-digit code sent to your email.'}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {step === 'id' && (
+                        <form onSubmit={handleIdSubmit} className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="admin-id">Admin ID</Label>
+                                <Input id="admin-id" placeholder="XXXX-XXX-XXX" value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} required />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={isLoading}>
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                                Verify ID
+                            </Button>
+                        </form>
+                    )}
+                    {step === 'otp' && (
+                        <form onSubmit={handleOtpSubmit} className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="otp">One-Time Code</Label>
+                                <Input id="otp" placeholder="123456" value={otpInput} onChange={(e) => setOtpInput(e.target.value)} required />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={isLoading}>
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                                Sign In
+                            </Button>
+                        </form>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
 
 export default function AdminDashboardPage() {
     const router = useRouter();
     const appContext = React.useContext(AppContext);
+    
+    const [adminAuthStatus, setAdminAuthStatus] = React.useState<'LOADING' | 'DENIED' | 'ENROLL' | 'LOGIN' | 'AUTHENTICATED'>('LOADING');
 
-    if (!appContext || !appContext.currentUser) {
+    React.useEffect(() => {
+        if (!appContext || !appContext.currentUser) {
+            return;
+        }
+        
+        const { currentUser } = appContext;
+        const hasAdminRights = currentUser.isSuperAdmin || !!currentUser.adminRole;
+
+        if (!hasAdminRights) {
+            setAdminAuthStatus('DENIED');
+            return;
+        }
+
+        if (!currentUser.adminId) {
+            setAdminAuthStatus('ENROLL');
+        } else {
+            if (sessionStorage.getItem('vim-admin-auth') === 'true') {
+                 setAdminAuthStatus('AUTHENTICATED');
+            } else {
+                 setAdminAuthStatus('LOGIN');
+            }
+        }
+    }, [appContext]);
+
+    const handleAuthenticated = () => {
+        sessionStorage.setItem('vim-admin-auth', 'true');
+        setAdminAuthStatus('AUTHENTICATED');
+    }
+
+    const handleEnrolled = () => {
+        router.refresh(); 
+        setAdminAuthStatus('LOGIN');
+    }
+
+    if (adminAuthStatus === 'LOADING' || !appContext?.currentUser) {
         return (
             <div className="flex h-screen w-full items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -882,10 +1071,8 @@ export default function AdminDashboardPage() {
     }
     
     const { currentUser } = appContext;
-    const isSuperAdmin = currentUser.isSuperAdmin;
-    const adminRole = currentUser.adminRole;
-
-    if (!isSuperAdmin && !adminRole) {
+    
+    if (adminAuthStatus === 'DENIED') {
         return (
             <div className="container mx-auto max-w-4xl py-6">
                  <Card>
@@ -897,6 +1084,17 @@ export default function AdminDashboardPage() {
             </div>
         );
     }
+
+    if (adminAuthStatus === 'ENROLL') {
+        return <AdminAuthEnrollment user={currentUser} onEnrolled={handleEnrolled} />;
+    }
+
+    if (adminAuthStatus === 'LOGIN') {
+        return <AdminAuthLogin user={currentUser} onAuthenticated={handleAuthenticated} />;
+    }
+    
+    const isSuperAdmin = currentUser.isSuperAdmin;
+    const adminRole = currentUser.adminRole;
     
     const getDefaultTab = () => {
       if (isSuperAdmin) return 'overview';
@@ -905,7 +1103,6 @@ export default function AdminDashboardPage() {
       if (adminRole === 'support') return 'support';
       return 'overview';
     }
-
 
     return (
         <div className="container mx-auto max-w-6xl py-4 sm:py-6">
