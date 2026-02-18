@@ -1,1 +1,1 @@
-// This file is obsolete. The page has been moved to src/app/music/album/[albumId]/page.tsx
+// This file is no longer used and will be removed in a future step.

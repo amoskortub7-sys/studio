@@ -221,14 +221,14 @@ export default function ProfilePage() {
       await updateUser(user.id, updatedData, avatarFile, coverFile);
 
       // Create temporary local URLs for optimistic update
-      const newAvatarUrl = avatarFile ? URL.createObjectURL(avatarFile) : user.avatar.imageUrl;
-      const newCoverUrl = coverFile ? URL.createObjectURL(coverFile) : user.coverPhoto.imageUrl;
+      const newAvatarUrl = avatarFile ? URL.createObjectURL(avatarFile) : user.avatarUrl;
+      const newCoverUrl = coverFile ? URL.createObjectURL(coverFile) : user.coverPhotoUrl;
 
       setUser(prevUser => ({
         ...prevUser!,
         ...updatedData,
-        avatar: { ...prevUser!.avatar, imageUrl: newAvatarUrl },
-        coverPhoto: { ...prevUser!.coverPhoto, imageUrl: newCoverUrl },
+        avatarUrl: newAvatarUrl,
+        coverPhotoUrl: newCoverUrl,
       }));
 
       toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
@@ -275,11 +275,10 @@ export default function ProfilePage() {
               <div className="relative group h-48 w-full sm:h-60 block">
                 {!isFreeMode ? (
                   <Image 
-                    src={user.coverPhoto.imageUrl}
+                    src={user.coverPhotoUrl}
                     alt={`${user.name}'s cover photo`}
                     fill
                     className="object-cover"
-                    data-ai-hint={user.coverPhoto.imageHint}
                     priority
                   />
                 ) : (
@@ -647,8 +646,8 @@ function EditProfileForm({ user, onProfileUpdate }: { user: User, onProfileUpdat
 
   const [avatarFile, setAvatarFile] = React.useState<File | null>(null);
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = React.useState(user.avatar.imageUrl);
-  const [coverPreview, setCoverPreview] = React.useState(user.coverPhoto.imageUrl);
+  const [avatarPreview, setAvatarPreview] = React.useState(user.avatarUrl);
+  const [coverPreview, setCoverPreview] = React.useState(user.coverPhotoUrl);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
   const coverInputRef = React.useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = React.useState(false);

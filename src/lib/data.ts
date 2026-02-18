@@ -1,4 +1,3 @@
-
 import type { ImagePlaceholder } from './placeholder-images';
 import { PlaceHolderImages } from './placeholder-images';
 import { Award, Users2, VideoIcon, MessageCircle, Repeat, Heart, Calendar, Crown, Star, Zap, Video, Users, ReceiptText, Bell } from 'lucide-react';
@@ -11,8 +10,8 @@ export type User = {
   name: string;
   username: string;
   email: string;
-  avatar: ImagePlaceholder;
-  coverPhoto: ImagePlaceholder;
+  avatarUrl: string;
+  coverPhotoUrl: string;
   bio: string;
   role: 'user' | 'artist';
   adminRole?: 'financial' | 'moderator' | 'support';
@@ -149,7 +148,7 @@ export type Story = {
   user: { // Store a subset of user data for display
     id: string;
     name: string;
-    avatar: ImagePlaceholder;
+    avatarUrl: string;
   };
   pages: StoryPage[];
   createdAt: Date;
@@ -270,8 +269,8 @@ export type Conversation = {
 export type CallSession = {
   id: string;
   channelName: string;
-  caller: Pick<User, 'id' | 'name' | 'avatar'>;
-  receiver: Pick<User, 'id' | 'name' | 'avatar'>;
+  caller: { id: string; name: string; avatarUrl: string };
+  receiver: { id: string; name: string; avatarUrl: string };
   status: 'ringing' | 'answered' | 'declined' | 'missed' | 'ended';
   type: 'audio' | 'video';
   createdAt: Date;
@@ -393,7 +392,7 @@ export type ConversionRates = {
 
 // --- Notification Types ---
 
-type MiniUser = Partial<Pick<User, 'id' | 'name' | 'username' | 'avatar' | 'isVerified' | 'isSuperAdmin' | 'adminRole'>>;
+type MiniUser = Partial<Pick<User, 'id' | 'name' | 'username' | 'avatarUrl' | 'isVerified' | 'isSuperAdmin' | 'adminRole'>>;
 type MiniPost = Partial<Pick<Post, 'id' | 'content' | 'images'>>;
 
 type BaseNotification = {

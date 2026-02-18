@@ -1,23 +1,18 @@
+import { Client, Account, Databases, Storage } from 'appwrite';
 
-// Import the functions you need from the SDKs you need
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT!;
+const projectId = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID!;
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyBCvvZPE7uZ7H90G26sTIXoE8Xx15bOHJY",
-  authDomain: "studio-2489916673-37593.firebaseapp.com",
-  projectId: "studio-2489916673-37593",
-  storageBucket: "studio-2489916673-37593.firebasestorage.app",
-  messagingSenderId: "192343153020",
-  appId: "1:192343153020:web:02a4375a4450e3de8c6cf9"
-};
+const client = new Client()
+    .setEndpoint(endpoint)
+    .setProject(projectId);
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+export const account = new Account(client);
+export const databases = new Databases(client);
+export const storage = new Storage(client);
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+// Note: For server-side operations that require an API key,
+// you would create a separate admin client.
+// This client is for client-side operations.
+
+export default client;

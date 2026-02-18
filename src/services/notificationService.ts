@@ -10,7 +10,7 @@ const createMiniUserObject = (user: User) => ({
     id: user.id,
     name: user.name,
     username: user.username,
-    avatar: user.avatar,
+    avatarUrl: user.avatarUrl,
     isVerified: user.isVerified ?? false,
     isSuperAdmin: user.isSuperAdmin ?? false,
     adminRole: user.adminRole ?? undefined,

@@ -1,1 +1,1 @@
-// This file is obsolete. The Next.js config is located in the root directory.
+// This file is no longer used and will be removed in a future step.

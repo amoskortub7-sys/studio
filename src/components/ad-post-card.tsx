@@ -15,8 +15,8 @@ export function AdPostCard() {
             id: 'ad-user',
             name: 'Sponsored Content',
             username: 'sponsored',
-            avatar: { id: 'ad-avatar', imageUrl: 'https://picsum.photos/seed/ad-avatar/40/40', description: 'Ad Avatar', imageHint: 'advertisement logo' },
-            coverPhoto: { id: 'ad-cover', imageUrl: '', description: '', imageHint: '' },
+            avatarUrl: 'https://picsum.photos/seed/ad-avatar/40/40',
+            coverPhotoUrl: '',
             bio: '',
             role: 'user',
             followers: 0,
@@ -39,7 +39,7 @@ export function AdPostCard() {
         </p>
         <div className="relative -mx-4 sm:mx-0 sm:rounded-lg overflow-hidden border-y sm:border">
           <Image
-            src="https://picsum.photos/seed/ad-image/600/400"
+            src="https://images.unsplash.com/photo-1559526324-c1f275fbfa32?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
             alt="Advertisement Image"
             width={600}
             height={400}

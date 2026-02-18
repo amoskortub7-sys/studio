@@ -65,11 +65,10 @@ export function Stories() {
                 <Link href="/create/photo?story=true">
                    <Card className="relative h-48 w-28 shrink-0 overflow-hidden group">
                         <Image
-                            src={currentUser.avatar.imageUrl}
+                            src={currentUser.avatarUrl}
                             alt="Your story"
                             fill
                             className="object-cover transition-transform group-hover:scale-105"
-                            data-ai-hint={currentUser.avatar.imageHint}
                         />
                         <div className="absolute inset-0 bg-black/20"></div>
                         <CardContent className="absolute bottom-0 flex h-full flex-col justify-end p-2 text-white">
@@ -99,7 +98,7 @@ export function Stories() {
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                                 <CardContent className="absolute inset-0 flex flex-col p-2 text-white">
                                     <UserAvatar
-                                        user={{...user, id: user.username}} // Dummy user obj for avatar
+                                        user={{...user, id: user.username, avatarUrl: user.avatarUrl}} // Dummy user obj for avatar
                                         className={cn("h-9 w-9 border-2", user.id === currentUser.id ? 'border-blue-500' : 'border-primary')}
                                     />
                                     <div className="mt-auto">

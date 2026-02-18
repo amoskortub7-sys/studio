@@ -109,7 +109,7 @@ export async function createConversationInDb(participants: User[], groupName?: s
         id: p.id,
         name: p.name,
         username: p.username,
-        avatar: p.avatar
+        avatarUrl: p.avatarUrl
     }));
 
     const newConvoData: Omit<Conversation, 'id'| 'messages' | 'unreadCount'> = {
@@ -148,8 +148,8 @@ export async function createCallSession(caller: User, receiver: User, type: 'aud
     
     const callData: Omit<CallSession, 'id'> = {
         channelName,
-        caller: { id: caller.id, name: caller.name, avatar: caller.avatar },
-        receiver: { id: receiver.id, name: receiver.name, avatar: receiver.avatar },
+        caller: { id: caller.id, name: caller.name, avatarUrl: caller.avatarUrl },
+        receiver: { id: receiver.id, name: receiver.name, avatarUrl: receiver.avatarUrl },
         status: 'ringing',
         type,
         createdAt: new Date(),

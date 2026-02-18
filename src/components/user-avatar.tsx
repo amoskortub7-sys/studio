@@ -20,7 +20,7 @@ export function UserAvatar({ user, className, isOnline: isOnlineProp }: UserAvat
   return (
     <div className={cn("relative shrink-0", className)}>
       <Avatar>
-          <AvatarImage src={user.avatar.imageUrl} alt={user.name} data-ai-hint={user.avatar.imageHint} />
+          <AvatarImage src={user.avatarUrl} alt={user.name} />
           <AvatarFallback>{nameInitial}</AvatarFallback>
       </Avatar>
       {isOnline && (
