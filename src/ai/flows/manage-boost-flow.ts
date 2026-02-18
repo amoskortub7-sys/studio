@@ -4,12 +4,10 @@
  * @fileOverview AI flows for generating and managing post boosts.
  */
 
-import { ai } from '@/ai/genkit';
+import { anthropic } from '@/ai/genkit';
 import { z } from 'zod';
-import { db } from '@/lib/firebase';
-import { doc, runTransaction, collection, addDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { databases, ID, DATABASE_ID, USERS_COLLECTION_ID, BOOST_CAMPAIGNS_COLLECTION_ID } from '@/lib/appwrite';
 import type { User } from '@/lib/data';
-import { logApiUsage } from '@/services/usageLogService';
 
 // --- Plan Generation Flow ---
 
@@ -30,41 +28,34 @@ const GenerateBoostPlanOutputSchema = z.object({
 export type GenerateBoostPlanInput = z.infer<typeof GenerateBoostPlanInputSchema>;
 export type GenerateBoostPlanOutput = z.infer<typeof GenerateBoostPlanOutputSchema>;
 
+const systemPrompt = `You are a social media marketing expert for a platform called VIMore. Your task is to generate a concise, strategic boost plan based on the user's post and goals.
+Your response MUST be a valid JSON object that conforms to the schema: { targetAudience: string, predictedOutcome: string, creativeSuggestion: string }. Do not include any text before or after the JSON object.
 
-const boostStrategyPrompt = ai.definePrompt({
-  name: 'generateBoostPlanPrompt',
-  input: { schema: GenerateBoostPlanInputSchema },
-  output: { schema: GenerateBoostPlanOutputSchema },
-  prompt: `You are a social media marketing expert for a platform called VIMore. Your task is to generate a concise, strategic boost plan based on the user's post and goals.
-
-Analyze the following information:
-- Content Type: {{{contentType}}}
-- Post Content: "{{{postContent}}}"
-- Goal: {{{goal}}}
-- Budget: {{{budget}}} diamonds
-- Duration: {{{duration}}} days
-
-Based on this, provide the following:
+Based on the user's input, provide the following:
 1.  **Target Audience:** A brief but specific description of the audience to target.
 2.  **Predicted Outcome:** A realistic, quantifiable prediction for the chosen goal.
-3.  **Creative Suggestion:** One single, actionable tip to improve the post's content to better achieve the goal.`,
-});
+3.  **Creative Suggestion:** One single, actionable tip to improve the post's content to better achieve the goal.`;
 
-const generateBoostPlanFlow = ai.defineFlow(
-  {
-    name: 'generateBoostPlanFlow',
-    inputSchema: GenerateBoostPlanInputSchema,
-    outputSchema: GenerateBoostPlanOutputSchema,
-  },
-  async (input) => {
-    await logApiUsage('googleAI_text');
-    const { output } = await boostStrategyPrompt(input);
-    return output!;
-  }
-);
 
 export async function generateBoostPlan(input: GenerateBoostPlanInput): Promise<GenerateBoostPlanOutput> {
-  return generateBoostPlanFlow(input);
+  const userPrompt = `
+Analyze the following information:
+- Content Type: ${input.contentType}
+- Post Content: "${input.postContent}"
+- Goal: ${input.goal}
+- Budget: ${input.budget} diamonds
+- Duration: ${input.duration} days
+`;
+
+    const aiResponse = await anthropic.messages.create({
+        model: 'claude-3-sonnet-20240229',
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+    });
+    
+    const jsonString = aiResponse.content[0].text;
+    return GenerateBoostPlanOutputSchema.parse(JSON.parse(jsonString));
 }
 
 
@@ -86,38 +77,32 @@ export type ManageBoostOutput = {
 
 export async function manageBoost(input: ManageBoostInput): Promise<ManageBoostOutput> {
   const { userId, postId, budget, duration, goal } = input;
-  const userRef = doc(db, 'users', userId);
-  const campaignsCollectionRef = collection(db, 'boostCampaigns');
 
   try {
-    let newBalance = 0;
-    await runTransaction(db, async (transaction) => {
-      const userDoc = await transaction.get(userRef);
-      if (!userDoc.exists()) {
-        throw new Error("User not found.");
-      }
+    const userDoc = await databases.getDocument(DATABASE_ID, USERS_COLLECTION_ID, userId);
+    
+    const currentDiamonds = (userDoc.diamonds as number) || 0;
+    if (currentDiamonds < budget) {
+      throw new Error("Insufficient diamonds to launch campaign.");
+    }
 
-      const userData = userDoc.data() as User;
-      if ((userData.diamonds || 0) < budget) {
-        throw new Error("Insufficient diamonds to launch campaign.");
-      }
-      
-      // 1. Debit diamonds from user
-      transaction.update(userRef, { diamonds: increment(-budget) });
+    const newBalance = currentDiamonds - budget;
 
-      newBalance = (userData.diamonds || 0) - budget;
+    // In a real app, you'd use a transaction if Appwrite supported it for multi-document updates.
+    // For now, we perform sequential operations.
+    
+    // 1. Debit diamonds from user
+    await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, { diamonds: newBalance });
 
-      // 2. Create campaign document
-      const newCampaignRef = doc(campaignsCollectionRef);
-      transaction.set(newCampaignRef, {
-          userId,
-          postId,
-          budget,
-          duration,
-          goal,
-          status: 'active',
-          createdAt: serverTimestamp(),
-      });
+    // 2. Create campaign document
+    await databases.createDocument(DATABASE_ID, BOOST_CAMPAIGNS_COLLECTION_ID, ID.unique(), {
+        userId,
+        postId,
+        budget,
+        duration,
+        goal,
+        status: 'active',
+        createdAt: new Date().toISOString(),
     });
 
     return {

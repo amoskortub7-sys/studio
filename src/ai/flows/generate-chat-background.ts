@@ -2,11 +2,11 @@
 'use server';
 /**
  * @fileOverview An AI flow for generating chat background images.
+ * This is currently stubbed to return a static image during the migration from Google AI.
  */
 
-import { ai } from '@/ai/genkit';
-import { logApiUsage } from '@/services/usageLogService';
 import { z } from 'zod';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export const GenerateChatBackgroundInputSchema = z.object({
   prompt: z.string().describe('A text prompt to generate an image from.'),
@@ -19,26 +19,15 @@ export const GenerateChatBackgroundOutputSchema = z.object({
 export type GenerateChatBackgroundOutput = z.infer<typeof GenerateChatBackgroundOutputSchema>;
 
 export async function generateChatBackground(input: GenerateChatBackgroundInput): Promise<GenerateChatBackgroundOutput> {
-  return generateChatBackgroundFlow(input);
-}
+  // This feature is temporarily disabled as Anthropic does not generate images.
+  // We are returning a static placeholder image to keep the UI functional.
+  // TODO: Integrate a new image generation service (e.g., Stability AI) and re-enable this.
+  
+  const defaultBg = PlaceHolderImages.find(p => p.id === 'chat-bg-default');
 
-const generateChatBackgroundFlow = ai.defineFlow(
-  {
-    name: 'generateChatBackgroundFlow',
-    inputSchema: GenerateChatBackgroundInputSchema,
-    outputSchema: GenerateChatBackgroundOutputSchema,
-  },
-  async ({ prompt }) => {
-    await logApiUsage('googleAI_image');
-    const { media } = await ai.generate({
-      model: 'googleai/imagen-4.0-fast-generate-001',
-      prompt: `A beautiful chat background for a social media app, based on the theme: ${prompt}. Cinematic, high detail, vibrant colors.`,
-    });
-    
-    if (!media.url) {
-      throw new Error('Image generation failed.');
-    }
-
-    return { imageUrl: media.url };
+  if (!defaultBg) {
+    throw new Error('Default background image not found.');
   }
-);
+
+  return { imageUrl: defaultBg.imageUrl };
+}

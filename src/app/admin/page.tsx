@@ -36,8 +36,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { getApiCostSummary, type ApiCostSummary } from '@/ai/flows/get-api-costs';
-import { db } from '@/lib/firebase';
-import { collection, query, where, Timestamp, onSnapshot, orderBy } from 'firebase/firestore';
+import { databases, Query, DATABASE_ID, ADMIN_ALERTS_COLLECTION_ID, ERROR_LOGS_COLLECTION_ID, SUPPORT_TICKETS_COLLECTION_ID } from '@/lib/appwrite';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -83,8 +82,7 @@ function UserManagementTab() {
     const roleToSet = newRole === 'none' ? null : newRole;
 
     try {
-      // @ts-ignore
-      await updateUser(selectedUser.id, { adminRole: roleToSet });
+      await updateUser(selectedUser.id, { adminRole: roleToSet || undefined });
       setUsers(prevUsers => 
         prevUsers.map(u => 
           u.id === selectedUser.id ? { ...u, adminRole: roleToSet || undefined } : u
@@ -509,45 +507,6 @@ function ApiCostsTab() {
       .finally(() => setIsLoading(false));
   }, [toast]);
   
-  React.useEffect(() => {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-
-    const q = query(
-      collection(db, 'apiUsageLogs'),
-      where('timestamp', '>=', Timestamp.fromDate(startOfToday))
-    );
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        let todayTotalGoogleAI = 0;
-        let todayTotalAgora = 0;
-        let todayTotalFirebase = 0;
-        let todayTotal = 0;
-        
-        snapshot.forEach(doc => {
-            const log = doc.data();
-            if (log.service && log.cost) {
-                if (log.service === 'Google AI') todayTotalGoogleAI += log.cost;
-                if (log.service === 'Agora') todayTotalAgora += log.cost;
-                if (log.service === 'Firebase') todayTotalFirebase += log.cost;
-                todayTotal += log.cost;
-            }
-        });
-
-        setSummary(prevSummary => ({
-            today: {
-                'Google AI': todayTotalGoogleAI,
-                'Agora': todayTotalAgora,
-                'Firebase': todayTotalFirebase,
-                'Total': todayTotal
-            },
-            thisMonth: prevSummary ? prevSummary.thisMonth : { 'Google AI': 0, 'Agora': 0, 'Firebase': 0, 'Total': 0 },
-        }));
-    });
-
-    return () => unsubscribe();
-  }, []);
-
   const formatCurrency = (value: number) => {
     return `$${value.toFixed(4)}`;
   }
@@ -562,11 +521,10 @@ function ApiCostsTab() {
         <CardTitle>API Cost Monitoring</CardTitle>
         <CardDescription>Real-time estimates of your spending across integrated services.</CardDescription>
       </CardHeader>
-      <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <CostCard title="Total Spend" today={summary?.today.Total} month={summary?.thisMonth.Total} format={formatCurrency} isTotal />
-        <CostCard title="Google AI" today={summary?.today['Google AI']} month={summary?.thisMonth['Google AI']} format={formatCurrency} />
-        <CostCard title="Agora" today={summary?.today.Agora} month={summary?.thisMonth.Agora} format={formatCurrency} />
-        <CostCard title="Firebase" today={summary?.today.Firebase} month={summary?.thisMonth.Firebase} format={formatCurrency} />
+        <CostCard title="Anthropic" today={summary?.today['Anthropic']} month={summary?.thisMonth['Anthropic']} format={formatCurrency} />
+        <CostCard title="Appwrite" today={summary?.today.Appwrite} month={summary?.thisMonth.Appwrite} format={formatCurrency} />
       </CardContent>
     </Card>
   );
@@ -600,14 +558,21 @@ function SecurityAuditTab() {
   const { toast } = useToast();
 
   React.useEffect(() => {
-    const alertsQuery = query(collection(db, 'adminAlerts'), orderBy('timestamp', 'desc'));
-    const unsubscribe = onSnapshot(alertsQuery, (snapshot) => {
-      setAlerts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching admin alerts:", error);
-      setIsLoading(false);
+    const alertsQuery = [Query.orderDesc('timestamp')];
+    const unsubscribe = databases.client.subscribe(`databases.${DATABASE_ID}.collections.${ADMIN_ALERTS_COLLECTION_ID}.documents`, (response) => {
+        // Real-time update logic
+        const newAlert = { id: response.payload.$id, ...response.payload };
+        setAlerts(prev => [newAlert, ...prev]);
     });
+
+    databases.listDocuments(DATABASE_ID, ADMIN_ALERTS_COLLECTION_ID, alertsQuery).then(response => {
+        setAlerts(response.documents.map(doc => ({ id: doc.$id, ...doc.data() })));
+        setIsLoading(false);
+    }).catch(error => {
+        console.error("Error fetching admin alerts:", error);
+        setIsLoading(false);
+    });
+
     return () => unsubscribe();
   }, []);
 
@@ -668,14 +633,20 @@ function ErrorLogTab() {
   const { toast } = useToast();
   
   React.useEffect(() => {
-    const errorLogQuery = query(collection(db, 'errorLogs'), orderBy('timestamp', 'desc'));
-    const unsubscribe = onSnapshot(errorLogQuery, (snapshot) => {
-      setErrorLogs(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching error logs:", error);
-      setIsLoading(false);
+    const errorLogQuery = [Query.orderDesc('timestamp')];
+    const unsubscribe = databases.client.subscribe(`databases.${DATABASE_ID}.collections.${ERROR_LOGS_COLLECTION_ID}.documents`, response => {
+      const newLog = { id: response.payload.$id, ...response.payload };
+      setErrorLogs(prev => [newLog, ...prev]);
     });
+    
+    databases.listDocuments(DATABASE_ID, ERROR_LOGS_COLLECTION_ID, errorLogQuery).then(response => {
+        setErrorLogs(response.documents.map(doc => ({ id: doc.$id, ...doc })));
+        setIsLoading(false);
+    }).catch(error => {
+        console.error("Error fetching error logs:", error);
+        setIsLoading(false);
+    });
+
     return () => unsubscribe();
   }, []);
 
@@ -708,7 +679,7 @@ function ErrorLogTab() {
                   <div className="flex items-center gap-4 text-left">
                     {log.status === 'diagnosed' ? <Check className="h-4 w-4 text-green-500" /> : <Bug className="h-4 w-4 text-destructive" />}
                     <span className="flex-1">{log.errorMessage}</span>
-                    <span className="text-xs text-muted-foreground">{log.timestamp ? formatDistanceToNow(log.timestamp.toDate(), { addSuffix: true }) : 'just now'}</span>
+                    <span className="text-xs text-muted-foreground">{log.timestamp ? formatDistanceToNow(new Date(log.timestamp), { addSuffix: true }) : 'just now'}</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-4">
@@ -756,19 +727,26 @@ function SupportTicketsTab() {
 
   const fetchTickets = React.useCallback(() => {
     setIsLoading(true);
-    const q = query(collection(db, 'supportTickets'), orderBy('timestamp', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        setTickets(snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            timestamp: doc.data().timestamp.toDate(),
+    const q = [Query.orderDesc('timestamp')];
+    
+    const unsubscribe = databases.client.subscribe(`databases.${DATABASE_ID}.collections.${SUPPORT_TICKETS_COLLECTION_ID}.documents`, (response) => {
+        // This is a simplified real-time update. A robust solution would handle create, update, delete events.
+        fetchTickets();
+    });
+
+    databases.listDocuments(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, q).then(response => {
+        setTickets(response.documents.map(doc => ({
+            id: doc.$id,
+            ...doc,
+            timestamp: new Date(doc.timestamp as string),
         } as SupportTicket)));
         setIsLoading(false);
-    }, (error) => {
+    }).catch((error) => {
         console.error("Error fetching support tickets:", error);
         toast({ variant: 'destructive', title: 'Failed to load support tickets.' });
         setIsLoading(false);
     });
+
     return unsubscribe;
   }, [toast]);
 
