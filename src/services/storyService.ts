@@ -1,11 +1,11 @@
 
 'use server';
 
-import { db, storage } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { databases, storage, Query, ID, DATABASE_ID, STORIES_COLLECTION_ID, Permission, Role } from '@/lib/appwrite';
 import { v4 as uuidv4 } from 'uuid';
-import type { Story, StoryPage } from '@/lib/data';
+import type { Story, StoryPage, User } from '@/lib/data';
+import { uploadFile } from './storageService';
+
 
 export type StoriesData = {
     userId: string;
@@ -49,13 +49,29 @@ export async function getAllStoriesForUsers(userIds: string[]): Promise<StoriesD
   return Array.from(userStoriesMap.values());
 }
 
+
 export async function createStory(userId: string, user: Story['user'], pages: { dataUrl: string; duration: number }[]): Promise<void> {
+    
+    function dataURLtoFile(dataurl: string, filename: string): File {
+        const arr = dataurl.split(',');
+        if (arr.length < 2) throw new Error('Invalid data URL');
+        const mimeMatch = arr[0].match(/:(.*?);/);
+        if (!mimeMatch) throw new Error('Invalid data URL: mime type not found');
+        const mime = mimeMatch[1];
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+            u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new File([u8arr], filename, { type: mime });
+    }
+
     const uploadedPages: StoryPage[] = [];
 
     for (const page of pages) {
-        const imageRef = ref(storage, `stories/${userId}/${uuidv4()}`);
-        await uploadString(imageRef, page.dataUrl, 'data_url');
-        const imageUrl = await getDownloadURL(imageRef);
+        const file = dataURLtoFile(page.dataUrl, `story-${userId}-${uuidv4()}.jpg`);
+        const imageUrl = await uploadFile(file, userId);
         
         const newPage: StoryPage = {
             id: uuidv4(),
@@ -70,15 +86,21 @@ export async function createStory(userId: string, user: Story['user'], pages: { 
         uploadedPages.push(newPage);
     }
     
-    const storiesCollection = collection(db, 'stories');
     const createdAt = new Date();
     const expiresAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000); // 24 hours from now
 
-    await addDoc(storiesCollection, {
+    // Permissions: Readable by any logged-in user, writable only by the author.
+    const permissions = [
+        Permission.read(Role.users()),
+        Permission.update(Role.user(userId)),
+        Permission.delete(Role.user(userId)),
+    ];
+
+    await databases.createDocument(STORIES_COLLECTION_ID, ID.unique(), {
         userId,
         user,
         pages: uploadedPages,
-        createdAt: Timestamp.fromDate(createdAt),
-        expiresAt: Timestamp.fromDate(expiresAt),
-    });
+        createdAt: createdAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+    }, permissions);
 }

@@ -2,7 +2,7 @@
 'use server';
 
 import type { Post, Comment, User } from '@/lib/data';
-import { databases, Query, ID, DATABASE_ID, POSTS_COLLECTION_ID, COMMENTS_COLLECTION_ID } from '@/lib/appwrite';
+import { databases, Query, ID, DATABASE_ID, POSTS_COLLECTION_ID, COMMENTS_COLLECTION_ID, Permission, Role } from '@/lib/appwrite';
 import { createCommentNotification } from './notificationService';
 import { moderatePost } from '@/ai/flows/moderate-post-flow';
 import { logError } from './errorLogService';
@@ -68,6 +68,13 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     }
   }
 
+  // Define permissions for the new post
+  const permissions = [
+    Permission.read(Role.any()), // Anyone can read the post
+    Permission.update(Role.user(postData.author.id)), // Only author can update
+    Permission.delete(Role.user(postData.author.id)), // Only author can delete
+  ];
+
   const doc = await databases.createDocument(DATABASE_ID, POSTS_COLLECTION_ID, ID.unique(), {
     ...postData,
     status: postStatus,
@@ -76,7 +83,7 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     commentsCount: 0,
     reactions: [],
     likedBy: [],
-  });
+  }, permissions);
   
   return doc.$id;
 }
@@ -86,6 +93,13 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
     const postRef = await databases.getDocument(DATABASE_ID, POSTS_COLLECTION_ID, postId);
     const currentCommentCount = postRef.commentsCount || 0;
 
+    // Define permissions for the new comment
+    const permissions = [
+        Permission.read(Role.any()), // Anyone can read comments
+        Permission.update(Role.user(commentData.author.id)), // Author of comment can update
+        Permission.delete(Role.user(commentData.author.id)), // Author of comment can delete
+    ];
+
     const commentDocRef = await databases.createDocument(
         DATABASE_ID, 
         COMMENTS_COLLECTION_ID, 
@@ -94,7 +108,8 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
             postId: postId,
             ...commentData, // this contains the author object
             createdAt: new Date().toISOString(),
-        }
+        },
+        permissions
     );
     
     // Increment comment count on post

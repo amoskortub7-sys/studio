@@ -2,7 +2,7 @@
 'use server';
 import { type User, type Message, type Conversation, type CallSession } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
-import { databases, storage, ID, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, MESSAGES_COLLECTION_ID, CALLS_COLLECTION_ID } from '@/lib/appwrite';
+import { databases, storage, ID, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, MESSAGES_COLLECTION_ID, CALLS_COLLECTION_ID, Permission, Role } from '@/lib/appwrite';
 
 function dataURLtoBlob(dataurl: string): Blob {
     const arr = dataurl.split(',');
@@ -49,6 +49,20 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
     //      finalMessageData.voiceMemo = { ...message.voiceMemo, src: voiceUrl };
     // }
     
+    const conversationDoc = await databases.getDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, conversationId);
+    const participantIds = conversationDoc.participantIds as string[];
+
+    if (!participantIds || participantIds.length === 0) {
+      throw new Error('Conversation has no participants to set permissions for.');
+    }
+
+    // Messages should be readable by all participants, but only updatable/deletable by the sender.
+    const permissions = participantIds.map(id => Permission.read(Role.user(id)));
+    if (message.sender?.id) {
+        permissions.push(Permission.update(Role.user(message.sender.id)));
+        permissions.push(Permission.delete(Role.user(message.sender.id)));
+    }
+
 
     const messageDocRef = await databases.createDocument(DATABASE_ID, MESSAGES_COLLECTION_ID, ID.unique(), {
         conversationId,
@@ -56,7 +70,7 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
         timestamp: new Date().toISOString(),
         status: 'sent',
         reactions: []
-    });
+    }, permissions);
 
     let lastMessageContent = 'Message';
     if (message.content) {
@@ -107,13 +121,21 @@ export async function createConversationInDb(participants: User[], groupName?: s
         participantIds: participantIds,
         lastMessageTimestamp: new Date().toISOString(),
     };
+
+    const permissions = participantIds.flatMap(id => [
+        Permission.read(Role.user(id)),
+        Permission.update(Role.user(id)), // Allows changing group name, etc.
+    ]);
     
     if (participants.length > 2) {
         newConvoData.name = groupName || 'New Group';
-        newConvoData.adminIds = [participantIds[0]]; // Assume creator is admin
+        const adminId = participants[0].id; // Creator is the first admin
+        newConvoData.adminIds = [adminId];
+        // Allow admins to delete the group chat
+        permissions.push(Permission.delete(Role.user(adminId)));
     }
 
-    const docRef = await databases.createDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, ID.unique(), newConvoData);
+    const docRef = await databases.createDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, ID.unique(), newConvoData, permissions);
     return docRef.$id;
 }
 
@@ -133,7 +155,14 @@ export async function createCallSession(caller: User, receiver: User, type: 'aud
         createdAt: new Date(),
     };
     
-    const callDocRef = await databases.createDocument(DATABASE_ID, CALLS_COLLECTION_ID, ID.unique(), callData);
+    const permissions = [
+        Permission.read(Role.user(caller.id)),
+        Permission.read(Role.user(receiver.id)),
+        Permission.update(Role.user(caller.id)),
+        Permission.update(Role.user(receiver.id)),
+    ];
+
+    const callDocRef = await databases.createDocument(DATABASE_ID, CALLS_COLLECTION_ID, ID.unique(), callData, permissions);
     return callDocRef.$id;
 }
 

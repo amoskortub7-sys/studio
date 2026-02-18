@@ -1,7 +1,7 @@
 
 'use server';
 
-import { storage, ID, STORAGE_BUCKET_ID_IMAGES, STORAGE_BUCKET_ID_VIDEOS, STORAGE_BUCKET_ID_AUDIO, STORAGE_BUCKET_ID_DOCUMENTS } from '@/lib/appwrite';
+import { storage, ID, Permission, Role, STORAGE_BUCKET_ID_IMAGES, STORAGE_BUCKET_ID_VIDEOS, STORAGE_BUCKET_ID_AUDIO, STORAGE_BUCKET_ID_DOCUMENTS } from '@/lib/appwrite';
 
 /**
  * Determines the correct Appwrite bucket ID based on the file's MIME type.
@@ -42,11 +42,11 @@ export async function uploadFile(file: File, userId?: string): Promise<string> {
     ID.unique(), // Use Appwrite's ID generator for a unique file ID
     file,
     // Add permissions if a user is provided. This allows only the user to delete their file.
-    // userId ? [
-    //     Permission.read(Role.any()), // Public read access
-    //     Permission.update(Role.user(userId)),
-    //     Permission.delete(Role.user(userId)),
-    // ] : undefined
+    userId ? [
+        Permission.read(Role.any()), // Public read access
+        Permission.update(Role.user(userId)),
+        Permission.delete(Role.user(userId)),
+    ] : undefined
   );
 
   // Get the public URL for the file.

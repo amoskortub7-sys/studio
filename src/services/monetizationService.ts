@@ -2,7 +2,7 @@
 'use server';
 
 import type { Transaction, CurrencyPackage, PurchaseRequest, PayoutRequest } from '@/lib/data';
-import { databases, storage, ID, Query, DATABASE_ID, TRANSACTIONS_COLLECTION_ID, USERS_COLLECTION_ID, PURCHASE_REQUESTS_COLLECTION_ID, PAYOUT_REQUESTS_COLLECTION_ID, STORAGE_BUCKET_ID_DOCUMENTS } from '@/lib/appwrite';
+import { databases, storage, ID, Query, Permission, Role, DATABASE_ID, TRANSACTIONS_COLLECTION_ID, USERS_COLLECTION_ID, PURCHASE_REQUESTS_COLLECTION_ID, PAYOUT_REQUESTS_COLLECTION_ID, STORAGE_BUCKET_ID_DOCUMENTS } from '@/lib/appwrite';
 import { v4 as uuidv4 } from 'uuid';
 import { logError } from './errorLogService';
 import { getUser } from './userService';
@@ -48,7 +48,16 @@ export async function createPurchaseRequest(request: Omit<PurchaseRequest, 'id'|
 
     const blob = dataUrlToBlob(request.screenshot);
     const file = new File([blob], `proof-${request.user.id}-${Date.now()}.png`);
-    const fileUpload = await storage.createFile(STORAGE_BUCKET_ID_DOCUMENTS, ID.unique(), file);
+
+    // For admins to view this, they must use a backend SDK with an API key that bypasses permissions.
+    // This file is private to the user by default to prevent leaks.
+    const permissions = [
+      Permission.read(Role.user(request.user.id)),
+      Permission.update(Role.user(request.user.id)),
+      Permission.delete(Role.user(request.user.id)),
+    ];
+
+    const fileUpload = await storage.createFile(STORAGE_BUCKET_ID_DOCUMENTS, ID.unique(), file, permissions);
     const screenshotUrl = storage.getFileView(STORAGE_BUCKET_ID_DOCUMENTS, fileUpload.$id).href;
 
     await databases.createDocument(DATABASE_ID, PURCHASE_REQUESTS_COLLECTION_ID, ID.unique(), {
