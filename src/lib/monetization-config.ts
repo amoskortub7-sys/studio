@@ -1,23 +1,16 @@
 
-// This file is now primarily for type definitions.
-// The actual config values will be fetched from Firestore.
-
-import type { CurrencyPackage, ConversionRates } from '@/lib/data';
-
-export let goldPackages: CurrencyPackage[] = [];
-export let diamondPackages: CurrencyPackage[] = [];
-export let conversionRates: ConversionRates = {
-  diamond: { USD: 0.5, LD: 100 },
-  gold: { USD: 0.01, LD: 1.9 },
-};
+/**
+ * This file defines the core monetization rules and fee structures for the platform.
+ */
 
 /**
  * The fee applied when creators cash out their earnings.
+ * This is displayed to the user and assumed to be handled by the admin during the manual payout process.
  */
 export const CASH_OUT_FEE = 0.10; // 10%
 
 /**
- * The fee applied to transactions benefiting creators (gifts, tips, subscriptions).
- * The creator receives (1 - fee) of the transaction value.
+ * The platform fee applied to all transactions that benefit a creator (e.g., gifts, tips, post unlocks, subscriptions).
+ * The creator receives the transaction amount * (1 - CREATOR_TRANSACTION_FEE).
  */
 export const CREATOR_TRANSACTION_FEE = 0.20; // 20%
