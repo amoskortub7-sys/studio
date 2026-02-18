@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -5,7 +6,7 @@ import Link from 'next/link';
 import { Album, Music, Play, UserCheck, UserPlus } from 'lucide-react';
 import type { MusicFeedItem, Album as AlbumType, Playlist, User } from '@/lib/data';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { UserAvatar } from '../user-avatar';
+import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '../ui/button';
 import { useMusicPlayer } from './music-player-provider';
 import { PlaylistCard } from './playlist-card';
@@ -13,7 +14,7 @@ import { AlbumCard } from './album-card';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '../verified-badge';
 import React from 'react';
-import { AppContext } from '../app-shell';
+import { AppContext } from '@/context/app-context';
 
 interface FeedItemCardProps {
     item: MusicFeedItem;

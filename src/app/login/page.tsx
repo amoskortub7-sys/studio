@@ -11,9 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import { VIMoreLogo } from '@/components/icons/logo';
-import { getImage } from '@/lib/data';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { account } from '@/lib/appwrite';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,21 +22,23 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
   
-  const loginSplashImage = getImage('login-splash');
-
+  const loginSplashImage = PlaceHolderImages.find(p => p.id === 'login-splash')!;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await account.createEmailPasswordSession(email, password);
       // onAuthStateChanged in AppShell will handle redirecting the user
+      // We can optimistically push here as well if needed.
+      router.push('/');
     } catch (error: any) {
+      console.error(error);
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: error.message,
+        description: error.message || 'Invalid credentials. Please try again.',
       });
     } finally {
       setIsLoading(false);

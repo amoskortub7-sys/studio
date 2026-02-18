@@ -4,8 +4,7 @@
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
-import { getDoc, doc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { databases, DATABASE_ID, CALLS_COLLECTION_ID } from '@/lib/appwrite';
 import type { CallSession, User } from '@/lib/data';
 import { CallClient } from '@/components/call-client';
 import { AppContext } from '@/context/app-context';
@@ -27,19 +26,25 @@ export default function CallPage() {
 
         const fetchSession = async () => {
             setLoading(true);
-            const callDoc = await getDoc(doc(db, 'calls', sessionId));
-            if (callDoc.exists()) {
-                const data = callDoc.data();
-                setSession({ 
-                    id: callDoc.id, 
-                    ...data,
-                    createdAt: data.createdAt.toDate(),
-                } as CallSession);
-            } else {
-                console.error("Call session not found");
+            try {
+                const callDoc = await databases.getDocument(DATABASE_ID, CALLS_COLLECTION_ID, sessionId);
+                if (callDoc) {
+                    const data = callDoc;
+                    setSession({ 
+                        id: callDoc.$id, 
+                        ...data,
+                        createdAt: new Date(data.createdAt),
+                    } as CallSession);
+                } else {
+                    console.error("Call session not found");
+                    router.replace('/');
+                }
+            } catch (error) {
+                console.error("Failed to fetch call session:", error);
                 router.replace('/');
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
         };
         fetchSession();
     }, [sessionId, router]);
@@ -54,5 +59,7 @@ export default function CallPage() {
     
     const otherUser = session.caller.id === appContext.currentUser.id ? session.receiver : session.caller;
 
+    // The CallClient is currently non-functional as Agora was removed.
+    // This page will likely be blank or show an error.
     return <CallClient session={session} currentUser={appContext.currentUser} otherUser={otherUser as User} />;
 }

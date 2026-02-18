@@ -1,19 +1,22 @@
 
 'use server';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { databases, ID, DATABASE_ID, ERROR_LOGS_COLLECTION_ID } from '@/lib/appwrite';
 
 export async function logError(error: any, context: object): Promise<void> {
   try {
-    const errorLogsCollection = collection(db, 'errorLogs');
-    await addDoc(errorLogsCollection, {
-      errorMessage: error.message,
-      stackTrace: error.stack,
-      context: context,
-      status: 'new',
-      timestamp: serverTimestamp(),
-    });
+    await databases.createDocument(
+        DATABASE_ID,
+        ERROR_LOGS_COLLECTION_ID,
+        ID.unique(),
+        {
+          errorMessage: error.message,
+          stackTrace: error.stack,
+          context: JSON.stringify(context), // Store context as a JSON string
+          status: 'new',
+          timestamp: new Date().toISOString(),
+        }
+    );
   } catch (loggingError) {
-    console.error("CRITICAL: Failed to log error to Firestore.", loggingError);
+    console.error("CRITICAL: Failed to log error to Appwrite.", loggingError);
   }
 }

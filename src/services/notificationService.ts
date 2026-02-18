@@ -2,8 +2,7 @@
 'use server';
 
 import type { User, Post, AppNotification, Album } from '@/lib/data';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { databases, ID, DATABASE_ID, NOTIFICATIONS_COLLECTION_ID } from '@/lib/appwrite';
 
 // A helper to create a minimal user object for embedding
 const createMiniUserObject = (user: User) => ({
@@ -34,10 +33,10 @@ const createMiniAlbumObject = (album: Album) => ({
 const createNotification = async (notificationData: any) => {
     // In a real production app, you might add logic here to prevent notification spam,
     // e.g., don't create a new 'like' notification if one from the same user for the same post already exists and is recent.
-    await addDoc(collection(db, 'notifications'), {
+    await databases.createDocument(DATABASE_ID, NOTIFICATIONS_COLLECTION_ID, ID.unique(), {
         ...notificationData,
         read: false,
-        timestamp: serverTimestamp(),
+        timestamp: new Date().toISOString(),
     });
 };
 

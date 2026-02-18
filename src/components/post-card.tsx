@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import Image from 'next/image';
@@ -9,7 +8,7 @@ import { Heart, MessageCircle, MoreHorizontal, Share2, Pin, Lock, Unlock, Gift, 
 import type { Post, Poll, LinkPreview, ImagePlaceholder, User, PostReaction } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
-import { UserAvatar } from './user-avatar';
+import { UserAvatar } from '@/components/user-avatar';
 import { cn, formatNumber } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
@@ -292,7 +291,7 @@ export function PostCard({ post: initialPost, onBoostPost }: { post: Post, onBoo
         startIndex={lightboxStartIndex}
         onClose={closeLightbox}
         likeCount={reactions.filter(r => r.type === 'like').length}
-        commentCount={post.comments.length}
+        commentCount={post.commentsCount}
         isLiked={userReaction === 'like'}
         onLike={() => handleReaction('like')}
         post={post}
@@ -608,7 +607,7 @@ function PostFooter({ post, reactions, onReaction, userReaction, onLikeClick, on
                 </div>
                  <div className="flex items-center gap-4">
                     <CommentsSheet post={post} currentUser={currentUser!}>
-                      <button className="hover:underline">{formatNumber(post.comments.length)} comments</button>
+                      <button className="hover:underline">{formatNumber(post.commentsCount)} comments</button>
                     </CommentsSheet>
                     <ShareDialog post={post} postUrl={postUrl}>
                       <button className="hover:underline">{formatNumber(post.shares)} shares</button>
@@ -825,4 +824,3 @@ function ActionButton({ icon: Icon, isSaved, children, ...props }: { icon?: Reac
     </Button>
   );
 }
-

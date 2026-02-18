@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -30,7 +29,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { type Conversation, type User as UserType, type CallSession, type Post } from '@/lib/data';
+import { type Conversation, type User as UserType, type CallSession } from '@/lib/data';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CreatePostForm } from '@/components/create-post-form';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -52,12 +51,10 @@ import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from '@/components/splash-screen';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, collection, query, where, onSnapshot, orderBy, updateDoc } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
-import { createConversationInDb } from '@/services/chatService';
-import { getPosts } from '@/services/postService';
+import { account, databases, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, CALLS_COLLECTION_ID, NOTIFICATIONS_COLLECTION_ID } from '@/lib/appwrite';
+import { getUser } from '@/services/userService';
 import { AnimatePresence } from 'framer-motion';
+import { createConversationInDb } from '@/services/chatService';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -79,131 +76,101 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const publicPages = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-action'];
   const isPublicPage = publicPages.some(page => pathname.startsWith(page));
 
-  // Listen for auth state changes
+  // Check for an active session on initial load
   React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const userDocRef = doc(db, "users", user.uid);
-        const userDoc = await getDoc(userDocRef);
-
-        if (userDoc.exists()) {
-          setCurrentUser({ id: user.uid, ...userDoc.data() } as UserType);
+    const checkSession = async () => {
+      try {
+        const session = await account.get();
+        const userProfile = await getUser(session.$id);
+        if (userProfile) {
+          setCurrentUser(userProfile);
         } else {
-          console.error("No user document found for authenticated user:", user.uid);
-          await signOut(auth);
+           // This state is unlikely but possible if DB entry is deleted
+           // but session persists. Force a logout.
+          await account.deleteSession('current');
           setCurrentUser(null);
         }
-      } else {
+      } catch (error) {
+        // No session found, user is not logged in.
         setCurrentUser(null);
+      } finally {
+        setAuthIsLoading(false);
       }
-      setAuthIsLoading(false);
-    });
-    return () => unsubscribe();
+    };
+    checkSession();
   }, []);
   
-  // Pre-fetch initial page data
-   React.useEffect(() => {
-    // Only pre-fetch data if the user is logged in
-    if (currentUser) {
-      // For now, we only pre-fetch for the home page.
-      // In a real app, you might pre-fetch data relevant to the current `pathname`.
-      if (pathname === '/') {
-        setIsDataLoading(true);
-        getPosts()
-          .catch(err => {
-            console.error("Failed to pre-fetch feed:", err);
-            toast({ variant: 'destructive', title: 'Could not load feed.' });
-          })
-          .finally(() => {
-            setIsDataLoading(false);
-          });
-      } else {
-          // For other pages, we can consider data loaded after a short delay
-          // or implement specific pre-fetching for them too.
-          setTimeout(() => setIsDataLoading(false), 250);
-      }
-    } else if (!authIsLoading) {
-      // If there's no user and auth check is done, we're not loading data.
-      setIsDataLoading(false);
-    }
-  }, [currentUser, authIsLoading, pathname, toast]);
-
-
-  // Listen for incoming calls
-  React.useEffect(() => {
-    if (!currentUser) return;
-    
-    const q = query(
-      collection(db, 'calls'),
-      where('receiver.id', '==', currentUser.id),
-      where('status', '==', 'ringing')
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty) {
-        const callDoc = snapshot.docs[0];
-        setIncomingCall({
-            id: callDoc.id,
-            ...callDoc.data()
-        } as CallSession);
-      } else {
-        setIncomingCall(null);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [currentUser]);
-
-
-  // Fetch conversations for the current user
+  // Listen for real-time conversations, calls, and notifications
   React.useEffect(() => {
     if (!currentUser) {
-      setConversations([]);
-      return;
-    }
-
-    const q = query(
-      collection(db, 'conversations'), 
-      where('participantIds', 'array-contains', currentUser.id),
-      orderBy('lastMessageTimestamp', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetchedConversations: Conversation[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        fetchedConversations.push({
-          id: doc.id,
-          ...data,
-          lastMessageTimestamp: data.lastMessageTimestamp?.toDate(),
-        } as Conversation);
-      });
-      setConversations(fetchedConversations);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser]);
-
-   // Listen for unread notifications in real-time
-  React.useEffect(() => {
-    if (!currentUser) {
-        setUnreadNotificationsCount(0);
+        setConversations([]);
         return;
     }
+    
+    // Fetch initial data
+    const fetchData = async () => {
+        setIsDataLoading(true);
+        try {
+            // Conversations
+            const convoResponse = await databases.listDocuments(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, [
+                Query.equal('participantIds', currentUser.id),
+                Query.orderDesc('lastMessageTimestamp')
+            ]);
+            setConversations(convoResponse.documents.map(doc => ({
+                id: doc.$id,
+                ...doc,
+                lastMessageTimestamp: doc.lastMessageTimestamp ? new Date(doc.lastMessageTimestamp) : undefined,
+            } as Conversation)));
 
-    const q = query(
-        collection(db, "notifications"),
-        where("userId", "==", currentUser.id),
-        where("read", "==", false)
-    );
+            // Notifications
+            const notifResponse = await databases.listDocuments(DATABASE_ID, NOTIFICATIONS_COLLECTION_ID, [
+                Query.equal('userId', currentUser.id),
+                Query.equal('read', false)
+            ]);
+            setUnreadNotificationsCount(notifResponse.total);
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        setUnreadNotificationsCount(snapshot.size);
+        } catch (error) {
+            console.error("Failed to fetch initial data:", error);
+            toast({ variant: 'destructive', title: 'Could not load your data' });
+        } finally {
+            setIsDataLoading(false);
+        }
+    };
+    fetchData();
+
+    // Set up real-time subscriptions
+    const unsubscribeFuncs: (() => void)[] = [];
+    
+    // Conversations
+    unsubscribeFuncs.push(databases.client.subscribe(`databases.${DATABASE_ID}.collections.${CONVERSATIONS_COLLECTION_ID}.documents`, (response) => {
+        // Very basic implementation: re-fetch all conversations on any change.
+        // A more advanced version would intelligently update the state based on the event type.
+        fetchData();
+    }));
+
+    // Notifications
+    unsubscribeFuncs.push(databases.client.subscribe(`databases.${DATABASE_ID}.collections.${NOTIFICATIONS_COLLECTION_ID}.documents`, (response) => {
+       if ((response.payload as any).userId === currentUser.id) {
+           setUnreadNotificationsCount(prev => prev + 1);
+       }
+    }));
+    
+    // Calls - This would be where you'd listen for incoming calls
+    // For now, it's placeholder
+    const callsCollectionId = `databases.${DATABASE_ID}.collections.${CALLS_COLLECTION_ID}.documents`;
+    const unsubscribeCalls = databases.client.subscribe(callsCollectionId, response => {
+        const callPayload = response.payload as unknown as CallSession;
+        if (callPayload.receiver.id === currentUser.id && callPayload.status === 'ringing') {
+            setIncomingCall(callPayload);
+        }
     });
+    unsubscribeFuncs.push(unsubscribeCalls);
 
-    return () => unsubscribe();
-  }, [currentUser]);
 
+    return () => {
+        unsubscribeFuncs.forEach(unsub => unsub());
+    };
+  }, [currentUser, toast]);
 
   React.useEffect(() => {
     if (authIsLoading) return;
@@ -288,27 +255,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
-    toast({ title: "Logged out successfully" });
-    if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    try {
+      await account.deleteSession('current');
+      setCurrentUser(null);
+      toast({ title: "Logged out successfully" });
+      if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+      // The useEffect hook will handle the redirect to /login
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Logout Failed' });
+    }
   };
 
 
   const notifications = {
-    messages: 3, // Placeholder for message count
+    messages: 0, // Placeholder
     notifications: unreadNotificationsCount,
   };
 
 
   const handleUpdateConversation = (updatedConvo: Conversation) => {
-    setConversations(prev => 
-      prev.map(c => (c.id === updatedConvo.id ? updatedConvo : c))
-    );
+    // This is now handled by the real-time listener.
   };
   
   const handleCreateConversation = async (participants: UserType[]) => {
     if (!currentUser) return;
     
+    // Check if a direct message conversation already exists
     if (participants.length === 2) {
       const otherParticipant = participants.find(p => p.id !== currentUser.id);
       const existingConvo = conversations.find(c => 
@@ -322,29 +294,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         return;
       }
     }
-    
+
     try {
-        const groupName = participants.length > 2 ? 'New Group' : undefined;
-        const newConvoId = await createConversationInDb(participants, groupName);
-        toast({ title: "Conversation created"});
-        router.push(`/messages?conversationId=${newConvoId}`);
-    } catch(e) {
-        toast({ variant: 'destructive', title: 'Could not create conversation.'})
+      const newConvoId = await createConversationInDb(participants, currentUser);
+      toast({ title: "Conversation created" });
+      router.push(`/messages?conversationId=${newConvoId}`);
+    } catch(e: any) {
+        toast({ variant: 'destructive', title: 'Could not create conversation', description: e.message });
     }
   };
 
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
   
   const handleAnswerCall = async (call: CallSession) => {
-    const callRef = doc(db, 'calls', call.id);
-    await updateDoc(callRef, { status: 'answered' });
+    // This is now a placeholder function.
     setIncomingCall(null);
-    router.push(`/call?sessionId=${call.id}`);
+    toast({ title: 'Feature Coming Soon', description: 'Calling is being migrated.' });
   };
 
   const handleDeclineCall = async (call: CallSession) => {
-    const callRef = doc(db, 'calls', call.id);
-    await updateDoc(callRef, { status: 'declined' });
+    // This is now a placeholder function.
     setIncomingCall(null);
   };
 
@@ -363,7 +332,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIncomingCall,
   };
   
-  const showSplashScreen = authIsLoading || isDataLoading;
+  const showSplashScreen = authIsLoading;
 
   const renderAppContent = () => {
     if (isPublicPage) {
@@ -371,7 +340,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     
     if (!currentUser) {
-       return null;
+       // Display a loader while redirecting or waiting for user data
+       return (
+        <div className="flex h-screen w-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+       );
     }
 
     const renderApp = () => (

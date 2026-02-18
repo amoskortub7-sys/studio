@@ -8,12 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { confirmPayoutVerification } from '@/services/verificationService';
-import { applyActionCode } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { account } from '@/lib/appwrite';
 
 export default function VerifyActionPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    // Appwrite verification params
+    const userId = searchParams.get('userId');
+    const secret = searchParams.get('secret');
+    
+    // Legacy Firebase params
     const oobCode = searchParams.get('oobCode');
     const mode = searchParams.get('mode');
     
@@ -21,20 +25,29 @@ export default function VerifyActionPage() {
     const [message, setMessage] = React.useState('');
 
     React.useEffect(() => {
-        if (!oobCode || !mode) {
-            setStatus('error');
-            setMessage('No verification code or mode provided.');
-            return;
-        }
-
         const handleAction = async () => {
+            // New Appwrite email verification flow
+            if (userId && secret) {
+                try {
+                    await account.updateVerification(userId, secret);
+                    setStatus('success');
+                    setMessage('Your email has been successfully verified! You can now log in.');
+                } catch (error: any) {
+                    setStatus('error');
+                    setMessage(error.message || 'An unknown error occurred during email verification.');
+                }
+                return;
+            }
+            
+            // Legacy/custom flows
+            if (!oobCode || !mode) {
+                setStatus('error');
+                setMessage('No verification code or mode provided.');
+                return;
+            }
+
             try {
                 switch (mode) {
-                    case 'verifyEmail':
-                        await applyActionCode(auth, oobCode);
-                        setStatus('success');
-                        setMessage('Your email has been successfully verified! You can now log in.');
-                        break;
                     case 'customPayout':
                         const result = await confirmPayoutVerification(oobCode);
                         if (result.success) {
@@ -46,7 +59,7 @@ export default function VerifyActionPage() {
                         break;
                     default:
                         setStatus('error');
-                        setMessage('Invalid action type.');
+                        setMessage('Invalid or outdated action type.');
                 }
             } catch (error: any) {
                 setStatus('error');
@@ -55,7 +68,7 @@ export default function VerifyActionPage() {
         };
 
         handleAction();
-    }, [oobCode, mode]);
+    }, [oobCode, mode, userId, secret]);
 
     const renderContent = () => {
         switch (status) {

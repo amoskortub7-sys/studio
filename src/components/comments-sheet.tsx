@@ -26,9 +26,9 @@ import type { Post, Comment, User } from '@/lib/data';
 import { VerifiedBadge } from './verified-badge';
 import { formatDistanceToNow } from 'date-fns';
 import { addComment } from '@/services/postService';
-import { Timestamp, collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore'; // This will be unused after migration
 import { useToast } from '@/hooks/use-toast';
-import { db } from '@/lib/firebase';
+import { databases, Query, DATABASE_ID, COMMENTS_COLLECTION_ID } from '@/lib/appwrite';
 import { Skeleton } from './ui/skeleton';
 
 export function CommentsSheet({ post, children, currentUser }: { post: Post; children: React.ReactNode, currentUser: User }) {
@@ -70,23 +70,29 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
   const { toast } = useToast();
 
   React.useEffect(() => {
-    const commentsCollectionRef = collection(db, 'posts', post.id, 'comments');
-    const q = query(commentsCollectionRef, orderBy('createdAt', 'desc'));
+    const fetchComments = async () => {
+        try {
+            const response = await databases.listDocuments(DATABASE_ID, COMMENTS_COLLECTION_ID, [
+                Query.equal('postId', post.id),
+                Query.orderDesc('createdAt')
+            ]);
+            const fetchedComments = response.documents.map(doc => ({
+                id: doc.$id,
+                ...doc,
+                createdAt: new Date(doc.createdAt)
+            } as Comment));
+            setComments(fetchedComments);
+        } catch (error) {
+            console.error("Failed to fetch comments", error);
+        } finally {
+            setIsLoading(false);
+        }
+    }
+    fetchComments();
 
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetchedComments = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          ...data,
-          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
-        } as Comment;
-      });
-      setComments(fetchedComments);
-      setIsLoading(false);
-    });
+    // Note: Real-time updates with Appwrite would use `client.subscribe`.
+    // This is a one-time fetch for now.
 
-    return () => unsubscribe();
   }, [post.id]);
 
   const handlePostComment = async (e: React.FormEvent) => {
@@ -97,7 +103,7 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
         id: currentUser.id,
         name: currentUser.name,
         username: currentUser.username,
-        avatar: currentUser.avatar,
+        avatarUrl: currentUser.avatarUrl,
         isVerified: currentUser.isVerified,
         isSuperAdmin: currentUser.isSuperAdmin,
         adminRole: currentUser.adminRole,
@@ -120,8 +126,9 @@ function CommentSection({ post, currentUser }: { post: Post, currentUser: User }
           author: authorInfo,
           content: originalNewComment,
       }
-      await addComment(post.id, post, commentData as Omit<Comment, 'id'>);
-      // Real-time listener will handle the final state
+      await addComment(post.id, commentData as Omit<Comment, 'id' | 'createdAt'>);
+      // After successful creation, Appwrite real-time would update the list.
+      // For now, we rely on the optimistic update.
     } catch (error) {
         toast({
             variant: 'destructive',

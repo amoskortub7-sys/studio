@@ -2,10 +2,7 @@
 'use server';
 import { type User, type Message, type Conversation, type CallSession } from '@/lib/data';
 import { v4 as uuidv4 } from 'uuid';
-import { db, storage } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc, writeBatch, arrayUnion, getDoc, query, where, getDocs } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
-import { RtcTokenBuilder, RtcRole } from 'agora-token';
+import { databases, storage, ID, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, MESSAGES_COLLECTION_ID, CALLS_COLLECTION_ID } from '@/lib/appwrite';
 
 function dataURLtoBlob(dataurl: string): Blob {
     const arr = dataurl.split(',');
@@ -28,38 +25,35 @@ function dataURLtoBlob(dataurl: string): Blob {
 
 
 export async function sendMessageToDb(conversationId: string, message: Partial<Omit<Message, 'id' | 'timestamp' | 'status' | 'reactions'>>): Promise<string> {
-    const conversationRef = doc(db, 'conversations', conversationId);
-    const messagesCollectionRef = collection(conversationRef, 'messages');
     
     let finalMessageData = { ...message };
 
-    // Handle image uploads from data URL
-    if (message.image && message.image.imageUrl.startsWith('data:')) {
-        const imageRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
-        await uploadString(imageRef, message.image.imageUrl, 'data_url');
-        const imageUrl = await getDownloadURL(imageRef);
-        finalMessageData.image = { ...message.image, imageUrl };
+    // Handle image/video/audio uploads from data URL
+    const handleUpload = async (dataUrl: string, bucketId: string, extension: string) => {
+        const blob = dataURLtoBlob(dataUrl);
+        const file = new File([blob], `upload.${extension}`, { type: blob.type });
+        const fileRef = await storage.createFile(bucketId, ID.unique(), file);
+        return storage.getFileView(bucketId, fileRef.$id).href;
     }
 
-    // Handle video uploads from data URL
-    if (message.video && message.video.startsWith('data:')) {
-        const videoRef = ref(storage, `messages/${conversationId}/${uuidv4()}`);
-        await uploadString(videoRef, message.video, 'data_url');
-        const videoUrl = await getDownloadURL(videoRef);
-        finalMessageData.video = videoUrl;
-    }
+    // TODO: Need to create buckets in Appwrite console
+    // if (message.image && message.image.imageUrl.startsWith('data:')) {
+    //     const imageUrl = await handleUpload(message.image.imageUrl, 'messages_images', 'jpg');
+    //     finalMessageData.image = { ...message.image, imageUrl };
+    // }
+    // if (message.video && message.video.startsWith('data:')) {
+    //     finalMessageData.video = await handleUpload(message.video, 'messages_videos', 'webm');
+    // }
+    // if (message.voiceMemo && message.voiceMemo.src.startsWith('data:')) {
+    //      const voiceUrl = await handleUpload(message.voiceMemo.src, 'messages_audio', 'wav');
+    //      finalMessageData.voiceMemo = { ...message.voiceMemo, src: voiceUrl };
+    // }
     
-    // Handle voice memo uploads from data URL
-    if (message.voiceMemo && message.voiceMemo.src.startsWith('data:')) {
-        const voiceRef = ref(storage, `messages/${conversationId}/${uuidv4()}.wav`);
-        await uploadString(voiceRef, message.voiceMemo.src, 'data_url');
-        const voiceUrl = await getDownloadURL(voiceRef);
-        finalMessageData.voiceMemo = { ...message.voiceMemo, src: voiceUrl };
-    }
 
-    const messageDocRef = await addDoc(messagesCollectionRef, {
+    const messageDocRef = await databases.createDocument(DATABASE_ID, MESSAGES_COLLECTION_ID, ID.unique(), {
+        conversationId,
         ...finalMessageData,
-        timestamp: serverTimestamp(),
+        timestamp: new Date().toISOString(),
         status: 'sent',
         reactions: []
     });
@@ -79,29 +73,24 @@ export async function sendMessageToDb(conversationId: string, message: Partial<O
 
 
     // Update the conversation's last message info
-    await updateDoc(conversationRef, {
+    await databases.updateDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, conversationId, {
         lastMessageContent,
-        lastMessageTimestamp: serverTimestamp()
+        lastMessageTimestamp: new Date().toISOString()
     });
 
-    return messageDocRef.id;
+    return messageDocRef.$id;
 }
 
 export async function createConversationInDb(participants: User[], groupName?: string): Promise<string> {
-    const conversationsCollection = collection(db, 'conversations');
-    
     const participantIds = participants.map(p => p.id).sort();
     
     if (participants.length === 2) {
-        // Check if a conversation already exists
-        const q = query(
-            conversationsCollection, 
-            where('type', '==', 'direct'), 
-            where('participantIds', '==', participantIds)
-        );
-        const existingConvos = await getDocs(q);
-        if (!existingConvos.empty) {
-            return existingConvos.docs[0].id;
+        const response = await databases.listDocuments(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, [
+            Query.equal('type', 'direct'),
+            Query.equal('participantIds', participantIds)
+        ]);
+        if (response.documents.length > 0) {
+            return response.documents[0].$id;
         }
     }
     
@@ -112,11 +101,11 @@ export async function createConversationInDb(participants: User[], groupName?: s
         avatarUrl: p.avatarUrl
     }));
 
-    const newConvoData: Omit<Conversation, 'id'| 'messages' | 'unreadCount'> = {
+    const newConvoData: any = {
         type: participants.length > 2 ? 'group' : 'direct',
         participants: participantObjects,
         participantIds: participantIds,
-        lastMessageTimestamp: serverTimestamp(),
+        lastMessageTimestamp: new Date().toISOString(),
     };
     
     if (participants.length > 2) {
@@ -124,43 +113,30 @@ export async function createConversationInDb(participants: User[], groupName?: s
         newConvoData.adminIds = [participantIds[0]]; // Assume creator is admin
     }
 
-    const docRef = await addDoc(conversationsCollection, newConvoData);
-    return docRef.id;
+    const docRef = await databases.createDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, ID.unique(), newConvoData);
+    return docRef.$id;
 }
 
-
+// NOTE: Agora token generation is a server-side operation.
+// This function needs to be moved to an Appwrite Function for security.
+// The client should call the function to get the token.
+// For now, this part of the migration is on hold.
 export async function createCallSession(caller: User, receiver: User, type: 'audio' | 'video', conversationId: string): Promise<string> {
-    const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID;
-    const appCertificate = process.env.AGORA_APP_CERTIFICATE;
-
-    if (!appId || !appCertificate) {
-        throw new Error("Agora credentials not configured on the server.");
-    }
+    console.warn("Call session creation is not securely implemented. Move token generation to a server function.");
     
-    const channelName = conversationId;
-    const uid = 0; // Or a specific user ID if you have that logic
-    const role = RtcRole.PUBLISHER;
-    const expirationTimeInSeconds = 3600; // 1 hour
-    const currentTimestamp = Math.floor(Date.now() / 1000);
-    const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
-
-    const token = RtcTokenBuilder.buildTokenWithUid(appId, appCertificate, channelName, uid, role, privilegeExpiredTs);
-    
-    const callData: Omit<CallSession, 'id'> = {
-        channelName,
+    const callData: Omit<CallSession, 'id' | 'token'> = {
+        channelName: conversationId,
         caller: { id: caller.id, name: caller.name, avatarUrl: caller.avatarUrl },
         receiver: { id: receiver.id, name: receiver.name, avatarUrl: receiver.avatarUrl },
         status: 'ringing',
         type,
         createdAt: new Date(),
-        token,
     };
     
-    const callDocRef = await addDoc(collection(db, 'calls'), callData);
-    return callDocRef.id;
+    const callDocRef = await databases.createDocument(DATABASE_ID, CALLS_COLLECTION_ID, ID.unique(), callData);
+    return callDocRef.$id;
 }
 
 export async function updateCallSessionStatus(sessionId: string, status: CallSession['status']) {
-    const callRef = doc(db, 'calls', sessionId);
-    await updateDoc(callRef, { status });
+    await databases.updateDocument(DATABASE_ID, CALLS_COLLECTION_ID, sessionId, { status });
 }

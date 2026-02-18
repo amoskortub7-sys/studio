@@ -1,3 +1,4 @@
+
 import { Client, Account, Databases, Storage } from 'appwrite';
 
 const endpoint = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT!;

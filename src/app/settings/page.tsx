@@ -37,6 +37,7 @@ import { getUser, updateUser, toggleBlock, getBlockedUsers } from '@/services/us
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { languages, countries } from '@/lib/countries-languages';
+import { account } from '@/lib/appwrite';
 
 
 export default function SettingsPage() {
@@ -86,7 +87,7 @@ export default function SettingsPage() {
     try {
       await updateUser(currentUser.id, updatedData, avatarFile, coverFile);
       
-      const updatedUser = await getUser(currentUser.id);
+      const updatedUser = await getUser(currentUser.id, 'id');
       if(updatedUser) {
         setCurrentUser(updatedUser);
       }
@@ -103,13 +104,17 @@ export default function SettingsPage() {
     setCurrentUser(updatedUser);
   }
 
-  const handleLogout = () => {
-    // This is now a frontend-only operation
+  const handleLogout = async () => {
     if (appContext) {
-      appContext.setCurrentUser(null);
+        try {
+            await account.deleteSession('current');
+            appContext.setCurrentUser(null);
+            toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
+            router.push('/login');
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Logout failed. Please try again.' });
+        }
     }
-    toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
-    router.push('/login');
   }
 
   return (
@@ -347,7 +352,7 @@ function ChangeUsernameDialog({ username, children, onUsernameUpdate }: { userna
     const [isLoading, setIsLoading] = React.useState(false);
     const [isOpen, setIsOpen] = React.useState(false);
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (newUsername.length < 3) {
             toast({ variant: 'destructive', title: 'Username must be at least 3 characters.' });
             return;
@@ -358,10 +363,8 @@ function ChangeUsernameDialog({ username, children, onUsernameUpdate }: { userna
         }
 
         setIsLoading(true);
-        setTimeout(async () => {
-            // Simulate checking if username is taken
+        try {
             const userExists = await getUser(newUsername, 'username');
-            setIsLoading(false);
             if(userExists) {
                 toast({ variant: 'destructive', title: 'Username is already taken.' });
             } else {
@@ -369,7 +372,11 @@ function ChangeUsernameDialog({ username, children, onUsernameUpdate }: { userna
                 toast({ title: 'Username changed successfully!' });
                 setIsOpen(false);
             }
-        }, 1000);
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'An error occurred.' });
+        } finally {
+            setIsLoading(false);
+        }
     }
     
     return (
@@ -406,7 +413,7 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = React.useState(false);
     const [isOpen, setIsOpen] = React.useState(false);
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (newPassword !== confirmPassword) {
             toast({ variant: 'destructive', title: 'Passwords do not match.' });
             return;
@@ -417,14 +424,18 @@ function ChangePasswordDialog({ children }: { children: React.ReactNode }) {
         }
         
         setIsLoading(true);
-        setTimeout(() => {
-            setIsLoading(false);
+        try {
+            await account.updatePassword(newPassword, currentPassword);
             toast({ title: 'Password Changed Successfully!' });
             setIsOpen(false);
             setCurrentPassword('');
             setNewPassword('');
             setConfirmPassword('');
-        }, 1500);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Failed to change password', description: error.message });
+        } finally {
+            setIsLoading(false);
+        }
     }
     
     return (
@@ -582,7 +593,7 @@ function TransactionHistoryDialog({ userId, children }: { userId: string, childr
                                             {tx.currency === 'gold' ? '🪙' : '💎'}
                                         </div>
                                         <div>
-                                            <p className="font-bold">{tx.package || tx.type} ({tx.amount || tx.cost})</p>
+                                            <p className="font-bold">{tx.package || tx.type}</p>
                                             <p className="text-xs text-muted-foreground">
                                                 {format(new Date(tx.date), 'MMM d, yyyy')} • {tx.price}
                                             </p>
@@ -1030,5 +1041,3 @@ function LanguageRegionDialog({ children }: { children: React.ReactNode }) {
         </Dialog>
     )
 }
-
-    

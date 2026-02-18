@@ -6,12 +6,12 @@ export const getImage = (id: string): ImagePlaceholder =>
   PlaceHolderImages.find((img) => img.id === id) ?? PlaceHolderImages[0];
 
 export type User = {
-  id: string;
+  id: string; // This will map to Appwrite's $id
   name: string;
   username: string;
   email: string;
-  avatarUrl: string;
-  coverPhotoUrl: string;
+  avatarId: string; // Appwrite file ID for avatar
+  coverPhotoId: string; // Appwrite file ID for cover photo
   bio: string;
   role: 'user' | 'artist';
   adminRole?: 'financial' | 'moderator' | 'support';
@@ -38,10 +38,6 @@ export type User = {
   savedPlaylistIds?: string[];
   creatorBalance?: { gold: number; diamonds: number; };
   createdAt: Date;
-  // For tipping eligibility
-  totalPlays?: number;
-  totalDownloads?: number;
-  // New fields
   dob?: Date;
   gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
   region?: string;
@@ -51,10 +47,9 @@ export type User = {
   blockedUserIds?: string[];
   likedSongIds?: string[];
   status?: 'active' | 'suspended' | 'banned';
-  // Admin Security
   adminId?: string;
   adminOtp?: string;
-  adminOtpExpires?: any; // Stored as Firestore Timestamp
+  adminOtpExpires?: string; // Stored as ISO string
 };
 
 export const isUserVerified = (user: User) => user.isVerified || user.isSuperAdmin;
@@ -194,7 +189,7 @@ export type Post = {
   background?: string;
   linkPreview?: LinkPreview;
   reactions?: PostReaction[];
-  comments: Comment[];
+  commentsCount: number;
   shares: number;
   createdAt: Date;
   isPinned?: boolean;
@@ -253,7 +248,7 @@ export type Conversation = {
   name?: string; // Group name
   avatar?: ImagePlaceholder; // Group avatar
   participants: User[];
-  participantIds?: string[]; // For Firestore querying
+  participantIds?: string[]; // For querying
   messages?: Message[];
   adminIds?: string[]; // For group chats
   lastMessageTimestamp?: Date; // For sorting
