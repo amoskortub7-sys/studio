@@ -1,23 +1,21 @@
 
 'use server';
 import type { SupportTicket } from '@/lib/data';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { databases, ID, DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID } from '@/lib/appwrite';
 
 
 export async function createSupportTicket(ticketData: Omit<SupportTicket, 'id' | 'timestamp' | 'status' | 'response' | 'resolvedAt'>): Promise<void> {
-    const supportTicketsCollection = collection(db, 'supportTickets');
-    await addDoc(supportTicketsCollection, {
+    await databases.createDocument(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, ID.unique(), {
         ...ticketData,
         status: 'open',
-        timestamp: serverTimestamp(),
+        timestamp: new Date().toISOString(),
     });
 }
 
 export async function updateTicket(ticketId: string, updates: Partial<Omit<SupportTicket, 'id' | 'user' | 'subject' | 'message' | 'timestamp'>>): Promise<void> {
-    const ticketRef = doc(db, 'supportTickets', ticketId);
-    await updateDoc(ticketRef, {
+    const updateData = {
         ...updates,
-        resolvedAt: updates.status === 'resolved' ? serverTimestamp() : undefined,
-    });
+        resolvedAt: updates.status === 'resolved' ? new Date().toISOString() : undefined,
+    };
+    await databases.updateDocument(DATABASE_ID, SUPPORT_TICKETS_COLLECTION_ID, ticketId, updateData);
 }

@@ -1,11 +1,11 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { doc, runTransaction, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { databases, ID, Query, DATABASE_ID, USERS_COLLECTION_ID, TRANSACTIONS_COLLECTION_ID } from '@/lib/appwrite';
 import type { User } from '@/lib/data';
 import { CREATOR_TRANSACTION_FEE } from '@/lib/monetization-config';
 import { logError } from './errorLogService';
+import { getUser } from './userService';
 
 type TransactionType = 'gift' | 'tip' | 'subscription' | 'unlock';
 
@@ -17,48 +17,46 @@ export async function processTransaction(
     type: TransactionType
 ): Promise<{ success: boolean; message: string; newBalance?: number; }> {
     
-    const fromUserRef = doc(db, 'users', fromUserId);
-    const toUserRef = doc(db, 'users', toUserId);
     const creatorAmount = Math.floor(amount * (1 - CREATOR_TRANSACTION_FEE));
     
     try {
-        let newBalance = 0;
-        await runTransaction(db, async (transaction) => {
-            const fromUserDoc = await transaction.get(fromUserRef);
-            const toUserDoc = await transaction.get(toUserRef);
+        const fromUser = await getUser(fromUserId);
+        const toUser = await getUser(toUserId);
 
-            if (!fromUserDoc.exists() || !toUserDoc.exists()) {
-                throw new Error("User not found.");
-            }
+        if (!fromUser || !toUser) {
+            throw new Error("User not found.");
+        }
 
-            const fromUserData = fromUserDoc.data() as User;
-            const toUserData = toUserDoc.data() as User;
+        const currentBalance = fromUser[currency] || 0;
+        if (currentBalance < amount) {
+            throw new Error("Insufficient funds.");
+        }
 
-            if ((fromUserData[currency] || 0) < amount) {
-                throw new Error("Insufficient funds.");
-            }
-            
-            // Debit from sender
-            transaction.update(fromUserRef, { [currency]: increment(-amount) });
-            
-            // Credit creator's creatorBalance (adjusting for platform fee)
-            transaction.update(toUserRef, { [`creatorBalance.${currency}`]: increment(creatorAmount) });
+        const newBalance = currentBalance - amount;
 
-            newBalance = fromUserData[currency] - amount;
+        // Update sender's balance
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, fromUserId, { [currency]: newBalance });
+        
+        // Update receiver's creator balance
+        const currentCreatorBalance = toUser.creatorBalance?.[currency] || 0;
+        const newCreatorBalance = currentCreatorBalance + creatorAmount;
+        const updatedCreatorBalance = {
+            ...(toUser.creatorBalance || { gold: 0, diamonds: 0 }),
+            [currency]: newCreatorBalance,
+        };
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, toUserId, { creatorBalance: updatedCreatorBalance });
 
-            // Log the transaction
-            const transactionsRef = collection(db, 'transactions');
-            transaction.set(doc(transactionsRef), {
-                type,
-                fromUserId,
-                fromUserName: fromUserData.name,
-                toUserId,
-                toUserName: toUserData.name,
-                cost: amount,
-                currency,
-                date: serverTimestamp(),
-                status: 'Completed'
-            });
+        // Log the transaction
+        await databases.createDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, ID.unique(), {
+            type,
+            fromUserId,
+            fromUserName: fromUser.name,
+            toUserId,
+            toUserName: toUser.name,
+            cost: amount,
+            currency,
+            date: new Date().toISOString(),
+            status: 'Completed'
         });
 
         return { success: true, message: "Transaction successful.", newBalance };
@@ -78,41 +76,35 @@ export async function processTransaction(
 }
 
 export async function processVerificationPurchase(userId: string): Promise<{ success: boolean; message: string; newBalance?: number; }> {
-    const userRef = doc(db, 'users', userId);
-    
     try {
-        let newBalance = 0;
-        await runTransaction(db, async (transaction) => {
-            const userDoc = await transaction.get(userRef);
-            if (!userDoc.exists()) {
-                throw new Error("User not found.");
-            }
-            const userData = userDoc.data() as User;
-            const cost = userData.lastVerified ? 5 : 2; // 5 diamonds for renewal, 2 for first time
+        const user = await getUser(userId);
+        if (!user) {
+            throw new Error("User not found.");
+        }
+        const cost = user.lastVerified ? 5 : 2; // 5 diamonds for renewal, 2 for first time
+        const currentBalance = user.diamonds || 0;
 
-            if ((userData.diamonds || 0) < cost) {
-                throw new Error(`Insufficient Diamonds. You need ${cost} 💎.`);
-            }
+        if (currentBalance < cost) {
+            throw new Error(`Insufficient Diamonds. You need ${cost} 💎.`);
+        }
+        
+        const newBalance = currentBalance - cost;
 
-            transaction.update(userRef, {
-                diamonds: increment(-cost),
-                isVerified: true,
-                lastVerified: new Date(),
-            });
-            
-            newBalance = userData.diamonds - cost;
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, {
+            diamonds: newBalance,
+            isVerified: true,
+            lastVerified: new Date().toISOString(),
+        });
 
-             // Log the transaction
-            const transactionsRef = collection(db, 'transactions');
-            transaction.set(doc(transactionsRef), {
-                type: 'verification',
-                fromUserId: userId,
-                toUserId: 'platform', // Or a system ID
-                cost,
-                currency: 'diamond',
-                date: serverTimestamp(),
-                status: 'Completed'
-            });
+        // Log the transaction
+        await databases.createDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, ID.unique(), {
+            type: 'verification',
+            fromUserId: userId,
+            toUserId: 'platform',
+            cost,
+            currency: 'diamond',
+            date: new Date().toISOString(),
+            status: 'Completed'
         });
         
         return { success: true, message: "Verification successful!", newBalance };
@@ -122,67 +114,68 @@ export async function processVerificationPurchase(userId: string): Promise<{ suc
     }
 }
 
-
 export async function processSubscription(currentUserId: string, creatorId: string, isCancelling: boolean): Promise<{ success: boolean; message: string; newBalance?: number; }> {
-    const currentUserRef = doc(db, 'users', currentUserId);
-    const creatorRef = doc(db, 'users', creatorId);
-
-    if (isCancelling) {
-        try {
-            await updateDoc(currentUserRef, { subscriptions: arrayRemove(creatorId) });
-            return { success: true, message: 'Subscription cancelled.' };
-        } catch(error: any) {
-            await logError(error, { source: 'processSubscription (cancel)', currentUserId, creatorId });
-            return { success: false, message: "An error occurred while cancelling." };
-        }
-    }
-
     const cost = 10; // 10 diamonds
     const creatorAmount = cost * (1 - CREATOR_TRANSACTION_FEE);
 
     try {
-        let newBalance = 0;
-        await runTransaction(db, async (transaction) => {
-            const currentUserDoc = await transaction.get(currentUserRef);
-            const creatorDoc = await transaction.get(creatorRef);
+        const currentUser = await getUser(currentUserId);
+        if (!currentUser) throw new Error("Current user not found.");
 
-            if (!currentUserDoc.exists() || !creatorDoc.exists()) {
-                throw new Error("User not found.");
-            }
-            const currentUserData = currentUserDoc.data() as User;
-            const creatorData = creatorDoc.data() as User;
-
-
-            if ((currentUserData.diamonds || 0) < cost) {
-                throw new Error("Insufficient funds.");
-            }
-
-            // Debit user, add subscription, credit creator
-            transaction.update(currentUserRef, { 
-                diamonds: increment(-cost),
-                subscriptions: arrayUnion(creatorId)
+        if (isCancelling) {
+            const updatedSubs = (currentUser.subscriptions || []).filter(id => id !== creatorId);
+            await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, {
+                subscriptions: updatedSubs
             });
-            transaction.update(creatorRef, { [`creatorBalance.diamonds`]: increment(creatorAmount) });
+            return { success: true, message: 'Subscription cancelled.' };
+        }
 
-            newBalance = currentUserData.diamonds - cost;
+        // Subscribing
+        const creator = await getUser(creatorId);
+        if (!creator) throw new Error("Creator not found.");
 
-             // Log the transaction
-            const transactionsRef = collection(db, 'transactions');
-            transaction.set(doc(transactionsRef), {
-                type: 'subscription',
-                fromUserId: currentUserId,
-                fromUserName: currentUserData.name,
-                toUserId: creatorId,
-                toUserName: creatorData.name,
-                cost,
-                currency: 'diamond',
-                date: serverTimestamp(),
-                status: 'Completed'
-            });
+        const currentBalance = currentUser.diamonds || 0;
+        if (currentBalance < cost) {
+            throw new Error("Insufficient funds.");
+        }
+
+        const newBalance = currentBalance - cost;
+        const newSubscriptions = [...(currentUser.subscriptions || []), creatorId];
+
+        // Update subscriber
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, currentUserId, {
+            diamonds: newBalance,
+            subscriptions: newSubscriptions
         });
+
+        // Update creator's balance
+        const currentCreatorBalance = creator.creatorBalance?.diamonds || 0;
+        const newCreatorBalance = currentCreatorBalance + creatorAmount;
+        const updatedCreatorBalance = {
+            ...(creator.creatorBalance || { gold: 0, diamonds: 0 }),
+            diamonds: newCreatorBalance
+        };
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, creatorId, {
+            creatorBalance: updatedCreatorBalance
+        });
+
+        // Log transaction
+        await databases.createDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, ID.unique(), {
+            type: 'subscription',
+            fromUserId: currentUserId,
+            fromUserName: currentUser.name,
+            toUserId: creatorId,
+            toUserName: creator.name,
+            cost,
+            currency: 'diamond',
+            date: new Date().toISOString(),
+            status: 'Completed'
+        });
+
         return { success: true, message: "Subscribed successfully!", newBalance };
+
     } catch (error: any) {
-        await logError(error, { source: 'processSubscription (subscribe)', currentUserId, creatorId });
+        await logError(error, { source: 'processSubscription', currentUserId, creatorId, isCancelling });
         return { success: false, message: error.message || "An error occurred." };
     }
 }

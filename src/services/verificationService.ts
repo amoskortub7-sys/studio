@@ -1,10 +1,14 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
-import { collection, addDoc, doc, getDoc, deleteDoc, writeBatch, Timestamp, increment } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
+import { databases, ID, Query, DATABASE_ID, USERS_COLLECTION_ID, PAYOUT_REQUESTS_COLLECTION_ID } from '@/lib/appwrite';
 import { getUser } from './userService';
+
+// Appwrite does not have a direct equivalent of Firestore's Trigger Email extension with custom links.
+// A common pattern is to create a verification record and send a simple code.
+// However, to keep the flow similar, we will simulate the token system.
+
+const PAYOUT_VERIFICATION_COLLECTION_ID = 'payoutVerificationTokens';
 
 type PayoutRequestData = {
     userId: string;
@@ -15,89 +19,77 @@ type PayoutRequestData = {
     accountNumber: string;
 };
 
-// This function creates a verification token and triggers the email flow
 export async function requestPayoutVerification(data: PayoutRequestData): Promise<void> {
-    const token = uuidv4();
-    const expiresAt = new Date(Date.now() + 60 * 1000); // 1 minute from now
+    const token = ID.unique();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); // 5 minutes
 
     const user = await getUser(data.userId);
     if (!user) {
         throw new Error("User not found.");
     }
 
-    // 1. Store the token and payout data securely
-    const verificationRef = doc(db, 'payoutVerificationTokens', token);
-    await addDoc(collection(db, 'payoutVerificationTokens'), {
-        token: token,
+    // 1. Store token and payout data
+    await databases.createDocument(DATABASE_ID, PAYOUT_VERIFICATION_COLLECTION_ID, token, {
         ...data,
-        expiresAt: Timestamp.fromDate(expiresAt),
+        expiresAt: expiresAt,
     });
 
-    // 2. Create the email document that the "Trigger Email" extension will use
+    // 2. Trigger email (simulated)
     const verificationLink = `${process.env.NEXT_PUBLIC_BASE_URL}/verify-action?mode=customPayout&oobCode=${token}`;
     
-    await addDoc(collection(db, 'mail'), {
-        to: [user.email],
-        message: {
-            subject: 'Confirm Your VIMore Payout Request',
-            html: `
-                <h1>Confirm Your Payout</h1>
-                <p>You requested a payout of ${data.amount} ${data.currency}.</p>
-                <p>Please click the link below to confirm this request. This link will expire in 1 minute.</p>
-                <a href="${verificationLink}" target="_blank">Confirm Payout Request</a>
-                <p>If you did not request this, please ignore this email and change your password immediately.</p>
-            `,
-        },
-    });
+    console.log(`-- SIMULATING EMAIL --\nTo: ${user.email}\nSubject: Confirm Your VIMore Payout Request\nLink: ${verificationLink}\n--------------------`);
+    // In a real app, this would use a mail service or an Appwrite Function.
 }
 
-// This function is called by the /verify-action page to finalize the request
 export async function confirmPayoutVerification(token: string): Promise<{ success: boolean; message: string }> {
-    const verificationRef = doc(db, 'payoutVerificationTokens', token);
-    const docSnap = await getDoc(verificationRef);
-
-    if (!docSnap.exists()) {
-        return { success: false, message: 'This verification link is invalid or has already been used.' };
-    }
-
-    const verificationData = docSnap.data();
-    const now = new Date();
-    
-    if (now > (verificationData.expiresAt as Timestamp).toDate()) {
-        await deleteDoc(verificationRef); // Clean up expired token
-        return { success: false, message: 'This verification link has expired. Please try again.' };
-    }
-
-    // Token is valid, proceed with creating the payout request for admin
-    const batch = writeBatch(db);
-
-    // 1. Create the official payout request for admins
-    const payoutRequestRef = doc(collection(db, 'payoutRequests'));
-    batch.set(payoutRequestRef, {
-        userId: verificationData.userId,
-        amount: verificationData.amount,
-        currency: verificationData.currency,
-        platformCurrency: verificationData.currency,
-        provider: verificationData.provider,
-        accountName: verificationData.accountName,
-        accountNumber: verificationData.accountNumber,
-        status: 'pending',
-        timestamp: serverTimestamp(),
-    });
-
-    // 2. Deduct from the user's creator balance
-    const userRef = doc(db, 'users', verificationData.userId);
-    batch.update(userRef, {
-        [`creatorBalance.${verificationData.currency}`]: increment(-verificationData.amount),
-    });
-
-    // 3. Delete the used verification token
-    batch.delete(verificationRef);
-    
     try {
-        await batch.commit();
+        const verificationDoc = await databases.getDocument(DATABASE_ID, PAYOUT_VERIFICATION_COLLECTION_ID, token) as any;
+
+        const now = new Date();
+        if (now > new Date(verificationDoc.expiresAt)) {
+            await databases.deleteDocument(DATABASE_ID, PAYOUT_VERIFICATION_COLLECTION_ID, token);
+            return { success: false, message: 'This verification link has expired. Please try again.' };
+        }
+
+        // Token is valid, proceed
+        
+        // 1. Create the official payout request
+        await databases.createDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, ID.unique(), {
+            userId: verificationDoc.userId,
+            amount: verificationDoc.amount,
+            currency: verificationDoc.currency,
+            platformCurrency: verificationDoc.currency,
+            provider: verificationDoc.provider,
+            accountName: verificationDoc.accountName,
+            accountNumber: verificationDoc.accountNumber,
+            status: 'pending',
+            timestamp: new Date().toISOString(),
+        });
+
+        // 2. Deduct from the user's creator balance
+        const user = await getUser(verificationDoc.userId);
+        if (!user) throw new Error("User not found during confirmation.");
+        
+        const currentBalance = user.creatorBalance?.[verificationDoc.currency as 'gold' | 'diamond'] || 0;
+        const newBalance = currentBalance - verificationDoc.amount;
+        const updatedCreatorBalance = {
+            ...(user.creatorBalance || { gold: 0, diamonds: 0 }),
+            [verificationDoc.currency]: newBalance
+        };
+
+        await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, verificationDoc.userId, {
+            creatorBalance: updatedCreatorBalance
+        });
+
+        // 3. Delete the used verification token
+        await databases.deleteDocument(DATABASE_ID, PAYOUT_VERIFICATION_COLLECTION_ID, token);
+        
         return { success: true, message: 'Your payout request has been confirmed and is now pending review.' };
+
     } catch (error: any) {
+        if (error.code === 404) {
+            return { success: false, message: 'This verification link is invalid or has already been used.' };
+        }
         console.error("Failed to commit payout verification:", error);
         return { success: false, message: 'An internal error occurred. Please try again.' };
     }

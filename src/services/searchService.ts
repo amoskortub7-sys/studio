@@ -1,43 +1,28 @@
 
 'use server';
 
-import { db } from '@/lib/firebase';
+import { databases, Query, DATABASE_ID, USERS_COLLECTION_ID, POSTS_COLLECTION_ID, SONGS_COLLECTION_ID, ALBUMS_COLLECTION_ID } from '@/lib/appwrite';
 import type { User, Post, Song, Album } from '@/lib/data';
-import { collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
-
-// Helper function to perform a basic prefix search on a field
-async function prefixSearch<T>(collectionName: string, field: string, searchQuery: string, limitCount: number = 10): Promise<T[]> {
-  const ref = collection(db, collectionName);
-  const q = query(
-    ref,
-    where(field, '>=', searchQuery),
-    where(field, '<=', searchQuery + '\uf8ff'),
-    limit(limitCount)
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as T));
-}
 
 export async function searchAll(searchQuery: string) {
-  const lowerQuery = searchQuery.toLowerCase();
-  
-  // Note: Firestore is case-sensitive. For a real app, you'd store a lower-case version
-  // of searchable fields or use a dedicated search service like Algolia.
-  // For this prototype, we'll search on the original casing, which might miss some results.
+  // Appwrite's search query needs at least two characters.
+  if (searchQuery.length < 2) {
+    return { users: [], posts: [], songs: [], albums: [], artists: [] };
+  }
 
-  const [users, posts, songs, albums, artists] = await Promise.all([
-    prefixSearch<User>('users', 'name', searchQuery),
-    prefixSearch<Post>('posts', 'content', searchQuery),
-    prefixSearch<Song>('songs', 'title', searchQuery),
-    prefixSearch<Album>('albums', 'title', searchQuery),
-    prefixSearch<User>('users', 'name', searchQuery, 5) // Artists are just users with a specific role
+  const [usersResponse, postsResponse, songsResponse, albumsResponse, artistsResponse] = await Promise.all([
+    databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [Query.search('name', searchQuery), Query.limit(10)]),
+    databases.listDocuments(DATABASE_ID, POSTS_COLLECTION_ID, [Query.search('content', searchQuery), Query.limit(10)]),
+    databases.listDocuments(DATABASE_ID, SONGS_COLLECTION_ID, [Query.search('title', searchQuery), Query.limit(10)]),
+    databases.listDocuments(DATABASE_ID, ALBUMS_COLLECTION_ID, [Query.search('title', searchQuery), Query.limit(10)]),
+    databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [Query.search('name', searchQuery), Query.equal('role', 'artist'), Query.limit(5)]),
   ]);
 
   return {
-    users,
-    posts,
-    songs,
-    albums,
-    artists: artists.filter(a => a.role === 'artist'),
+    users: usersResponse.documents as User[],
+    posts: postsResponse.documents as Post[],
+    songs: songsResponse.documents as Song[],
+    albums: albumsResponse.documents as Album[],
+    artists: artistsResponse.documents as User[],
   };
 }

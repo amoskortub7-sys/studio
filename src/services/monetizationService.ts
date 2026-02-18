@@ -2,118 +2,119 @@
 'use server';
 
 import type { Transaction, CurrencyPackage, PurchaseRequest, PayoutRequest } from '@/lib/data';
-import { db, storage } from '@/lib/firebase';
-import { getDoc, doc, collection, addDoc, serverTimestamp, query, where, getDocs, orderBy, writeBatch, Timestamp, increment, limit, updateDoc } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { databases, storage, ID, Query, DATABASE_ID, TRANSACTIONS_COLLECTION_ID, USERS_COLLECTION_ID, PURCHASE_REQUESTS_COLLECTION_ID, PAYOUT_REQUESTS_COLLECTION_ID, STORAGE_BUCKET_ID_DOCUMENTS } from '@/lib/appwrite';
 import { v4 as uuidv4 } from 'uuid';
 import { logError } from './errorLogService';
 import { getUser } from './userService';
 
+const CONFIG_COLLECTION_ID = 'config'; // Assuming config is stored in a collection
 
 export async function getMonetizationConfig() {
-    const configDoc = await getDoc(doc(db, 'config', 'monetization'));
-    if (configDoc.exists()) {
-        return configDoc.data() as { goldPackages: CurrencyPackage[], diamondPackages: CurrencyPackage[] };
+    try {
+        const configDoc = await databases.getDocument(DATABASE_ID, CONFIG_COLLECTION_ID, 'monetization');
+        return configDoc as { goldPackages: CurrencyPackage[], diamondPackages: CurrencyPackage[] };
+    } catch(e) {
+        console.error("Monetization config not found in database. Using empty defaults.", e);
+        return { goldPackages: [], diamondPackages: [] };
     }
-    // Fallback to empty arrays if config doesn't exist
-    return { goldPackages: [], diamondPackages: [] };
 }
 
 export async function getPaymentDetails() {
-    const paymentsDoc = await getDoc(doc(db, 'config', 'paymentDetails'));
-    if (paymentsDoc.exists()) {
-        const data = paymentsDoc.data();
+    try {
+        const paymentsDoc = await databases.getDocument(DATABASE_ID, CONFIG_COLLECTION_ID, 'paymentDetails');
         return {
-            orange: data.orange || { name: '', number: ''},
-            mtn: data.mtn || { name: '', number: ''},
-            momoPSB: data.momoPSB || { name: '', number: ''},
+            orange: paymentsDoc.orange || { name: '', number: ''},
+            mtn: paymentsDoc.mtn || { name: '', number: ''},
+            momoPSB: paymentsDoc.momoPSB || { name: '', number: ''},
         }
+    } catch(e) {
+        console.error("Payment details not found in database. Using empty defaults.", e);
+        return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' } };
     }
-    // Fallback
-    return { orange: { name: '', number: '' }, mtn: { name: '', number: '' }, momoPSB: { name: '', number: '' } };
 }
 
 export async function createPurchaseRequest(request: Omit<PurchaseRequest, 'id'|'timestamp'|'status'>): Promise<void> {
-    const screenshotRef = ref(storage, `purchase-proofs/${request.user.id}/${uuidv4()}`);
-    await uploadString(screenshotRef, request.screenshot, 'data_url');
-    const screenshotUrl = await getDownloadURL(screenshotRef);
+    const dataUrlToBlob = (dataUrl: string) => {
+        const arr = dataUrl.split(',');
+        const mime = arr[0].match(/:(.*?);/)![1];
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+            u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new Blob([u8arr], { type: mime });
+    };
 
-    // Create the purchase request for admin approval
-    const purchaseRequestsCollection = collection(db, 'purchaseRequests');
-    await addDoc(purchaseRequestsCollection, {
+    const blob = dataUrlToBlob(request.screenshot);
+    const file = new File([blob], `proof-${request.user.id}-${Date.now()}.png`);
+    const fileUpload = await storage.createFile(STORAGE_BUCKET_ID_DOCUMENTS, ID.unique(), file);
+    const screenshotUrl = storage.getFileView(STORAGE_BUCKET_ID_DOCUMENTS, fileUpload.$id).href;
+
+    await databases.createDocument(DATABASE_ID, PURCHASE_REQUESTS_COLLECTION_ID, ID.unique(), {
         ...request,
         screenshot: screenshotUrl,
         status: 'pending',
-        timestamp: serverTimestamp(),
+        timestamp: new Date().toISOString(),
     });
 
-    // Also create a transaction record for user's history
-    const transactionsCollection = collection(db, 'transactions');
-    await addDoc(transactionsCollection, {
+    await databases.createDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, ID.unique(), {
         ...request.transaction,
         userId: request.user.id,
-        fromUserId: request.user.id, // User is "buying from" the platform
+        fromUserId: request.user.id,
         toUserId: 'platform',
         type: 'purchase',
         status: 'Pending',
-        date: serverTimestamp(),
+        date: new Date().toISOString(),
     });
 }
 
 export async function getTransactions(userId: string): Promise<Transaction[]> {
     if (!userId) return [];
     
-    const transactionsCollection = collection(db, 'transactions');
-    const q = query(transactionsCollection, where('fromUserId', '==', userId), orderBy('date', 'desc'));
+    const response = await databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [
+        Query.equal('fromUserId', userId), 
+        Query.orderDesc('date')
+    ]);
     
-    const querySnapshot = await getDocs(q);
-    
-    const transactions = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-            id: doc.id,
-            ...data,
-            date: data.date?.toDate(),
-        } as Transaction;
-    });
-
-    return transactions;
+    return response.documents.map(doc => ({
+        id: doc.$id,
+        ...doc,
+        date: new Date(doc.date as string),
+    } as Transaction));
 }
 
-
 export async function getPurchaseRequests(): Promise<PurchaseRequest[]> {
-  const q = query(collection(db, 'purchaseRequests'), where('status', '==', 'pending'), orderBy('timestamp', 'asc'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data(),
-    timestamp: (doc.data().timestamp as Timestamp).toDate(),
+  const response = await databases.listDocuments(DATABASE_ID, PURCHASE_REQUESTS_COLLECTION_ID, [
+    Query.equal('status', 'pending'), 
+    Query.orderAsc('timestamp')
+  ]);
+  return response.documents.map(doc => ({
+    id: doc.$id,
+    ...doc,
+    timestamp: new Date(doc.timestamp as string),
   } as PurchaseRequest));
 }
 
 export async function approvePurchaseRequest(requestId: string, userId: string, currency: 'gold' | 'diamond', amount: number, transactionCode?: string): Promise<void> {
   try {
-    const batch = writeBatch(db);
-    
-    // 1. Update purchase request status
-    const requestRef = doc(db, 'purchaseRequests', requestId);
-    batch.update(requestRef, { status: 'approved' });
+    await databases.updateDocument(DATABASE_ID, PURCHASE_REQUESTS_COLLECTION_ID, requestId, { status: 'approved' });
 
-    // 2. Update user's balance
-    const userRef = doc(db, 'users', userId);
-    batch.update(userRef, { [currency]: increment(amount) });
+    const user = await getUser(userId);
+    if (!user) throw new Error("User not found");
+    const newBalance = (user[currency] || 0) + amount;
+    await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, { [currency]: newBalance });
     
-    // 3. Update the corresponding transaction status
     if (transactionCode) {
-      const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
-      const txSnapshot = await getDocs(txQuery);
-      if (!txSnapshot.empty) {
-        const txRef = txSnapshot.docs[0].ref;
-        batch.update(txRef, { status: 'Completed' });
+      const txResponse = await databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [
+          Query.equal('transactionCode', transactionCode), 
+          Query.equal('userId', userId), 
+          Query.limit(1)
+      ]);
+      if (txResponse.documents.length > 0) {
+        await databases.updateDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, txResponse.documents[0].$id, { status: 'Completed' });
       }
     }
-    
-    await batch.commit();
   } catch (error: any) {
     await logError(error, { source: 'approvePurchaseRequest', requestId, userId });
     throw error;
@@ -122,44 +123,40 @@ export async function approvePurchaseRequest(requestId: string, userId: string, 
 
 export async function rejectPurchaseRequest(requestId: string, userId: string, transactionCode?: string): Promise<void> {
     try {
-      const batch = writeBatch(db);
-
-      // 1. Update purchase request status
-      const requestRef = doc(db, 'purchaseRequests', requestId);
-      batch.update(requestRef, { status: 'rejected' });
-      
-      // 2. Update transaction status
-      if (transactionCode) {
-          const txQuery = query(collection(db, 'transactions'), where('transactionCode', '==', transactionCode), where('userId', '==', userId), limit(1));
-          const txSnapshot = await getDocs(txQuery);
-          if (!txSnapshot.empty) {
-              const txRef = txSnapshot.docs[0].ref;
-              batch.update(txRef, { status: 'Rejected' });
-          }
-      }
-
-      await batch.commit();
+        await databases.updateDocument(DATABASE_ID, PURCHASE_REQUESTS_COLLECTION_ID, requestId, { status: 'rejected' });
+        
+        if (transactionCode) {
+            const txResponse = await databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [
+                Query.equal('transactionCode', transactionCode), 
+                Query.equal('userId', userId), 
+                Query.limit(1)
+            ]);
+            if (txResponse.documents.length > 0) {
+                await databases.updateDocument(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, txResponse.documents[0].$id, { status: 'Rejected' });
+            }
+        }
     } catch (error: any) {
       await logError(error, { source: 'rejectPurchaseRequest', requestId, userId });
       throw error;
     }
 }
 
-
 export async function getPayoutRequests(): Promise<PayoutRequest[]> {
-  const q = query(collection(db, 'payoutRequests'), where('status', '==', 'pending'), orderBy('timestamp', 'desc'));
-  const snapshot = await getDocs(q);
+  const response = await databases.listDocuments(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, [
+    Query.equal('status', 'pending'), 
+    Query.orderDesc('timestamp')
+  ]);
 
-  const requests = await Promise.all(snapshot.docs.map(async (doc) => {
-    const data = doc.data();
-    const user = await getUser(data.userId); // Fetch full user object
+  const requests = await Promise.all(response.documents.map(async (doc) => {
+    const data = doc as any;
+    const user = await getUser(data.userId);
     if (!user) return null;
 
     return {
-      id: doc.id,
+      id: doc.$id,
       ...data,
       user,
-      timestamp: (data.timestamp as Timestamp).toDate(),
+      timestamp: new Date(data.timestamp),
     } as PayoutRequest;
   }));
 
@@ -167,28 +164,31 @@ export async function getPayoutRequests(): Promise<PayoutRequest[]> {
 }
 
 export async function approvePayoutRequest(requestId: string): Promise<void> {
-  const requestRef = doc(db, 'payoutRequests', requestId);
-  await updateDoc(requestRef, { status: 'completed' });
+  await databases.updateDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, requestId, { status: 'completed' });
 }
 
 export async function rejectPayoutRequest(requestId: string): Promise<void> {
-  const requestRef = doc(db, 'payoutRequests', requestId);
-  const requestDoc = await getDoc(requestRef);
+  const requestDoc = await databases.getDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, requestId) as any;
 
-  if (!requestDoc.exists()) {
+  if (!requestDoc) {
     throw new Error('Payout request not found.');
   }
 
-  const data = requestDoc.data();
-  const userRef = doc(db, 'users', data.userId);
+  const user = await getUser(requestDoc.userId);
+  if (!user) {
+    throw new Error('User not found.');
+  }
 
-  const batch = writeBatch(db);
-  // Refund the creator balance
-  batch.update(userRef, {
-    [`creatorBalance.${data.platformCurrency}`]: increment(data.amount)
-  });
-  // Mark the request as rejected
-  batch.update(requestRef, { status: 'rejected' });
+  const currentBalance = user.creatorBalance?.[requestDoc.platformCurrency as 'gold' | 'diamond'] || 0;
+  const newBalance = currentBalance + requestDoc.amount;
+  const updatedCreatorBalance = {
+      ...(user.creatorBalance || { gold: 0, diamonds: 0 }),
+      [requestDoc.platformCurrency]: newBalance,
+  };
   
-  await batch.commit();
+  await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, requestDoc.userId, {
+      creatorBalance: updatedCreatorBalance
+  });
+  
+  await databases.updateDocument(DATABASE_ID, PAYOUT_REQUESTS_COLLECTION_ID, requestId, { status: 'rejected' });
 }
