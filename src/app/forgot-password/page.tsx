@@ -11,8 +11,7 @@ import { Label } from '@/components/ui/label';
 import { VIMoreLogo } from '@/components/icons/logo';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { account } from '@/lib/appwrite';
 
 export default function ForgotPasswordPage() {
   const { toast } = useToast();
@@ -25,7 +24,8 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
     
     try {
-      await sendPasswordResetEmail(auth, email);
+      const resetUrl = `${window.location.origin}/reset-password`;
+      await account.createRecovery(email, resetUrl);
       setIsSent(true);
     } catch (error: any) {
       toast({

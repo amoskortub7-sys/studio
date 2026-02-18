@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             setConversations(convoResponse.documents.map(doc => ({
                 id: doc.$id,
                 ...doc,
-                lastMessageTimestamp: doc.lastMessageTimestamp ? new Date(doc.lastMessageTimestamp) : undefined,
+                lastMessageTimestamp: doc.lastMessageTimestamp ? new Date(doc.lastMessageTimestamp as string) : undefined,
             } as Conversation)));
 
             // Notifications
@@ -142,23 +142,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubscribeFuncs: (() => void)[] = [];
     
     // Conversations
-    unsubscribeFuncs.push(databases.client.subscribe(`databases.${DATABASE_ID}.collections.${CONVERSATIONS_COLLECTION_ID}.documents`, (response) => {
+    const convoCollectionId = `databases.${DATABASE_ID}.collections.${CONVERSATIONS_COLLECTION_ID}.documents`;
+    unsubscribeFuncs.push(client.subscribe(convoCollectionId, (response) => {
         // Very basic implementation: re-fetch all conversations on any change.
         // A more advanced version would intelligently update the state based on the event type.
         fetchData();
     }));
 
     // Notifications
-    unsubscribeFuncs.push(databases.client.subscribe(`databases.${DATABASE_ID}.collections.${NOTIFICATIONS_COLLECTION_ID}.documents`, (response) => {
+    const notifCollectionId = `databases.${DATABASE_ID}.collections.${NOTIFICATIONS_COLLECTION_ID}.documents`;
+    unsubscribeFuncs.push(client.subscribe(notifCollectionId, (response) => {
        if ((response.payload as any).userId === currentUser.id) {
            setUnreadNotificationsCount(prev => prev + 1);
        }
     }));
     
-    // Calls - This would be where you'd listen for incoming calls
-    // For now, it's placeholder
+    // Calls
     const callsCollectionId = `databases.${DATABASE_ID}.collections.${CALLS_COLLECTION_ID}.documents`;
-    const unsubscribeCalls = databases.client.subscribe(callsCollectionId, response => {
+    const unsubscribeCalls = client.subscribe(callsCollectionId, response => {
         const callPayload = response.payload as unknown as CallSession;
         if (callPayload.receiver.id === currentUser.id && callPayload.status === 'ringing') {
             setIncomingCall(callPayload);

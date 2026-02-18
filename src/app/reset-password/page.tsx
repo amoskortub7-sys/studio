@@ -9,13 +9,13 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import { confirmPasswordReset } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { account } from '@/lib/appwrite';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const oobCode = searchParams.get('oobCode');
+  const userId = searchParams.get('userId');
+  const secret = searchParams.get('secret');
   const { toast } = useToast();
 
   const [password, setPassword] = React.useState('');
@@ -24,19 +24,19 @@ export default function ResetPasswordPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!oobCode) return;
+    if (!userId || !secret) return;
     if (password !== confirmPassword) {
       toast({ variant: 'destructive', title: 'Passwords do not match.' });
       return;
     }
-    if (password.length < 6) {
-      toast({ variant: 'destructive', title: 'Password must be at least 6 characters.' });
+    if (password.length < 8) {
+      toast({ variant: 'destructive', title: 'Password must be at least 8 characters.' });
       return;
     }
     setIsLoading(true);
     
     try {
-      await confirmPasswordReset(auth, oobCode, password);
+      await account.updateRecovery(userId, secret, password, confirmPassword);
       toast({ title: "Password Reset Successful", description: "You can now log in with your new password." });
       router.push('/login');
     } catch (error: any) {
@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
     }
   };
   
-  if (!oobCode) {
+  if (!userId || !secret) {
       return (
           <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
               <Card className="w-full max-w-sm">
