@@ -1,7 +1,9 @@
+import withNextIntl from 'next-intl/plugin';
+
+const withNextIntlConfig = withNextIntl('./src/i18n.ts');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // This is the fix for the "refused to connect" error in the preview iframe.
-  // It tells the browser that it's safe to embed the application in another site.
   async headers() {
     return [
       {
@@ -10,6 +12,11 @@ const nextConfig = {
           {
             key: 'X-Frame-Options',
             value: 'SAMEORIGIN',
+          },
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "frame-ancestors 'self' https://*.a-studio.dev https://*.firebaseapp.com https://*.web.app;",
           },
         ],
       },
@@ -29,13 +36,12 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'storage.googleapis.com',
       },
-      // Allow images from your Appwrite storage bucket
-      {
+       {
         protocol: 'https',
         hostname: 'fra.cloud.appwrite.io',
-      }
+      },
     ],
   },
 };
 
-export default nextConfig;
+export default withNextIntlConfig(nextConfig);
