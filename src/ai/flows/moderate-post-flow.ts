@@ -1,14 +1,9 @@
 
 'use server';
 /**
- * @fileOverview A content moderation flow using Anthropic's Claude.
- *
- * - moderatePost - A function that analyzes post content for safety.
- * - PostModerationInput - The input type for the moderatePost function.
- * - PostModerationOutput - The return type for the moderatePost function.
+ * @fileOverview A content moderation flow using Groq.
  */
-
-import { anthropic } from '@/ai/genkit';
+import { groq } from '@/ai/groq';
 import { z } from 'zod';
 
 export type PostModerationInput = string;
@@ -33,20 +28,21 @@ export async function moderatePost(input: PostModerationInput): Promise<PostMode
     }
 
     try {
-        const aiResponse = await anthropic.messages.create({
-            model: 'claude-3-sonnet-20240229',
-            max_tokens: 512,
-            system: systemPrompt,
-            messages: [{ role: 'user', content: `<TEXT_TO_MODERATE>${input}</TEXT_TO_MODERATE>` }],
+        const aiResponse = await groq.chat.completions.create({
+            model: 'llama3-8b-8192', // Fast and effective for moderation
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: `<TEXT_TO_MODERATE>${input}</TEXT_TO_MODERATE>` }
+            ],
+            response_format: { type: 'json_object' },
         });
 
-        const jsonString = aiResponse.content[0].text;
-        const parsed = JSON.parse(jsonString);
-
+        const jsonString = aiResponse.choices[0].message.content;
+        const parsed = JSON.parse(jsonString!);
         return ModerationOutputSchema.parse(parsed);
 
     } catch (error) {
-        console.error("Error during content moderation with Anthropic:", error);
+        console.error("Error during content moderation with Groq:", error);
         // Fail-safe: if the AI service fails, we mark it as not safe for manual review.
         return {
             isSafe: false,

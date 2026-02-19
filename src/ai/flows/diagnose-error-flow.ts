@@ -3,8 +3,7 @@
 /**
  * @fileOverview An AI flow for diagnosing application errors.
  */
-
-import { anthropic } from '@/ai/genkit';
+import { groq } from '@/ai/groq';
 import { z } from 'zod';
 import { databases, DATABASE_ID, ERROR_LOGS_COLLECTION_ID } from '@/lib/appwrite';
 
@@ -19,12 +18,15 @@ const DiagnoseErrorOutputSchema = z.object({
 });
 export type DiagnoseErrorOutput = z.infer<typeof DiagnoseErrorOutputSchema>;
 
-const systemPrompt = `You are a senior software engineer for a Next.js/React application that uses Appwrite. Your task is to analyze an application error log and provide a clear diagnosis and a suggested fix. Your response must be a valid JSON object of the format { diagnosis: string, suggestedFix: string }. Do not add any text before or after the JSON.
+const systemPrompt = `You are a senior software engineer for a Next.js/React application that uses Appwrite. Your task is to analyze an application error log and provide a clear diagnosis and a suggested fix. 
+Your response must be ONLY a valid JSON object that conforms to the following Zod schema:
+${JSON.stringify(DiagnoseErrorOutputSchema.shape)}
+Do not add any text before or after the JSON.
 
 Based on the information provided:
 1.  **Diagnosis:** In simple terms, explain what went wrong and why. Identify the most likely root cause.
-2.  **Suggested Fix:** Provide a high-level, actionable suggestion for a developer to resolve this error.
-`;
+2.  **Suggested Fix:** Provide a high-level, actionable suggestion for a developer to resolve this error.`;
+
 
 export async function diagnoseError(input: DiagnoseErrorInput): Promise<DiagnoseErrorOutput> {
     const errorLogDoc = await databases.getDocument(DATABASE_ID, ERROR_LOGS_COLLECTION_ID, input.errorLogId);
@@ -36,21 +38,18 @@ Error Details:
 - Context: \`\`\`${errorLogDoc.context || '{}'}\`\`\`
 `;
 
-    const aiResponse = await anthropic.messages.create({
-        model: 'claude-3-sonnet-20240229',
-        max_tokens: 2048,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
+    const aiResponse = await groq.chat.completions.create({
+        model: 'llama3-8b-8192',
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
+        response_format: { type: 'json_object' },
     });
     
-    const jsonString = aiResponse.content[0].text;
-    const output = DiagnoseErrorOutputSchema.parse(JSON.parse(jsonString));
+    const jsonString = aiResponse.choices[0].message.content;
+    const output = DiagnoseErrorOutputSchema.parse(JSON.parse(jsonString!));
     
-    if (!output) {
-        throw new Error('AI analysis failed to produce a result.');
-    }
-    
-    // Update the error log with the diagnosis
     await databases.updateDocument(DATABASE_ID, ERROR_LOGS_COLLECTION_ID, input.errorLogId, {
         status: 'diagnosed',
         diagnosis: output.diagnosis,

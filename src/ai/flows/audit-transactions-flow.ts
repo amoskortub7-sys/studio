@@ -1,10 +1,9 @@
-
 'use server';
 /**
  * @fileOverview An AI flow for auditing financial transactions for suspicious activity.
  */
 
-import { anthropic } from '@/ai/genkit';
+import { groq } from '@/ai/groq';
 import { z } from 'zod';
 import { databases, Query, DATABASE_ID, TRANSACTIONS_COLLECTION_ID, ADMIN_ALERTS_COLLECTION_ID } from '@/lib/appwrite';
 import type { Transaction } from '@/lib/data';
@@ -22,7 +21,10 @@ const AuditOutputSchema = z.object({
 });
 export type AuditOutput = z.infer<typeof AuditOutputSchema>;
 
-const systemPrompt = `You are an expert forensic accountant and fraud detection specialist for a social media platform. Your task is to analyze a batch of recent transactions and identify any suspicious patterns. Your response must be a valid JSON object that conforms to the schema: { findings: [{ pattern: string, description: string, involvedUserIds: string[], implicatedTransactionIds: string[], severity: 'low'|'medium'|'high' }] }. Do not include any text before or after the JSON object.
+const systemPrompt = `You are an expert forensic accountant and fraud detection specialist for a social media platform. Your task is to analyze a batch of recent transactions and identify any suspicious patterns.
+Your response must be ONLY a valid JSON object that conforms to the following Zod schema:
+${JSON.stringify(AuditOutputSchema.shape)}
+Do not include any other text, markdown, or explanations before or after the JSON object.
 
 Here are the patterns to look for:
 1.  **High-Frequency Trading:** A single user sending many small transactions in a short period. This could be an attempt to abuse the system or use automation.
@@ -34,7 +36,6 @@ Analyze the following JSON array of transactions. Each object contains 'fromUser
 
 
 export async function auditTransactions(): Promise<AuditOutput> {
-    // 1. Fetch recent transactions (e.g., last 24 hours)
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const response = await databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [
         Query.greaterThanEqual('date', twentyFourHoursAgo)
@@ -49,23 +50,23 @@ export async function auditTransactions(): Promise<AuditOutput> {
         ...doc,
     }));
 
-    // 2. Run AI analysis
     const userPrompt = `<transactions>${JSON.stringify(transactions)}</transactions>`;
 
-    const aiResponse = await anthropic.messages.create({
-        model: 'claude-3-sonnet-20240229',
-        max_tokens: 2048,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
+    const aiResponse = await groq.chat.completions.create({
+        model: 'llama3-70b-8192',
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
+        response_format: { type: 'json_object' },
     });
     
-    const jsonString = aiResponse.content[0].text;
-    const parsed = JSON.parse(jsonString);
+    const jsonString = aiResponse.choices[0].message.content;
+    const parsed = JSON.parse(jsonString!);
     const output = AuditOutputSchema.parse(parsed);
     
     const findings = output?.findings || [];
 
-    // 3. Log alerts to Appwrite
     if (findings.length > 0) {
         for (const finding of findings) {
             await databases.createDocument(DATABASE_ID, ADMIN_ALERTS_COLLECTION_ID, 'unique()', {

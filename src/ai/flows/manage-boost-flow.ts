@@ -4,7 +4,7 @@
  * @fileOverview AI flows for generating and managing post boosts.
  */
 
-import { anthropic } from '@/ai/genkit';
+import { groq } from '@/ai/groq';
 import { z } from 'zod';
 import { databases, ID, DATABASE_ID, USERS_COLLECTION_ID, BOOST_CAMPAIGNS_COLLECTION_ID } from '@/lib/appwrite';
 import type { User } from '@/lib/data';
@@ -29,7 +29,9 @@ export type GenerateBoostPlanInput = z.infer<typeof GenerateBoostPlanInputSchema
 export type GenerateBoostPlanOutput = z.infer<typeof GenerateBoostPlanOutputSchema>;
 
 const systemPrompt = `You are a social media marketing expert for a platform called VIMore. Your task is to generate a concise, strategic boost plan based on the user's post and goals.
-Your response MUST be a valid JSON object that conforms to the schema: { targetAudience: string, predictedOutcome: string, creativeSuggestion: string }. Do not include any text before or after the JSON object.
+Your response MUST be ONLY a valid JSON object that conforms to the following Zod schema: 
+${JSON.stringify(GenerateBoostPlanOutputSchema.shape)}
+Do not include any text before or after the JSON object.
 
 Based on the user's input, provide the following:
 1.  **Target Audience:** A brief but specific description of the audience to target.
@@ -47,15 +49,17 @@ Analyze the following information:
 - Duration: ${input.duration} days
 `;
 
-    const aiResponse = await anthropic.messages.create({
-        model: 'claude-3-sonnet-20240229',
-        max_tokens: 1024,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
+    const aiResponse = await groq.chat.completions.create({
+        model: 'llama3-8b-8192',
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
+        response_format: { type: 'json_object' },
     });
     
-    const jsonString = aiResponse.content[0].text;
-    return GenerateBoostPlanOutputSchema.parse(JSON.parse(jsonString));
+    const jsonString = aiResponse.choices[0].message.content;
+    return GenerateBoostPlanOutputSchema.parse(JSON.parse(jsonString!));
 }
 
 
@@ -87,14 +91,9 @@ export async function manageBoost(input: ManageBoostInput): Promise<ManageBoostO
     }
 
     const newBalance = currentDiamonds - budget;
-
-    // In a real app, you'd use a transaction if Appwrite supported it for multi-document updates.
-    // For now, we perform sequential operations.
     
-    // 1. Debit diamonds from user
     await databases.updateDocument(DATABASE_ID, USERS_COLLECTION_ID, userId, { diamonds: newBalance });
 
-    // 2. Create campaign document
     await databases.createDocument(DATABASE_ID, BOOST_CAMPAIGNS_COLLECTION_ID, ID.unique(), {
         userId,
         postId,

@@ -71,7 +71,6 @@ import {
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger, PopoverClose } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { generateChatBackground } from '@/ai/flows/generate-chat-background';
 import { PostPoll, CreatePollButton } from '@/components/create-post-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppContext } from '@/context/app-context';
@@ -608,11 +607,6 @@ function ChatMenu({ conversation, onUpdateConversation }: { conversation: Conver
         <DropdownMenuItem onClick={() => handleAction('Search')}>
             <Search className="mr-2 h-4 w-4" /> Search
         </DropdownMenuItem>
-        <ThemeAndBackgroundDialog conversation={conversation} onUpdateConversation={onUpdateConversation}>
-            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                <Palette className="mr-2 h-4 w-4" /> Theme & Background
-            </DropdownMenuItem>
-        </ThemeAndBackgroundDialog>
         <Separator />
         {conversation.type === 'group' && (
             <>
@@ -704,82 +698,4 @@ function NewChatDialog({ onCreateConversation, currentUser, children }: { onCrea
       </DialogContent>
     </Dialog>
   );
-}
-
-function ThemeAndBackgroundDialog({ conversation, onUpdateConversation, children }: { conversation: Conversation; onUpdateConversation: (convo: Conversation) => void; children: React.ReactNode }) {
-    const { toast } = useToast();
-    const [prompt, setPrompt] = React.useState('');
-    const [isGenerating, setIsGenerating] = React.useState(false);
-    const [generatedImage, setGeneratedImage] = React.useState<string | null>(null);
-    const [isOpen, setIsOpen] = React.useState(false);
-    
-    const handleGenerate = async () => {
-        if (!prompt) return;
-        setIsGenerating(true);
-        setGeneratedImage(null);
-        try {
-            const { imageUrl } = await generateChatBackground({ prompt });
-            setGeneratedImage(imageUrl);
-        } catch (e: any) {
-            console.error("Background generation failed:", e);
-            toast({ variant: 'destructive', title: 'Generation Failed', description: e.message || 'Could not generate background.' });
-        } finally {
-            setIsGenerating(false);
-        }
-    };
-
-    const handleSetBackground = async () => {
-        if (!generatedImage) return;
-
-        const newTheme = {
-            ...(conversation.theme || allMockThemes[0]),
-            backgroundImage: generatedImage,
-        };
-        
-        try {
-            await databases.updateDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, conversation.id, { theme: newTheme });
-            onUpdateConversation({ ...conversation, theme: newTheme });
-            toast({ title: 'Background updated!' });
-            setIsOpen(false);
-        } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Update failed', description: e.message });
-        }
-    };
-
-    return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Theme & Background</DialogTitle>
-                    <DialogDescription>
-                        Personalize your chat with a unique, AI-generated background.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                    {generatedImage ? (
-                        <div className="space-y-4 text-center">
-                            <Image src={generatedImage} alt="Generated background" width={400} height={400} className="rounded-lg object-cover w-full aspect-square"/>
-                            <p className="text-sm text-muted-foreground">Happy with this background?</p>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button variant="outline" onClick={() => setGeneratedImage(null)}>Try Again</Button>
-                                <Button onClick={handleSetBackground}>Set as Background</Button>
-                            </div>
-                        </div>
-                    ) : (
-                        <form onSubmit={(e) => { e.preventDefault(); handleGenerate(); }} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="bg-prompt">Describe the background you want</Label>
-                                <Input id="bg-prompt" placeholder="e.g., a serene, mystical forest at night" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-                            </div>
-                            <Button type="submit" className="w-full" disabled={isGenerating || !prompt}>
-                                {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                {isGenerating ? 'Generating...' : 'Generate with AI'}
-                            </Button>
-                        </form>
-                    )}
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
 }
