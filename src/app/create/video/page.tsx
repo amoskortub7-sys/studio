@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import * as React from 'react';
@@ -180,21 +179,35 @@ export default function CreateVideoPage() {
   
   const handleNext = () => {
     if (!recordedBlob) {
-        toast({
-            variant: "destructive",
-            title: "No video recorded",
-            description: "Please record a video before proceeding."
-        });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'No video recorded',
+        description: 'Please record a video before proceeding.',
+      });
+      return;
     }
-    
-    const objectUrl = URL.createObjectURL(recordedBlob);
-    let url = `/create/preview?videoUrl=${encodeURIComponent(objectUrl)}`;
-    if (selectedSong) {
-        url += `&songId=${selectedSong.id}`;
-    }
-    router.push(url);
-  }
+
+    const reader = new FileReader();
+    reader.readAsDataURL(recordedBlob);
+    reader.onloadend = () => {
+      const dataUrl = reader.result as string;
+      const params = new URLSearchParams();
+      params.set('mediaUrl', dataUrl);
+      params.set('mediaType', 'video');
+      if (selectedSong) {
+        params.set('songId', selectedSong.id);
+      }
+      router.push(`/create/post?${params.toString()}`);
+    };
+    reader.onerror = (error) => {
+      console.error('Error converting blob to data URL:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error processing video',
+        description: 'Could not prepare your video for posting. Please try again.',
+      });
+    };
+  };
 
   const handleUploadClick = () => {
     videoInputRef.current?.click();
@@ -624,3 +637,5 @@ function SoundBrowser({ onSelectSong }: { onSelectSong: (song: Song) => void; })
         </div>
     )
 }
+
+    
