@@ -253,6 +253,7 @@ function ConversationList({ conversations, onSelectConvo, selectedConvoId, onUpd
 }
 
 function ChatView({ conversation, onBack, onUpdateConversation, currentUser, getParticipant, isFreeMode, setIncomingCall }: { conversation: Conversation; onBack?: () => void; onUpdateConversation: (convo: Conversation) => void; currentUser: User; getParticipant: (convo: Conversation) => User | undefined; isFreeMode: boolean, setIncomingCall: (call: CallSession | null) => void; }) {
+  const router = useRouter();
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [newMessage, setNewMessage] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(true);
@@ -391,12 +392,15 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   }, [voiceRecorder.audioURL, voiceRecorder.audioBlob]);
 
   const handleStartCall = async (type: 'audio' | 'video') => {
-    toast({ title: `Starting ${type} call... (Mock)`});
-    await createCallSession(currentUser, chatAvatarUser, type, conversation.id);
-    // In a real app, this would involve Agora/WebRTC logic.
-    // For this prototype, we'll navigate to a mock call page.
-    router.push(`/call?conversationId=${conversation.id}&type=${type}`);
-  }
+    if (!chatAvatarUser) return;
+    toast({ title: `Starting ${type} call...` });
+    const newCallSessionId = await createCallSession(currentUser, chatAvatarUser, type, conversation.id);
+    if (newCallSessionId) {
+      router.push(`/call?sessionId=${newCallSessionId}`);
+    } else {
+      toast({ variant: 'destructive', title: 'Could not start call.' });
+    }
+  };
 
   const renderMessageGroups = () => {
     const groups: Message[][] = [];

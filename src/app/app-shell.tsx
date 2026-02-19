@@ -54,7 +54,7 @@ import { IncomingCallScreen } from '@/components/incoming-call-screen';
 import client, { account, databases, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, CALLS_COLLECTION_ID, NOTIFICATIONS_COLLECTION_ID } from '@/lib/appwrite';
 import { getUser } from '@/services/userService';
 import { AnimatePresence } from 'framer-motion';
-import { createConversationInDb } from '@/services/chatService';
+import { createConversationInDb, updateCallSessionStatus } from '@/services/chatService';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
@@ -308,14 +308,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const toggleFreeMode = () => setIsFreeMode(prev => !prev);
   
   const handleAnswerCall = async (call: CallSession) => {
-    // This is now a placeholder function.
     setIncomingCall(null);
-    toast({ title: 'Feature Coming Soon', description: 'Calling is being migrated.' });
+    await updateCallSessionStatus(call.id, 'answered');
+    router.push(`/call?sessionId=${call.id}`);
   };
 
   const handleDeclineCall = async (call: CallSession) => {
-    // This is now a placeholder function.
     setIncomingCall(null);
+    await updateCallSessionStatus(call.id, 'declined');
   };
 
   

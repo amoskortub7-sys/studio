@@ -19,6 +19,7 @@ interface CallClientProps {
 }
 
 const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID!;
+// It's safe to create the client instance here as it's only used on the client-side.
 const client = createClient({ mode: 'rtc', codec: 'vp8' });
 
 export function CallClient({ session, currentUser, otherUser }: CallClientProps) {
@@ -82,31 +83,44 @@ export function CallClient({ session, currentUser, otherUser }: CallClientProps)
     
     joinChannel();
 
-    client.on("user-published", async (user, mediaType) => {
+    const handleUserPublished = async (user: IAgoraRTCRemoteUser, mediaType: 'audio' | 'video') => {
         await client.subscribe(user, mediaType);
         if (mediaType === "video") {
-            user.videoTrack?.play(`remote-user-${user.uid}`);
+            const remoteVideoTrack = user.videoTrack;
+            if (remoteVideoTrack) {
+                const playerContainer = document.getElementById(`remote-user-${user.uid}`);
+                if (playerContainer) {
+                    remoteVideoTrack.play(playerContainer);
+                }
+            }
         }
         if (mediaType === "audio") {
             user.audioTrack?.play();
         }
-        setRemoteUsers(client.remoteUsers);
-    });
+        setRemoteUsers(Array.from(client.remoteUsers));
+    };
 
-    client.on("user-unpublished", (user, mediaType) => {
-        setRemoteUsers(client.remoteUsers);
-    });
+    const handleUserUnpublished = (user: IAgoraRTCRemoteUser) => {
+        setRemoteUsers(Array.from(client.remoteUsers));
+    };
 
-    client.on("user-left", (user) => {
-        setRemoteUsers(client.remoteUsers);
+    const handleUserLeft = (user: IAgoraRTCRemoteUser) => {
+        setRemoteUsers(Array.from(client.remoteUsers));
         toast({ title: `${otherUser.name} left the call.` });
         handleEndCall();
-    });
+    };
+
+    client.on("user-published", handleUserPublished);
+    client.on("user-unpublished", handleUserUnpublished);
+    client.on("user-left", handleUserLeft);
 
     return () => {
       localMicTrack?.close();
       localCameraTrack?.close();
       client.leave();
+      client.off("user-published", handleUserPublished);
+      client.off("user-unpublished", handleUserUnpublished);
+      client.off("user-left", handleUserLeft);
     };
   }, [token, session.id, session.channelName, currentUser.id, session.type, toast, otherUser.name]);
 
@@ -142,7 +156,7 @@ export function CallClient({ session, currentUser, otherUser }: CallClientProps)
   return (
     <div className="h-screen w-screen bg-black text-white flex flex-col relative">
       <div className="flex-1 relative bg-gray-900 flex items-center justify-center">
-        {remoteUsers.length > 0 && remoteUsers[0].hasVideo ? (
+        {remoteUsers.length > 0 && remoteUsers[0].videoTrack ? (
           <div id={`remote-user-${remoteUsers[0].uid}`} className="w-full h-full" />
         ) : (
           <div className="text-center">
@@ -156,7 +170,7 @@ export function CallClient({ session, currentUser, otherUser }: CallClientProps)
 
       <div className="absolute top-4 right-4 w-32 h-48 sm:w-48 sm:h-64 bg-gray-800 rounded-lg overflow-hidden border-2 border-gray-600">
          {cameraOn && localCameraTrack ? (
-            <div id="local-video" className="w-full h-full" ref={(node) => node && localCameraTrack.play(node)} />
+            <div id="local-video" className="w-full h-full" ref={(node) => { if (node && localCameraTrack?.isPublished) localCameraTrack.play(node); }} />
          ) : (
             <div className="w-full h-full flex flex-col items-center justify-center">
                 <UserAvatar user={currentUser} className="w-16 h-16"/>
