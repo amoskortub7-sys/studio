@@ -47,7 +47,6 @@ import {
     FileText,
 } from 'lucide-react';
 import { getImage, allMockThemes } from '@/lib/data';
-import { mockUsers } from '@/lib/mock-data';
 import type { Conversation, Message, User, VoiceMemo, ConversationTheme, ImagePlaceholder, Poll, DocumentAttachment, CallSession } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,8 +79,7 @@ import { getFollowing } from '@/services/userService';
 import { Skeleton } from '@/components/ui/skeleton';
 import { sendMessageToDb, createCallSession } from '@/services/chatService';
 import { uploadFile } from '@/services/storageService';
-import { collection, onSnapshot, query, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import client, { databases, Query, DATABASE_ID, MESSAGES_COLLECTION_ID } from '@/lib/appwrite';
 import { useVoiceRecorder } from 'react-voice-recorder-player';
 import { Label } from '@/components/ui/label';
 
@@ -268,25 +266,38 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
   const voiceRecorder = useVoiceRecorder();
   const currentTheme = conversation.theme || allMockThemes[0];
 
-  React.useEffect(() => {
-    const messagesCollectionRef = collection(db, 'conversations', conversation.id, 'messages');
-    const q = query(messagesCollectionRef, orderBy('timestamp', 'asc'));
+  const fetchMessages = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+        const response = await databases.listDocuments(DATABASE_ID, MESSAGES_COLLECTION_ID, [
+            Query.equal('conversationId', conversation.id),
+            Query.orderAsc('timestamp')
+        ]);
+        const fetchedMessages = response.documents.map(doc => ({
+            id: doc.$id,
+            ...doc,
+            timestamp: new Date(doc.timestamp as string)
+        } as Message));
+        setMessages(fetchedMessages);
+    } catch (e) {
+        toast({variant: 'destructive', title: 'Failed to load messages.'});
+    } finally {
+        setIsLoading(false);
+    }
+  }, [conversation.id, toast]);
 
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetchedMessages = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          ...data,
-          timestamp: data.timestamp instanceof Timestamp ? data.timestamp.toDate() : new Date(),
-        } as Message;
-      });
-      setMessages(fetchedMessages);
-      setIsLoading(false);
+  React.useEffect(() => {
+    fetchMessages(); // Initial fetch
+    
+    const unsubscribe = client.subscribe(`databases.${DATABASE_ID}.collections.${MESSAGES_COLLECTION_ID}.documents`, response => {
+      // For simplicity, refetch all messages on any change in the collection related to this conversation.
+      if ((response.payload as any).conversationId === conversation.id) {
+        fetchMessages();
+      }
     });
 
     return () => unsubscribe();
-  }, [conversation.id]);
+  }, [conversation.id, fetchMessages]);
 
   React.useEffect(() => {
     if (scrollAreaRef.current) {
@@ -393,7 +404,7 @@ function ChatView({ conversation, onBack, onUpdateConversation, currentUser, get
     let currentGroup: Message[] = [];
     messages.forEach((msg, index) => {
         const prevMsg = messages[index - 1];
-        if (prevMsg && prevMsg.sender.id === msg.sender.id && (new Date(msg.timestamp).getTime() - new Date(prevMsg.timestamp).getTime()) < 300000 /* 5 mins */) {
+        if (prevMsg && msg.sender && prevMsg.sender && prevMsg.sender.id === msg.sender.id && (new Date(msg.timestamp).getTime() - new Date(prevMsg.timestamp).getTime()) < 300000 /* 5 mins */) {
             currentGroup.push(msg);
         } else {
             if (currentGroup.length > 0) groups.push(currentGroup);
@@ -726,8 +737,7 @@ function ThemeAndBackgroundDialog({ conversation, onUpdateConversation, children
         };
         
         try {
-            const conversationRef = doc(db, 'conversations', conversation.id);
-            await updateDoc(conversationRef, { theme: newTheme });
+            await databases.updateDocument(DATABASE_ID, CONVERSATIONS_COLLECTION_ID, conversation.id, { theme: newTheme });
             onUpdateConversation({ ...conversation, theme: newTheme });
             toast({ title: 'Background updated!' });
             setIsOpen(false);

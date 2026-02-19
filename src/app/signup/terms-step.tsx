@@ -9,7 +9,7 @@ import type { SignupFormData } from '@/app/signup/page';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { account, databases, ID, USERS_COLLECTION_ID, DATABASE_ID, MAIL_COLLECTION_ID } from '@/lib/appwrite';
+import { account, databases, ID, USERS_COLLECTION_ID, DATABASE_ID, MAIL_COLLECTION_ID, Permission, Role } from '@/lib/appwrite';
 import { Query } from 'appwrite';
 import { createWelcomeNotification } from '@/services/notificationService';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -81,7 +81,14 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         data.name
       );
 
-      // 2. Create the user document in the database
+      // 2. Define permissions for the new user document
+      const userPermissions = [
+        Permission.read(Role.any()), // Publicly readable for profiles
+        Permission.update(Role.user(user.$id)),
+        Permission.delete(Role.user(user.$id)), // Allow user to delete their own account data
+      ];
+
+      // 3. Create the user document in the database
       const newUserDoc = {
         name: data.name,
         username: data.email!.split('@')[0] + Math.floor(Math.random() * 10000),
@@ -91,6 +98,7 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         bio: 'Just joined VIMore!',
         role: 'user',
         isSuperAdmin: isFirstUser,
+        isVerified: isFirstUser, // Super Admin is verified by default
         followers: 0,
         following: 0,
         followerIds: [],
@@ -106,17 +114,18 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         DATABASE_ID,
         USERS_COLLECTION_ID,
         user.$id,
-        newUserDoc
+        newUserDoc,
+        userPermissions
       );
 
-      // 3. Trigger email verification
+      // 4. Trigger email verification
       const verificationUrl = `${window.location.origin}/verify-action`;
       await account.createVerification(verificationUrl);
 
-      // 4. Send Welcome Notification
+      // 5. Send Welcome Notification
       await createWelcomeNotification(user.$id);
 
-      // 5. Send Welcome Email (simulated via mail collection)
+      // 6. Send Welcome Email (simulated via mail collection)
       try {
         await databases.createDocument(DATABASE_ID, MAIL_COLLECTION_ID, ID.unique(), {
             to: [user.email],

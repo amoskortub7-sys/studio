@@ -16,19 +16,19 @@ export type StoriesData = {
 export async function getAllStoriesForUsers(userIds: string[]): Promise<StoriesData[]> {
   if (userIds.length === 0) return [];
   
-  const storiesCollection = collection(db, 'stories');
-  const q = query(storiesCollection, where('userId', 'in', userIds), where('expiresAt', '>', new Date()));
-  
-  const querySnapshot = await getDocs(q);
+  const response = await databases.listDocuments(DATABASE_ID, STORIES_COLLECTION_ID, [
+    Query.equal('userId', userIds),
+    Query.greaterThan('expiresAt', new Date().toISOString()),
+  ]);
   
   const userStoriesMap = new Map<string, StoriesData>();
 
-  querySnapshot.docs.forEach(doc => {
+  response.documents.forEach(doc => {
     const story = {
-        id: doc.id,
-        ...doc.data(),
-        createdAt: (doc.data().createdAt as Timestamp).toDate(),
-        expiresAt: (doc.data().expiresAt as Timestamp).toDate(),
+        id: doc.$id,
+        ...doc,
+        createdAt: new Date(doc.createdAt as string),
+        expiresAt: new Date(doc.expiresAt as string),
     } as Story;
 
     if (!userStoriesMap.has(story.userId)) {
@@ -96,7 +96,7 @@ export async function createStory(userId: string, user: Story['user'], pages: { 
         Permission.delete(Role.user(userId)),
     ];
 
-    await databases.createDocument(STORIES_COLLECTION_ID, ID.unique(), {
+    await databases.createDocument(DATABASE_ID, STORIES_COLLECTION_ID, ID.unique(), {
         userId,
         user,
         pages: uploadedPages,

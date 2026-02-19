@@ -51,7 +51,7 @@ import { useToast } from '@/hooks/use-toast';
 import { SplashScreen } from '@/components/splash-screen';
 import { AppContext } from '@/context/app-context';
 import { IncomingCallScreen } from '@/components/incoming-call-screen';
-import { account, databases, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, CALLS_COLLECTION_ID, NOTIFICATIONS_COLLECTION_ID } from '@/lib/appwrite';
+import client, { account, databases, Query, DATABASE_ID, CONVERSATIONS_COLLECTION_ID, CALLS_COLLECTION_ID, NOTIFICATIONS_COLLECTION_ID } from '@/lib/appwrite';
 import { getUser } from '@/services/userService';
 import { AnimatePresence } from 'framer-motion';
 import { createConversationInDb } from '@/services/chatService';
@@ -444,12 +444,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                         <FileText /> How It Works
                                     </Button>
-                                </Link>
+                                 </Link>
                                  <Link href="/reels" onClick={() => setIsMobileMenuOpen(false)}>
                                     <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                         <Video /> Reels
                                     </Button>
-                                </Link>
+                                 </Link>
                                 <Link href="/friends" onClick={() => setIsMobileMenuOpen(false)}>
                                     <Button variant="ghost" className="w-full justify-start text-base p-6 gap-3">
                                         <Users /> Friends
