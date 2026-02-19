@@ -1,11 +1,12 @@
 
 'use server';
 
-import type { Post, Comment, User } from '@/lib/data';
+import type { Post, Comment } from '@/lib/data';
 import { databases, Query, ID, DATABASE_ID, POSTS_COLLECTION_ID, COMMENTS_COLLECTION_ID, Permission, Role } from '@/lib/appwrite';
 import { createCommentNotification } from './notificationService';
 import { moderatePost } from '@/ai/flows/moderate-post-flow';
 import { logError } from './errorLogService';
+import DOMPurify from 'dompurify';
 
 function documentToPost(doc: any): Post {
     return {
@@ -28,7 +29,6 @@ export async function getPostById(postId: string): Promise<Post | undefined> {
     }
 }
 
-
 export async function getPosts(filters?: { userId?: string; songId?: string }): Promise<Post[]> {
   const queries: string[] = [Query.orderDesc('createdAt')];
   
@@ -42,21 +42,18 @@ export async function getPosts(filters?: { userId?: string; songId?: string }): 
   }
 
   const response = await databases.listDocuments(DATABASE_ID, POSTS_COLLECTION_ID, queries);
-  const posts = response.documents.map(documentToPost);
-
-  // Boosted/sponsored post logic removed during migration.
-  // This can be re-implemented with Appwrite data later.
-  
-  return posts;
+  return response.documents.map(documentToPost);
 }
 
 export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shares' | 'commentsCount' | 'reactions' | 'likedBy'>): Promise<string> {
   
-  // Moderate post content before saving
+  // Sanitize content before moderation and saving
+  const sanitizedContent = postData.content ? DOMPurify.sanitize(postData.content) : '';
   let postStatus: Post['status'] = 'published';
-  if (postData.content && postData.content.trim().length > 0) {
+  
+  if (sanitizedContent) {
     try {
-        const moderationResult = await moderatePost(postData.content);
+        const moderationResult = await moderatePost(sanitizedContent);
         if (!moderationResult.isSafe) {
             postStatus = 'pending_review';
             console.log(`Post flagged as unsafe. Reason: ${moderationResult.reason}`);
@@ -68,15 +65,15 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     }
   }
 
-  // Define permissions for the new post
   const permissions = [
-    Permission.read(Role.any()), // Anyone can read the post
-    Permission.update(Role.user(postData.author.id)), // Only author can update
-    Permission.delete(Role.user(postData.author.id)), // Only author can delete
+    Permission.read(Role.any()),
+    Permission.update(Role.user(postData.author.id)),
+    Permission.delete(Role.user(postData.author.id)),
   ];
 
   const doc = await databases.createDocument(DATABASE_ID, POSTS_COLLECTION_ID, ID.unique(), {
     ...postData,
+    content: sanitizedContent, // Use the sanitized content
     status: postStatus,
     createdAt: new Date().toISOString(),
     shares: 0,
@@ -92,12 +89,14 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
   try {
     const postRef = await databases.getDocument(DATABASE_ID, POSTS_COLLECTION_ID, postId);
     const currentCommentCount = postRef.commentsCount || 0;
+    
+    // Sanitize comment content before saving
+    const sanitizedContent = DOMPurify.sanitize(commentData.content);
 
-    // Define permissions for the new comment
     const permissions = [
-        Permission.read(Role.any()), // Anyone can read comments
-        Permission.update(Role.user(commentData.author.id)), // Author of comment can update
-        Permission.delete(Role.user(commentData.author.id)), // Author of comment can delete
+        Permission.read(Role.any()),
+        Permission.update(Role.user(commentData.author.id)),
+        Permission.delete(Role.user(commentData.author.id)),
     ];
 
     const commentDocRef = await databases.createDocument(
@@ -106,22 +105,21 @@ export async function addComment(postId: string, commentData: Omit<Comment, 'id'
         ID.unique(), 
         {
             postId: postId,
-            ...commentData, // this contains the author object
+            ...commentData,
+            content: sanitizedContent, // Use sanitized content
             createdAt: new Date().toISOString(),
         },
         permissions
     );
     
-    // Increment comment count on post
     await databases.updateDocument(DATABASE_ID, POSTS_COLLECTION_ID, postId, {
         commentsCount: currentCommentCount + 1,
     });
 
-    // Create notification for the post author
     const postAuthorId = (postRef.author as any).id || postRef.author;
     if (commentData.author.id !== postAuthorId) {
         const postForNotif = documentToPost(postRef);
-        await createCommentNotification(commentData.author, postForNotif, commentData.content);
+        await createCommentNotification(commentData.author, postForNotif, sanitizedContent);
     }
 
     return commentDocRef.$id;
