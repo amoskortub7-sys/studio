@@ -37,8 +37,17 @@ export async function requestPayoutVerification(data: PayoutRequestData): Promis
     // 2. Trigger email (simulated)
     const verificationLink = `${process.env.NEXT_PUBLIC_BASE_URL}/verify-action?mode=customPayout&oobCode=${token}`;
     
-    console.log(`-- SIMULATING EMAIL --\nTo: ${user.email}\nSubject: Confirm Your VIMore Payout Request\nLink: ${verificationLink}\n--------------------`);
     // In a real app, this would use a mail service or an Appwrite Function.
+    // For now, we log the link to the console for development.
+    console.warn(
+      `\n\n--- 📧 SIMULATED EMAIL 📧 ---\n` +
+      `ACTION: Payout Verification\n` +
+      `TO: ${user.email}\n` +
+      `\n` +
+      `Please click the link below to confirm your payout request:\n` +
+      `${verificationLink}\n` +
+      `---------------------------\n\n`
+    );
 }
 
 export async function confirmPayoutVerification(token: string): Promise<{ success: boolean; message: string }> {

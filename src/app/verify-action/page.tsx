@@ -13,86 +13,96 @@ import { account } from '@/lib/appwrite';
 export default function VerifyActionPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    // Appwrite verification params
+    
+    // Parameters for different flows
     const userId = searchParams.get('userId');
     const secret = searchParams.get('secret');
-    
-    // Legacy Firebase params
-    const oobCode = searchParams.get('oobCode');
     const mode = searchParams.get('mode');
+    const oobCode = searchParams.get('oobCode');
     
     const [status, setStatus] = React.useState<'loading' | 'success' | 'error'>('loading');
-    const [message, setMessage] = React.useState('');
+    const [title, setTitle] = React.useState('Verifying...');
+    const [message, setMessage] = React.useState('Please wait while we process your verification.');
 
     React.useEffect(() => {
         const handleAction = async () => {
-            // New Appwrite email verification flow
+            // Appwrite's built-in email verification
             if (userId && secret) {
                 try {
                     await account.updateVerification(userId, secret);
                     setStatus('success');
-                    setMessage('Your email has been successfully verified! You can now log in.');
+                    setTitle('Email Verified!');
+                    setMessage('Your account is now active. You can log in.');
                 } catch (error: any) {
                     setStatus('error');
-                    setMessage(error.message || 'An unknown error occurred during email verification.');
+                    setTitle('Verification Failed');
+                    setMessage(error.message || 'The verification link may be invalid or expired.');
                 }
                 return;
             }
             
-            // Legacy/custom flows
-            if (!oobCode || !mode) {
-                setStatus('error');
-                setMessage('No verification code or mode provided.');
+            // Custom flows using 'mode' and 'oobCode'
+            if (mode && oobCode) {
+                 try {
+                    switch (mode) {
+                        case 'customPayout':
+                            setTitle('Verifying Payout...');
+                            const result = await confirmPayoutVerification(oobCode);
+                            if (result.success) {
+                                setStatus('success');
+                                setTitle('Payout Confirmed!');
+                            } else {
+                                setStatus('error');
+                                setTitle('Payout Verification Failed');
+                            }
+                            setMessage(result.message);
+                            break;
+                        default:
+                            setStatus('error');
+                            setTitle('Invalid Action');
+                            setMessage('This verification link is not valid.');
+                    }
+                } catch (error: any) {
+                    setStatus('error');
+                    setTitle('An Error Occurred');
+                    setMessage(error.message || 'We could not process your request.');
+                }
                 return;
             }
 
-            try {
-                switch (mode) {
-                    case 'customPayout':
-                        const result = await confirmPayoutVerification(oobCode);
-                        if (result.success) {
-                            setStatus('success');
-                        } else {
-                            setStatus('error');
-                        }
-                        setMessage(result.message);
-                        break;
-                    default:
-                        setStatus('error');
-                        setMessage('Invalid or outdated action type.');
-                }
-            } catch (error: any) {
-                setStatus('error');
-                setMessage(error.message || 'An unknown error occurred.');
-            }
+            // No valid parameters found
+            setStatus('error');
+            setTitle('Invalid Link');
+            setMessage('No verification details were found in the URL. The link may be incomplete.');
         };
 
         handleAction();
-    }, [oobCode, mode, userId, secret]);
+    }, [userId, secret, mode, oobCode]);
 
-    const renderContent = () => {
+    const renderStatusContent = () => {
         switch (status) {
-            case 'loading':
-                return (
-                    <div className="flex flex-col items-center justify-center p-10">
-                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                        <p className="mt-4 text-muted-foreground">Verifying your request...</p>
-                    </div>
-                );
             case 'success':
                 return (
-                    <div className="flex flex-col items-center justify-center p-10 text-center">
+                     <div className="flex flex-col items-center justify-center p-10 text-center">
                         <CheckCircle className="h-12 w-12 text-green-500 mb-4" />
-                        <CardTitle>Verification Successful</CardTitle>
-                        <CardDescription className="mt-2">{message}</CardDescription>
+                        <h2 className="text-2xl font-bold">{title}</h2>
+                        <p className="mt-2 text-muted-foreground">{message}</p>
                     </div>
                 );
             case 'error':
                  return (
-                    <div className="flex flex-col items-center justify-center p-10 text-center">
+                     <div className="flex flex-col items-center justify-center p-10 text-center">
                         <XCircle className="h-12 w-12 text-destructive mb-4" />
-                        <CardTitle>Verification Failed</CardTitle>
-                        <CardDescription className="mt-2">{message}</CardDescription>
+                        <h2 className="text-2xl font-bold">{title}</h2>
+                        <p className="mt-2 text-muted-foreground">{message}</p>
+                    </div>
+                );
+            case 'loading':
+            default:
+                return (
+                    <div className="flex flex-col items-center justify-center p-10">
+                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                        <p className="mt-4 text-muted-foreground">{message}</p>
                     </div>
                 );
         }
@@ -102,7 +112,7 @@ export default function VerifyActionPage() {
         <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
             <Card className="w-full max-w-md">
                 <CardContent className="p-0">
-                    {renderContent()}
+                    {renderStatusContent()}
                 </CardContent>
                 <CardFooter>
                     <Link href="/login" className="w-full">
