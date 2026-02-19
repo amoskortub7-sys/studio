@@ -18,57 +18,76 @@ interface PostAnalyticsDialogProps {
 }
 
 // Mock data generation for demonstration
-const generateAnalytics = (post: Post) => ({
-  reach: Math.floor(Math.random() * 50000) + 1000,
-  impressions: Math.floor(Math.random() * 80000) + 5000,
-  engagement: post.reactions.length + post.comments.length + post.shares,
-  profileVisits: Math.floor(Math.random() * 500) + 10,
-  newFollows: Math.floor(Math.random() * 50),
-  demographics: {
-    age: [
-      { name: '13-17', value: Math.random() },
-      { name: '18-24', value: Math.random() },
-      { name: '25-34', value: Math.random() },
-      { name: '35+', value: Math.random() },
-    ],
-    gender: [
-      { name: 'Woman', value: Math.random() },
-      { name: 'Man', value: Math.random() },
-      { name: 'Other', value: Math.random() },
-    ],
-    locations: [
-      { name: 'USA', value: 45 }, { name: 'Brazil', value: 20 }, { name: 'India', value: 15 },
-    ]
-  },
-  discovery: [
-    { name: 'For You Feed', value: 65 },
-    { name: 'Following Feed', value: 20 },
-    { name: 'Profile', value: 8 },
-    { name: 'Hashtags', value: 7 },
-  ],
-  videoRetention: Array.from({ length: 10 }, (_, i) => ({
-    second: i * ((post.video?.length || 10) / 10),
-    retention: 100 - (i * (Math.random() * 5 + 5)),
-  })),
-  pollResults: post.poll?.options.map(opt => ({
-      ...opt,
-      demographics: {
-          '18-24': Math.floor(Math.random() * opt.votes),
-          '25-34': Math.floor(Math.random() * (opt.votes * 0.5)),
-      }
-  })),
-  unlockFunnel: {
-      impressions: Math.floor(Math.random() * 10000) + 1000,
-      clicks: Math.floor(Math.random() * 500) + 50,
-      unlocks: Math.floor(Math.random() * 40) + 5,
-  }
-});
+const generateAnalytics = (post: Post) => {
+    // Super Admin posts get super reach
+    if (post.author.isSuperAdmin && post.isBoosted) {
+        return {
+            reach: 100000000,
+            impressions: 125000000,
+            engagement: post.reactions.length + post.comments.length + post.shares,
+            profileVisits: Math.floor(Math.random() * 50000) + 1000,
+            newFollows: Math.floor(Math.random() * 25000) + 500,
+            demographics: {
+                age: [ { name: '18-24', value: Math.random() }, { name: '25-34', value: Math.random() } ],
+                gender: [ { name: 'Woman', value: Math.random() }, { name: 'Man', value: Math.random() } ],
+                locations: [ { name: 'USA', value: 35 }, { name: 'Nigeria', value: 25 }, { name: 'Liberia', value: 20 }, ]
+            },
+            discovery: [ { name: 'For You Feed', value: 95 }, { name: 'Following Feed', value: 5 } ],
+        }
+    }
+    
+    return {
+        reach: Math.floor(Math.random() * 50000) + 1000,
+        impressions: Math.floor(Math.random() * 80000) + 5000,
+        engagement: post.reactions.length + post.comments.length + post.shares,
+        profileVisits: Math.floor(Math.random() * 500) + 10,
+        newFollows: Math.floor(Math.random() * 50),
+        demographics: {
+            age: [
+            { name: '13-17', value: Math.random() },
+            { name: '18-24', value: Math.random() },
+            { name: '25-34', value: Math.random() },
+            { name: '35+', value: Math.random() },
+            ],
+            gender: [
+            { name: 'Woman', value: Math.random() },
+            { name: 'Man', value: Math.random() },
+            { name: 'Other', value: Math.random() },
+            ],
+            locations: [
+            { name: 'USA', value: 45 }, { name: 'Brazil', value: 20 }, { name: 'India', value: 15 },
+            ]
+        },
+        discovery: [
+            { name: 'For You Feed', value: 65 },
+            { name: 'Following Feed', value: 20 },
+            { name: 'Profile', value: 8 },
+            { name: 'Hashtags', value: 7 },
+        ],
+        videoRetention: Array.from({ length: 10 }, (_, i) => ({
+            second: i * ((post.video?.length || 10) / 10),
+            retention: 100 - (i * (Math.random() * 5 + 5)),
+        })),
+        pollResults: post.poll?.options.map(opt => ({
+            ...opt,
+            demographics: {
+                '18-24': Math.floor(Math.random() * opt.votes),
+                '25-34': Math.floor(Math.random() * (opt.votes * 0.5)),
+            }
+        })),
+        unlockFunnel: {
+            impressions: Math.floor(Math.random() * 10000) + 1000,
+            clicks: Math.floor(Math.random() * 500) + 50,
+            unlocks: Math.floor(Math.random() * 40) + 5,
+        }
+    }
+};
 
 
 export function PostAnalyticsDialog({ children, post }: PostAnalyticsDialogProps) {
   const analyticsData = React.useMemo(() => generateAnalytics(post), [post]);
   
-  const conversionRate = analyticsData.unlockFunnel.impressions > 0 
+  const conversionRate = analyticsData.unlockFunnel?.impressions > 0 
     ? ((analyticsData.unlockFunnel.unlocks / analyticsData.unlockFunnel.impressions) * 100).toFixed(1) 
     : 0;
     

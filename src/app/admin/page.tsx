@@ -82,10 +82,11 @@ function UserManagementTab() {
     const roleToSet = newRole === 'none' ? null : newRole;
 
     try {
-      await updateUser(selectedUser.id, { adminRole: roleToSet || undefined });
+      // An admin role automatically grants verification.
+      await updateUser(selectedUser.id, { adminRole: roleToSet || undefined, isVerified: !!roleToSet });
       setUsers(prevUsers => 
         prevUsers.map(u => 
-          u.id === selectedUser.id ? { ...u, adminRole: roleToSet || undefined } : u
+          u.id === selectedUser.id ? { ...u, adminRole: roleToSet || undefined, isVerified: !!roleToSet } : u
         )
       );
       toast({ title: 'User role updated successfully!' });

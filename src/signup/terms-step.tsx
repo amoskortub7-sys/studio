@@ -99,6 +99,7 @@ export function TermsStep({ data, nextStep, prevStep }: StepProps) {
         bio: 'Just joined VIMore!',
         role: 'user',
         isSuperAdmin: isFirstUser,
+        isVerified: isFirstUser, // Super Admin is verified by default
         followers: 0,
         following: 0,
         followerIds: [],

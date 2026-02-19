@@ -6,7 +6,7 @@ import { databases, Query, ID, DATABASE_ID, POSTS_COLLECTION_ID, COMMENTS_COLLEC
 import { createCommentNotification } from './notificationService';
 import { moderatePost } from '@/ai/flows/moderate-post-flow';
 import { logError } from './errorLogService';
-import DOMPurify from 'dompurify';
+import DOMPurify from 'isomorphic-dompurify';
 
 function documentToPost(doc: any): Post {
     return {
@@ -64,6 +64,9 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
         postStatus = 'pending_review';
     }
   }
+  
+  // Super Admins get their posts automatically boosted
+  const isBoosted = postData.author.isSuperAdmin;
 
   const permissions = [
     Permission.read(Role.any()),
@@ -75,6 +78,7 @@ export async function createPost(postData: Omit<Post, 'id' | 'createdAt' | 'shar
     ...postData,
     content: sanitizedContent, // Use the sanitized content
     status: postStatus,
+    isBoosted,
     createdAt: new Date().toISOString(),
     shares: 0,
     commentsCount: 0,

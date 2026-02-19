@@ -43,6 +43,7 @@
     "embla-carousel-react": "^8.1.7",
     "framer-motion": "^11.3.17",
     "input-otp": "^1.2.5",
+    "isomorphic-dompurify": "^2.13.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.416.0",
     "next": "14.2.35",
@@ -75,6 +76,7 @@
     "typescript": "^5.5.4"
   },
   "overrides": {
-    "caniuse-lite": "^1.0.30001625"
+    "caniuse-lite": "^1.0.30001625",
+    "lru-cache": "10.2.2"
   }
 }
