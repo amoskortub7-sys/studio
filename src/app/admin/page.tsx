@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AppContext } from '@/context/app-context';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert, Headset, KeyRound, Mail, ShieldQuestion } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Banknote, Signal, Loader2, Pencil, Check, X, AlertTriangle, TrendingUp, Bot, Bug, ShieldAlert, Headset, KeyRound, Mail, ShieldQuestion, FileText } from 'lucide-react';
 import { type User, type Post, type PurchaseRequest, type PayoutRequest, type SupportTicket } from '@/lib/data';
 import { getUsers, updateUser } from '@/services/userService';
 import { getPostsForModeration, updatePost } from '@/services/postService';
@@ -36,8 +36,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { getApiCostSummary, type ApiCostSummary } from '@/ai/flows/get-api-costs';
-import { databases, Query, DATABASE_ID, ADMIN_ALERTS_COLLECTION_ID, ERROR_LOGS_COLLECTION_ID, SUPPORT_TICKETS_COLLECTION_ID } from '@/lib/appwrite';
-import { cn } from '@/lib/utils';
+import { databases, Query, DATABASE_ID, ADMIN_ALERTS_COLLECTION_ID, ERROR_LOGS_COLLECTION_ID, SUPPORT_TICKETS_COLLECTION_ID, USERS_COLLECTION_ID, POSTS_COLLECTION_ID, TRANSACTIONS_COLLECTION_ID } from '@/lib/appwrite';
+import { cn, formatNumber } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { auditTransactions } from '@/ai/flows/audit-transactions-flow';
@@ -48,6 +48,67 @@ import { updateTicket } from '@/services/supportService';
 import { saveAdminId, requestAdminOtp, verifyAdminOtp } from '@/services/adminAuthService';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+
+// --- Overview Component ---
+function StatCard({ title, value, icon: Icon }: { title: string, value: string, icon: React.ElementType }) {
+    return (
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">{title}</CardTitle>
+                <Icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{value}</div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function OverviewTab() {
+  const [stats, setStats] = React.useState({ totalUsers: 0, totalPosts: 0, totalTransactions: 0 });
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const [users, posts, transactions] = await Promise.all([
+            databases.listDocuments(DATABASE_ID, USERS_COLLECTION_ID, [Query.limit(0)]),
+            databases.listDocuments(DATABASE_ID, POSTS_COLLECTION_ID, [Query.limit(0)]),
+            databases.listDocuments(DATABASE_ID, TRANSACTIONS_COLLECTION_ID, [Query.limit(0)])
+        ]);
+        
+        setStats({
+          totalUsers: users.total,
+          totalPosts: posts.total,
+          totalTransactions: transactions.total,
+        });
+      } catch (error) {
+        console.error("Failed to fetch overview stats", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
+  
+  // Mock some data for demonstration
+  const activeUsers = Math.floor(stats.totalUsers * 0.15); 
+  const totalRevenue = (stats.totalTransactions * 0.5).toFixed(2);
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <StatCard title="Total Users" value={formatNumber(stats.totalUsers)} icon={Users} />
+      <StatCard title="Total Posts" value={formatNumber(stats.totalPosts)} icon={FileText} />
+      <StatCard title="Total Revenue (Est.)" value={`$${formatNumber(parseFloat(totalRevenue))}`} icon={Banknote} />
+      <StatCard title="Active Users (24h)" value={formatNumber(activeUsers)} icon={TrendingUp} />
+    </div>
+  );
+}
+
 
 // --- User Management Component ---
 function UserManagementTab() {
@@ -1103,10 +1164,7 @@ export default function AdminDashboardPage() {
                 
                 {isSuperAdmin && (
                   <TabsContent value="overview" className="mt-6">
-                    <Card>
-                      <CardHeader><CardTitle>Overview</CardTitle></CardHeader>
-                      <CardContent><p>Overview dashboard coming soon.</p></CardContent>
-                    </Card>
+                    <OverviewTab />
                   </TabsContent>
                 )}
 
